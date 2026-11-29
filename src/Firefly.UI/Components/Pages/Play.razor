@@ -47,8 +47,10 @@
                 ContactChanged="OnDealContactChanged"
                 CancelRequested="OnEconomyCancel"
                 PickConfirmed="OnDealPick"
-                KeepConfirmed="OnDealKeepSubmission"
-                BrowseDiscardRequested="OnDealBrowseDiscard" />
+                BrowseDiscardRequested="OnDealBrowseDiscard"
+                AddFromDiscardRequested="OnDealAddFromDiscard"
+                DrawRequested="OnDealDraw"
+                RemoveConsiderRequested="OnDealRemoveConsider" />
     <BuyChrome Chrome="_buyChrome"
                CancelRequested="OnEconomyCancel"
                ConfirmRequested="OnBuyConfirm"
@@ -152,6 +154,7 @@
             0,
             2,
             0,
+            0,
             3,
             0,
             0,
@@ -250,20 +253,7 @@
     {
         if (_economyMode is EconomyUiMode.DealPick or EconomyUiMode.DealConsider)
         {
-            IReadOnlyList<DealConsideredJobView>? considered = null;
-            var staged = Session.DealConsideredJobs;
-            if (staged != null)
-            {
-                considered = staged
-                    .Select(j => new DealConsideredJobView(
-                        j.Id,
-                        j.Name,
-                        j.Legal,
-                        j.Immoral,
-                        j.PayBase != null ? $"${j.PayBase:N0}" : j.PayRaw))
-                    .ToList();
-            }
-            _dealChrome = EconomyChromeBuilder.BuildDeal(Session.Game, _dealContact, considered);
+            _dealChrome = EconomyChromeBuilder.BuildDeal(Session.Game, _dealContact, Session.DealConsideredJobs);
             _buyChrome = _buyChrome with { Mode = EconomyUiMode.None };
             _betterOfferChrome = _betterOfferChrome with { Mode = EconomyUiMode.None };
         }
@@ -616,6 +606,8 @@
 
     private void OnDealContactChanged(string contactName)
     {
+        if (Session.DealConsideredJobs != null)
+            Session.CancelDealConsider();
         _dealContact = contactName;
         RebuildEconomyChrome();
     }
@@ -625,30 +617,14 @@
         var request = new DealRequest
         {
             ContactName = pick.ContactName,
-            ConsiderCount = pick.ConsiderCount,
             SellContraband = pick.SellContraband,
             SellCargo = pick.SellCargo,
             ClearWarrants = pick.ClearWarrants
         };
-        foreach (var id in pick.TakeFromDiscard)
-            request.TakeFromDiscard.Add(id);
+        foreach (var id in pick.KeepJobIds)
+            request.KeepFromConsidered.Add(id);
 
-        if (pick.ConsiderCount > 0)
-        {
-            if (Session.TryBeginDealConsider(request, out var beginError))
-            {
-                _economyMode = EconomyUiMode.DealConsider;
-                _dealContact = pick.ContactName;
-                RebuildEconomyChrome();
-                _toast = null;
-                return;
-            }
-            _toast = beginError;
-            _pendingHost?.SetError(beginError);
-            return;
-        }
-
-        if (Session.TryDeal(request, out var error))
+        if (Session.TryFinishDealConsider(request, out var error))
         {
             if (Session.Game.PendingChoice != null)
             {
@@ -658,7 +634,9 @@
                 return;
             }
             ClearEconomyUi(cancelConsider: false);
-            _toast = $"Dealt with {pick.ContactName}.";
+            _toast = pick.KeepJobIds.Count == 0
+                ? $"Dealt with {pick.ContactName}."
+                : $"Deal complete — kept {pick.KeepJobIds.Count} job(s).";
             return;
         }
         _toast = error;
@@ -666,24 +644,53 @@
         RebuildEconomyChrome();
     }
 
-    private void OnDealKeepSubmission(DealKeepSubmission keep)
+    private void OnDealAddFromDiscard(string jobId)
     {
-        if (Session.TryFinishDealConsider(keep.KeepJobIds, out var error))
+        var contact = _dealChrome.SelectedContact ?? _dealContact;
+        if (string.IsNullOrEmpty(contact))
         {
-            if (Session.Game.PendingChoice != null)
-            {
-                ClearEconomyUi(cancelConsider: false);
-                _toast = null;
-                return;
-            }
-            ClearEconomyUi(cancelConsider: false);
-            _toast = keep.KeepJobIds.Count == 0
-                ? "Deal complete — no jobs kept."
-                : $"Deal complete — kept {keep.KeepJobIds.Count} job(s).";
+            _toast = "Select a Contact first.";
+            return;
+        }
+        if (Session.TryDealConsiderFromDiscard(contact, jobId, out var error))
+        {
+            _dealContact = contact;
+            RebuildEconomyChrome();
+            _toast = null;
             return;
         }
         _toast = error;
-        _pendingHost?.SetError(error);
+        RebuildEconomyChrome();
+    }
+
+    private void OnDealDraw()
+    {
+        var contact = _dealChrome.SelectedContact ?? _dealContact;
+        if (string.IsNullOrEmpty(contact))
+        {
+            _toast = "Select a Contact first.";
+            return;
+        }
+        if (Session.TryDealConsiderDraw(contact, out var error))
+        {
+            _dealContact = contact;
+            RebuildEconomyChrome();
+            _toast = null;
+            return;
+        }
+        _toast = error;
+        RebuildEconomyChrome();
+    }
+
+    private void OnDealRemoveConsider(string jobId)
+    {
+        if (Session.TryDealConsiderRemove(jobId, out var error))
+        {
+            RebuildEconomyChrome();
+            _toast = null;
+            return;
+        }
+        _toast = error;
         RebuildEconomyChrome();
     }
 

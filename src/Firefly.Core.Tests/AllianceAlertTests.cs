@@ -337,7 +337,7 @@ namespace Firefly.Core.Tests
 
             game.EndTurn();
             var deal = new DealAction();
-            Assert.False(deal.TryDeal(game, "p1", new DealRequest { ContactName = "Amnon Duul", ConsiderCount = 1 }, out _, out var blocked));
+            Assert.False(deal.TryDeal(game, "p1", new DealRequest { ContactName = "Amnon Duul", DrawCount = 1 }, out _, out var blocked));
             Assert.Contains("Alliance Audit", blocked);
         }
 

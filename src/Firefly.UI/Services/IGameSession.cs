@@ -26,8 +26,8 @@ public interface IGameSession
     /// <summary>Movement helpers for Fly legal highlights (kernel Pathfinder / range).</summary>
     MovementEngine Movement { get; }
 
-    /// <summary>Jobs drawn while staging a Deal consider (P6); null when idle.</summary>
-    IReadOnlyList<JobCard>? DealConsideredJobs { get; }
+    /// <summary>Jobs staged for Deal Consider (discard + irreversible draws); null when idle.</summary>
+    IReadOnlyList<DealConsideredJobView>? DealConsideredJobs { get; }
 
     /// <summary>Supply cards staged for Buy Consider (discard + irreversible draws); null when idle.</summary>
     IReadOnlyList<BuyConsideredCardView>? BuyConsideredCards { get; }
@@ -86,22 +86,26 @@ public interface IGameSession
     /// <summary>Resolve the face-up Nav option by index via <c>NavResolver.TryResolve</c>.</summary>
     bool TryResolveNavOption(int optionIndex, out string? error);
 
-    /// <summary>Kernel <c>DealAction.TryDeal</c> when ConsiderCount is 0 (or keep ids already known).</summary>
+    /// <summary>Kernel <c>DealAction.TryDeal</c> (atomic; clears Deal staging).</summary>
     bool TryDeal(DealRequest request, out string? error);
 
-    /// <summary>
-    /// Stage a Deal consider: draw jobs into <see cref="DealConsideredJobs"/> without consuming
-    /// the Deal action. Finish with <see cref="TryFinishDealConsider"/> or cancel.
-    /// </summary>
-    bool TryBeginDealConsider(DealRequest request, out string? error);
+    /// <summary>Add a Job from the selected Contact's discard into Deal Consider (removable until confirm).</summary>
+    bool TryDealConsiderFromDiscard(string contactName, string jobId, out string? error);
 
-    /// <summary>Restore staged consider jobs to the Contact deck top; does not spend an action.</summary>
+    /// <summary>Draw one face-down Contact Job into Deal Consider (irreversible; cancel → discard).</summary>
+    bool TryDealConsiderDraw(string contactName, out string? error);
+
+    /// <summary>Remove a discard-sourced Consider Job back to the Contact discard pile.</summary>
+    bool TryDealConsiderRemove(string jobId, out string? error);
+
+    /// <summary>Return all staged Deal Consider jobs to discard (drawn cards do not return to the deck).</summary>
     void CancelDealConsider();
 
     /// <summary>
-    /// Restore staged jobs to the deck top, then <c>DealAction.TryDeal</c> with the chosen keep ids.
+    /// Finish Deal with staged Consider: keep chosen ids (≤ max), unkept → discard, plus optional sell/clear.
+    /// Empty staging with sell-only uses atomic <c>TryDeal</c>.
     /// </summary>
-    bool TryFinishDealConsider(IReadOnlyList<string> keepJobIds, out string? error);
+    bool TryFinishDealConsider(DealRequest request, out string? error);
 
     /// <summary>Kernel <c>BuyAction.TryBuy</c> for the current seat (atomic; clears Buy staging).</summary>
     bool TryBuy(BuyRequest request, out string? error);

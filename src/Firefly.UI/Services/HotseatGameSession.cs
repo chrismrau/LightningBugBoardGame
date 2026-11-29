@@ -42,9 +42,15 @@ public sealed class HotseatGameSession : IGameSession
     private BountyAction _bounty = null!;
     private readonly IRng _rng = new SystemRng(Environment.TickCount);
 
-    private DealRequest? _dealStagingRequest;
-    private List<JobCard>? _dealStagingDrawn;
+    private sealed class DealStagedJob
+    {
+        public required JobCard Job { get; init; }
+        public required bool FromDiscard { get; init; }
+    }
+
+    private List<DealStagedJob>? _dealStaging;
     private string? _dealStagingContact;
+    private List<string>? _dealStagingKeepIds;
 
     private sealed class BuyStagedCard
     {
@@ -108,9 +114,25 @@ public sealed class HotseatGameSession : IGameSession
         get { lock (_gate) return _movement; }
     }
 
-    public IReadOnlyList<JobCard>? DealConsideredJobs
+    public IReadOnlyList<DealConsideredJobView>? DealConsideredJobs
     {
-        get { lock (_gate) return _dealStagingDrawn; }
+        get
+        {
+            lock (_gate)
+            {
+                if (_dealStaging == null || _dealStaging.Count == 0)
+                    return null;
+                return _dealStaging
+                    .Select(s => new DealConsideredJobView(
+                        s.Job.Id,
+                        s.Job.Name,
+                        s.Job.Legal,
+                        s.Job.Immoral,
+                        s.Job.PayBase != null ? $"${s.Job.PayBase:N0}" : s.Job.PayRaw,
+                        s.FromDiscard))
+                    .ToList();
+            }
+        }
     }
 
     public IReadOnlyList<BuyConsideredCardView>? BuyConsideredCards
@@ -196,7 +218,11 @@ public sealed class HotseatGameSession : IGameSession
             var kind = _game.PendingChoice?.Kind;
             if (string.Equals(kind, PendingChoiceKinds.DealSellParts, StringComparison.Ordinal))
             {
-                ok = _deal.TryResumeDealSellParts(_game, submission, out _, out error);
+                // Staged Consider cards are already off the deck — finish via TryDealFromConsidered.
+                if (_dealStaging != null && !string.IsNullOrWhiteSpace(_dealStagingContact))
+                    ok = TryResumeDealSellPartsWithStaging(submission, out error);
+                else
+                    ok = _deal.TryResumeDealSellParts(_game, submission, out _, out error);
                 suspended = !ok && _game.PendingChoice != null;
             }
             else if (string.Equals(kind, PendingChoiceKinds.HavenFuelAmount, StringComparison.Ordinal))
@@ -333,61 +359,92 @@ public sealed class HotseatGameSession : IGameSession
         return ok || suspended;
     }
 
-    public bool TryBeginDealConsider(DealRequest request, out string? error)
+    public bool TryDealConsiderFromDiscard(string contactName, string jobId, out string? error)
     {
         lock (_gate)
         {
-            CancelDealConsiderUnlocked();
-            if (request == null || string.IsNullOrWhiteSpace(request.ContactName))
-            {
-                error = "A contact is required.";
+            if (!TryGetDealContact(contactName, out var contact, out var deck, out var limit, out error))
                 return false;
-            }
-            if (request.ConsiderCount <= 0)
-            {
-                error = "Consider count must be at least 1 to stage a consider.";
-                return false;
-            }
-            if (!_game.CanTakeAction(TurnAction.Deal, out error))
-                return false;
-            if (_game.Contacts == null || _game.ContactDecks == null)
-            {
-                error = "Contact and job decks are not loaded.";
-                return false;
-            }
-            if (!_game.Contacts.TryFindByName(request.ContactName, out var contact))
-            {
-                error = $"Unknown contact '{request.ContactName}'.";
-                return false;
-            }
-            var player = _game.CurrentPlayer;
-            var at = DealAction.IsAtContact(_game, player, contact);
-            if (!DealAction.CanReachContact(_game, player, contact, at, out error))
-                return false;
-            if (!_game.ContactDecks.TryGet(contact.Name, out var deck))
-            {
-                error = $"No job deck for {contact.Name}.";
-                return false;
-            }
-
-            var limit = DealAction.ConsiderLimit(player, contact, remote: !at);
-            if (request.ConsiderCount > limit)
+            EnsureDealStaging(contact.Name);
+            if (_dealStaging!.Count >= limit)
             {
                 error = $"May consider at most {limit} job(s) with this Contact.";
                 return false;
             }
+            if (_dealStaging.Any(s => string.Equals(s.Job.Id, jobId, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = $"'{jobId}' is already in the Consider set.";
+                return false;
+            }
+            if (!deck.TryTakeFromDiscard(jobId, out var job))
+            {
+                error = $"Job '{jobId}' is not in {contact.Name}'s discard pile.";
+                return false;
+            }
+            _dealStaging.Add(new DealStagedJob { Job = job, FromDiscard = true });
+            error = null;
+        }
+        Changed?.Invoke();
+        return true;
+    }
 
-            var drawn = deck.DrawConsider(request.ConsiderCount);
+    public bool TryDealConsiderDraw(string contactName, out string? error)
+    {
+        lock (_gate)
+        {
+            if (!TryGetDealContact(contactName, out var contact, out var deck, out var limit, out error))
+                return false;
+            EnsureDealStaging(contact.Name);
+            if (_dealStaging!.Count >= limit)
+            {
+                error = $"May consider at most {limit} job(s) with this Contact.";
+                return false;
+            }
+            var drawn = deck.DrawConsider(1);
             if (drawn.Count == 0)
             {
                 error = $"{contact.Name}'s job deck is empty.";
                 return false;
             }
+            _dealStaging.Add(new DealStagedJob { Job = drawn[0], FromDiscard = false });
+            error = null;
+        }
+        Changed?.Invoke();
+        return true;
+    }
 
-            _dealStagingRequest = CloneDealRequest(request);
-            _dealStagingRequest.ConsiderCount = drawn.Count;
-            _dealStagingDrawn = drawn.ToList();
-            _dealStagingContact = contact.Name;
+    public bool TryDealConsiderRemove(string jobId, out string? error)
+    {
+        lock (_gate)
+        {
+            if (_dealStaging == null || string.IsNullOrWhiteSpace(_dealStagingContact))
+            {
+                error = "No Deal Consider is staged.";
+                return false;
+            }
+            var idx = _dealStaging.FindIndex(s =>
+                string.Equals(s.Job.Id, jobId, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0)
+            {
+                error = $"'{jobId}' is not in the Consider set.";
+                return false;
+            }
+            var staged = _dealStaging[idx];
+            if (!staged.FromDiscard)
+            {
+                error = "Deck draws are irreversible and cannot be removed from Consider.";
+                return false;
+            }
+            if (_game.ContactDecks == null
+                || !_game.ContactDecks.TryGet(_dealStagingContact, out var deck))
+            {
+                error = $"No job deck for {_dealStagingContact}.";
+                return false;
+            }
+            _dealStaging.RemoveAt(idx);
+            deck.MoveToDiscard(staged.Job);
+            if (_dealStaging.Count == 0)
+                ClearDealStaging();
             error = null;
         }
         Changed?.Invoke();
@@ -403,34 +460,49 @@ public sealed class HotseatGameSession : IGameSession
         Changed?.Invoke();
     }
 
-    public bool TryFinishDealConsider(IReadOnlyList<string> keepJobIds, out string? error)
+    public bool TryFinishDealConsider(DealRequest request, out string? error)
     {
         bool ok;
         var suspended = false;
         lock (_gate)
         {
-            if (_dealStagingRequest == null
-                || _dealStagingDrawn == null
-                || string.IsNullOrWhiteSpace(_dealStagingContact))
-            {
-                error = "No Deal consider is staged.";
-                return false;
-            }
-            if (_game.ContactDecks == null
+            if (_dealStaging == null
+                || string.IsNullOrWhiteSpace(_dealStagingContact)
+                || _game.Contacts == null
+                || !_game.Contacts.TryFindByName(_dealStagingContact, out var contact)
+                || _game.ContactDecks == null
                 || !_game.ContactDecks.TryGet(_dealStagingContact, out var deck))
             {
-                error = $"No job deck for {_dealStagingContact}.";
-                return false;
+                // No staging — sell-only / empty consider via atomic TryDeal.
+                ok = _deal.TryDeal(_game, _game.CurrentPlayer.Id, request, out _, out error);
+                suspended = !ok && _game.PendingChoice != null;
             }
-
-            var request = CloneDealRequest(_dealStagingRequest);
-            request.KeepFromConsidered = keepJobIds?.ToList() ?? new List<string>();
-            var drawn = _dealStagingDrawn;
-            deck.RestoreToTop(drawn);
-            ClearDealStaging();
-
-            ok = _deal.TryDeal(_game, _game.CurrentPlayer.Id, request, out _, out error);
-            suspended = !ok && _game.PendingChoice != null;
+            else
+            {
+                var considered = _dealStaging.Select(s => s.Job).ToList();
+                var drawn = _dealStaging.Where(s => !s.FromDiscard).Select(s => s.Job).ToList();
+                var fromDiscard = _dealStaging.Where(s => s.FromDiscard).Select(s => s.Job).ToList();
+                var finish = CloneDealRequest(request);
+                finish.ContactName = _dealStagingContact;
+                finish.ConsiderFromDiscard = new List<string>();
+                finish.DrawCount = 0;
+                _dealStagingKeepIds = finish.KeepFromConsidered?.ToList() ?? new List<string>();
+                ok = _deal.TryDealFromConsidered(
+                    _game,
+                    _game.CurrentPlayer.Id,
+                    deck,
+                    contact,
+                    considered,
+                    drawn,
+                    fromDiscard,
+                    finish,
+                    out _,
+                    out error);
+                if (ok)
+                    ClearDealStaging();
+                // On failure / Bree suspend, staging keeps the cards (kernel does not discard them).
+                suspended = !ok && _game.PendingChoice != null;
+            }
         }
         if (ok || suspended)
             Changed?.Invoke();
@@ -946,23 +1018,158 @@ public sealed class HotseatGameSession : IGameSession
             StringComparison.Ordinal);
     }
 
+    private bool TryResumeDealSellPartsWithStaging(ChoiceSubmission submission, out string? error)
+    {
+        if (_game.PendingChoice == null
+            || !string.Equals(
+                _game.PendingChoice.Kind,
+                PendingChoiceKinds.DealSellParts,
+                StringComparison.Ordinal))
+        {
+            error = "No Deal sell-Parts choice is pending.";
+            return false;
+        }
+        if (_dealStaging == null
+            || string.IsNullOrWhiteSpace(_dealStagingContact)
+            || _game.Contacts == null
+            || !_game.Contacts.TryFindByName(_dealStagingContact, out var contact)
+            || _game.ContactDecks == null
+            || !_game.ContactDecks.TryGet(_dealStagingContact, out var deck))
+        {
+            error = "Deal Consider staging is missing for sell-Parts resume.";
+            return false;
+        }
+
+        var amount = submission.Amount;
+        if (amount == null
+            && !string.IsNullOrWhiteSpace(submission.SelectedOptionId)
+            && int.TryParse(submission.SelectedOptionId, out var parsed))
+            amount = parsed;
+        if (amount == null)
+        {
+            error = "Parts amount is required (0 or more).";
+            return false;
+        }
+        if (amount < 0)
+        {
+            error = "Cannot sell a negative quantity of Parts.";
+            return false;
+        }
+
+        var player = _game.GetPlayer(_game.PendingChoice.PlayerId);
+        if (amount > player.Parts)
+        {
+            error = "Not enough Parts to sell.";
+            return false;
+        }
+
+        if (!_game.TrySubmitChoice(_game.PendingChoice.PlayerId, submission, out _, out error))
+            return false;
+
+        var finish = new DealRequest
+        {
+            ContactName = _dealStagingContact,
+            SellParts = amount,
+            KeepFromConsidered = _dealStagingKeepIds?.ToList() ?? new List<string>()
+        };
+        var considered = _dealStaging.Select(s => s.Job).ToList();
+        var drawn = _dealStaging.Where(s => !s.FromDiscard).Select(s => s.Job).ToList();
+        var fromDiscard = _dealStaging.Where(s => s.FromDiscard).Select(s => s.Job).ToList();
+        var ok = _deal.TryDealFromConsidered(
+            _game,
+            player.Id,
+            deck,
+            contact,
+            considered,
+            drawn,
+            fromDiscard,
+            finish,
+            out _,
+            out error);
+        if (ok)
+            ClearDealStaging();
+        return ok;
+    }
+
+    private bool TryGetDealContact(
+        string contactName,
+        out ContactCard contact,
+        out ContactDeck deck,
+        out int limit,
+        out string? error)
+    {
+        contact = null!;
+        deck = null!;
+        limit = 0;
+        if (!_game.CanTakeAction(TurnAction.Deal, out error))
+            return false;
+        if (_game.Contacts == null || _game.ContactDecks == null)
+        {
+            error = "Contact and job decks are not loaded.";
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(contactName)
+            || !_game.Contacts.TryFindByName(contactName, out contact))
+        {
+            error = $"Unknown contact '{contactName}'.";
+            return false;
+        }
+        if (contact.IsHiggins && _game.CurrentPlayer.Roster.HasName("Jayne"))
+        {
+            error = "Higgins will not Deal while Jayne is in the crew.";
+            return false;
+        }
+        if (ActiveAlertRules.BlocksDealWith(_game, contact.Name))
+        {
+            error = $"Alliance Audit: cannot Deal with {contact.Name} until the Alert moves.";
+            return false;
+        }
+        var player = _game.CurrentPlayer;
+        var at = DealAction.IsAtContact(_game, player, contact);
+        if (!DealAction.CanReachContact(_game, player, contact, at, out error))
+            return false;
+        if (!_game.ContactDecks.TryGet(contact.Name, out deck))
+        {
+            error = $"No job deck for {contact.Name}.";
+            return false;
+        }
+        limit = DealAction.ConsiderLimit(player, contact, remote: !at);
+        // FAQ 4.1: Cortex remote — face-down only; discard add path still allowed to reject later via kernel,
+        // but UI should not offer discard when limit is Cortex-only remote without Solid.
+        error = null;
+        return true;
+    }
+
+    private void EnsureDealStaging(string contactName)
+    {
+        if (_dealStaging != null
+            && string.Equals(_dealStagingContact, contactName, StringComparison.OrdinalIgnoreCase))
+            return;
+        CancelDealConsiderUnlocked();
+        _dealStaging = new List<DealStagedJob>();
+        _dealStagingContact = contactName;
+    }
+
     private void CancelDealConsiderUnlocked()
     {
-        if (_dealStagingDrawn != null
+        // GF9: unaccepted / cancelled Consider cards go face-up to discard.
+        // Deck draws never return to the draw pile (irreversible).
+        if (_dealStaging != null
             && !string.IsNullOrWhiteSpace(_dealStagingContact)
             && _game.ContactDecks != null
             && _game.ContactDecks.TryGet(_dealStagingContact, out var deck))
         {
-            deck.RestoreToTop(_dealStagingDrawn);
+            foreach (var staged in _dealStaging)
+                deck.MoveToDiscard(staged.Job);
         }
         ClearDealStaging();
     }
 
     private void ClearDealStaging()
     {
-        _dealStagingRequest = null;
-        _dealStagingDrawn = null;
+        _dealStaging = null;
         _dealStagingContact = null;
+        _dealStagingKeepIds = null;
     }
 
     private bool TryGetBuyMarket(out SupplyMarket market, out string planet, out string? error)
@@ -1046,9 +1253,9 @@ public sealed class HotseatGameSession : IGameSession
         new()
         {
             ContactName = source.ContactName,
-            ConsiderCount = source.ConsiderCount,
+            DrawCount = source.DrawCount,
             KeepFromConsidered = source.KeepFromConsidered?.ToList() ?? new List<string>(),
-            TakeFromDiscard = source.TakeFromDiscard?.ToList() ?? new List<string>(),
+            ConsiderFromDiscard = source.ConsiderFromDiscard?.ToList() ?? new List<string>(),
             SellContraband = source.SellContraband,
             SellCargo = source.SellCargo,
             SellParts = source.SellParts,

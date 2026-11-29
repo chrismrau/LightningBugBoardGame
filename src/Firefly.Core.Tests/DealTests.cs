@@ -46,13 +46,13 @@ namespace Firefly.Core.Tests
             var badger = game.Contacts!.Cards["contact_badger"];
 
             Assert.Equal(3, DealAction.ConsiderLimit(game.CurrentPlayer, badger, remote: false));
-            Assert.False(deal.TryDeal(game, "p1", new DealRequest { ContactName = "Badger", ConsiderCount = 4 }, out _, out var error));
+            Assert.False(deal.TryDeal(game, "p1", new DealRequest { ContactName = "Badger", DrawCount = 4 }, out _, out var error));
             Assert.Contains("at most 3", error);
 
             Assert.False(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 3,
+                DrawCount = 3,
                 KeepFromConsidered = { "j1", "j2", "j3" }
             }, out _, out var tooMany));
             Assert.Contains("at most 2", tooMany);
@@ -64,16 +64,21 @@ namespace Firefly.Core.Tests
             var game = NewGame();
             game.Jobs = new JobCatalog(new[] { Job("j1"), Job("j2"), Job("j3") });
             game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(7));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
             var deal = new DealAction();
 
             Assert.True(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 3
+                DrawCount = 3
             }, out var none, out _));
             Assert.True(none!.Considered);
             Assert.Empty(none.KeptFromConsider);
             Assert.Empty(game.CurrentPlayer.JobHand);
+            // GF9: unaccepted → face-up discard (not deck bottom).
+            Assert.Equal(3, none.ReturnedToDiscard.Count);
+            Assert.Equal(3, deck.DiscardCount);
+            Assert.Equal(0, deck.DrawCount);
         }
 
         [Fact]
@@ -82,38 +87,102 @@ namespace Firefly.Core.Tests
             var game = NewGame();
             game.Jobs = new JobCatalog(new[] { Job("j1"), Job("j2"), Job("j3") });
             game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
 
             var deal = new DealAction();
             Assert.True(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 3,
+                DrawCount = 3,
                 KeepFromConsidered = { "j1", "j2" }
             }, out var result, out var error), error);
             Assert.Equal(2, result!.KeptFromConsider.Count);
             Assert.Equal(2, game.CurrentPlayer.JobHand.Count);
+            Assert.Single(result.ReturnedToDiscard);
+            Assert.Equal(1, deck.DiscardCount);
         }
 
         [Fact]
-        public void Taking_from_discard_is_not_considering()
+        public void Discard_picks_are_part_of_consider_free_mix()
         {
+            // GF9 BBG p.12 example shape: discard picks + face-down draws share the Consider set;
+            // accept ≤2; unkept → face-up discard.
             var game = NewGame();
-            var discarded = Job("job_disc");
-            game.Jobs = new JobCatalog(new[] { discarded, Job("j2") });
+            game.Jobs = new JobCatalog(new[] { Job("job_disc"), Job("job_disc2"), Job("j3"), Job("j4") });
             game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
             Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
-            deck.MoveToDiscard(discarded);
+            var seeded = deck.DrawConsider(2);
+            Assert.Equal(2, seeded.Count);
+            foreach (var job in seeded)
+                deck.MoveToDiscard(job);
 
             var deal = new DealAction();
             Assert.True(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 0,
-                TakeFromDiscard = { "job_disc" }
+                ConsiderFromDiscard = { seeded[0].Id, seeded[1].Id },
+                DrawCount = 1,
+                KeepFromConsidered = { seeded[0].Id, seeded[1].Id }
             }, out var result, out var error), error);
-            Assert.False(result!.Considered);
-            Assert.Equal("job_disc", result.TakenFromDiscard[0].Id);
-            Assert.Contains("job_disc", game.CurrentPlayer.JobHand);
+
+            Assert.True(result!.Considered);
+            Assert.Equal(2, result.KeptFromConsider.Count);
+            Assert.Equal(2, result.TakenFromDiscard.Count);
+            Assert.Single(result.Drawn);
+            Assert.Single(result.ReturnedToDiscard);
+            Assert.Contains(seeded[0].Id, game.CurrentPlayer.JobHand);
+            Assert.Contains(seeded[1].Id, game.CurrentPlayer.JobHand);
+            Assert.DoesNotContain(result.Drawn[0].Id, game.CurrentPlayer.JobHand);
+            Assert.Contains(deck.DiscardPile, j => j.Id == result.Drawn[0].Id);
+        }
+
+        [Fact]
+        public void Partial_consider_need_not_fill_to_limit()
+        {
+            var game = NewGame();
+            game.Jobs = new JobCatalog(new[] { Job("job_disc"), Job("j2"), Job("j3") });
+            game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
+            var seeded = deck.DrawConsider(1);
+            Assert.Single(seeded);
+            deck.MoveToDiscard(seeded[0]);
+
+            var deal = new DealAction();
+            Assert.True(deal.TryDeal(game, "p1", new DealRequest
+            {
+                ContactName = "Badger",
+                ConsiderFromDiscard = { seeded[0].Id },
+                DrawCount = 0,
+                KeepFromConsidered = { seeded[0].Id }
+            }, out var result, out var error), error);
+
+            Assert.True(result!.Considered);
+            Assert.Equal(seeded[0].Id, result.KeptFromConsider[0].Id);
+            Assert.Empty(result.Drawn);
+            Assert.Empty(result.ReturnedToDiscard);
+            Assert.Contains(seeded[0].Id, game.CurrentPlayer.JobHand);
+        }
+
+        [Fact]
+        public void Consider_mix_cannot_exceed_limit()
+        {
+            var game = NewGame();
+            game.Jobs = new JobCatalog(new[] { Job("d1"), Job("d2"), Job("j3"), Job("j4"), Job("j5") });
+            game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
+            var seeded = deck.DrawConsider(2);
+            foreach (var job in seeded)
+                deck.MoveToDiscard(job);
+
+            var deal = new DealAction();
+            Assert.False(deal.TryDeal(game, "p1", new DealRequest
+            {
+                ContactName = "Badger",
+                ConsiderFromDiscard = { seeded[0].Id, seeded[1].Id },
+                DrawCount = 2
+            }, out _, out var error));
+            Assert.Contains("at most 3", error);
+            Assert.Equal(2, deck.DiscardCount); // nothing taken on reject
         }
 
         [Fact]
@@ -205,10 +274,29 @@ namespace Firefly.Core.Tests
         [Fact]
         public void Fine_Hat_raises_consider_limit_to_four()
         {
+            // Supplies.tsv: "When Dealing with Contacts, you may Consider up to 4 Jobs."
             var game = NewGame();
             game.CurrentPlayer.Deal.ConsiderUpTo = DealActionDefaults.FineHatConsiderUpTo;
             var badger = game.Contacts!.Cards["contact_badger"];
             Assert.Equal(4, DealAction.ConsiderLimit(game.CurrentPlayer, badger, remote: false));
+
+            game.Jobs = new JobCatalog(new[] { Job("j1"), Job("j2"), Job("j3"), Job("j4"), Job("j5") });
+            game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
+            var tops = deck.DrawConsider(4);
+            Assert.Equal(4, tops.Count);
+            deck.RestoreToTop(tops);
+
+            var deal = new DealAction();
+            Assert.True(deal.TryDeal(game, "p1", new DealRequest
+            {
+                ContactName = "Badger",
+                DrawCount = 4,
+                KeepFromConsidered = { tops[0].Id, tops[1].Id }
+            }, out var result, out var error), error);
+            Assert.Equal(4, result!.Drawn.Count);
+            Assert.Equal(2, result.KeptFromConsider.Count);
+            Assert.Equal(2, result.ReturnedToDiscard.Count);
         }
 
         [Fact]
@@ -223,17 +311,37 @@ namespace Firefly.Core.Tests
             Assert.False(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 3
+                DrawCount = 3
             }, out _, out var error));
             Assert.Contains("at most 1", error);
 
             Assert.True(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = "Badger",
-                ConsiderCount = 1
+                DrawCount = 1
             }, out var result, out var ok), ok);
             Assert.True(result!.Considered);
             Assert.Equal(1, result.Drawn.Count);
+        }
+
+        [Fact]
+        public void Cortex_Uplink_remote_rejects_discard_picks()
+        {
+            var game = NewGame(Pelorum);
+            game.CurrentPlayer.Deal.ConsiderTopCardFromAnyContact = true;
+            game.Jobs = new JobCatalog(new[] { Job("job_disc"), Job("j2") });
+            game.ContactDecks = new ContactDecks(game.Jobs, new SystemRng(1));
+            Assert.True(game.ContactDecks.TryGet("Badger", out var deck));
+            var seeded = deck.DrawConsider(1);
+            deck.MoveToDiscard(seeded[0]);
+
+            var deal = new DealAction();
+            Assert.False(deal.TryDeal(game, "p1", new DealRequest
+            {
+                ContactName = "Badger",
+                ConsiderFromDiscard = { seeded[0].Id }
+            }, out _, out var error));
+            Assert.Contains("Cortex Uplink", error);
         }
 
         [Fact]
