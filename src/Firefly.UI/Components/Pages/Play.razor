@@ -52,7 +52,10 @@
     <BuyChrome Chrome="_buyChrome"
                CancelRequested="OnEconomyCancel"
                ConfirmRequested="OnBuyConfirm"
-               BrowseDiscardRequested="OnBuyBrowseDiscard" />
+               BrowseDiscardRequested="OnBuyBrowseDiscard"
+               AddFromDiscardRequested="OnBuyAddFromDiscard"
+               DrawRequested="OnBuyDraw"
+               RemoveConsiderRequested="OnBuyRemoveConsider" />
     <BetterOfferChrome Chrome="_betterOfferChrome"
                        CancelRequested="OnEconomyCancel"
                        PoachRequested="OnPoach" />
@@ -174,7 +177,10 @@
             BuyAction.FuelPrice,
             BuyAction.PartsPrice,
             2,
-            Array.Empty<BuyFaceUpCardView>(),
+            3,
+            0,
+            Array.Empty<BuyDiscardCardView>(),
+            Array.Empty<BuyConsideredCardView>(),
             null);
 
     private static BetterOfferChromeView IdleBetterOfferChrome() =>
@@ -263,7 +269,7 @@
         }
         else if (_economyMode == EconomyUiMode.BuyPick)
         {
-            _buyChrome = EconomyChromeBuilder.BuildBuy(Session.Game);
+            _buyChrome = EconomyChromeBuilder.BuildBuy(Session.Game, Session.BuyConsideredCards);
             _dealChrome = _dealChrome with { Mode = EconomyUiMode.None };
             _betterOfferChrome = _betterOfferChrome with { Mode = EconomyUiMode.None };
         }
@@ -692,18 +698,44 @@
 
     private void OnBuyConfirm(BuyPickSubmission pick)
     {
-        var request = new BuyRequest
-        {
-            Fuel = pick.Fuel,
-            Parts = pick.Parts
-        };
-        foreach (var id in pick.SupplyCardIds)
-            request.SupplyCardIds.Add(id);
-
-        if (Session.TryBuy(request, out var error))
+        if (Session.TryFinishBuyConsider(pick.Fuel, pick.Parts, pick.BuyCardIds, out var error))
         {
             ClearEconomyUi(cancelConsider: false);
             _toast = $"Buy at {_buyChrome.Planet} complete.";
+            return;
+        }
+        _toast = error;
+        _pendingHost?.SetError(error);
+        RebuildEconomyChrome();
+    }
+
+    private void OnBuyAddFromDiscard(string cardId)
+    {
+        if (Session.TryBuyConsiderFromDiscard(cardId, out var error))
+        {
+            RebuildEconomyChrome();
+            return;
+        }
+        _toast = error;
+        _pendingHost?.SetError(error);
+    }
+
+    private void OnBuyDraw()
+    {
+        if (Session.TryBuyConsiderDraw(out var error))
+        {
+            RebuildEconomyChrome();
+            return;
+        }
+        _toast = error;
+        _pendingHost?.SetError(error);
+    }
+
+    private void OnBuyRemoveConsider(string cardId)
+    {
+        if (Session.TryBuyConsiderRemove(cardId, out var error))
+        {
+            RebuildEconomyChrome();
             return;
         }
         _toast = error;
@@ -809,8 +841,13 @@
 
     private void ClearEconomyUi(bool cancelConsider)
     {
-        if (cancelConsider && Session.DealConsideredJobs != null)
-            Session.CancelDealConsider();
+        if (cancelConsider)
+        {
+            if (Session.DealConsideredJobs != null)
+                Session.CancelDealConsider();
+            if (Session.BuyConsideredCards != null)
+                Session.CancelBuyConsider();
+        }
         _economyMode = EconomyUiMode.None;
         _dealContact = null;
         RebuildEconomyChrome();

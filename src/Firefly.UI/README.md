@@ -44,7 +44,7 @@ HTTPS profile: `dotnet run --launch-profile https`
 - **Fly lean loop** — Mosey (adjacent highlight → click) · Full Burn (path preview within drive range / fuel via kernel) · Nav reveal → option resolve
 - **Discard browser** (right drawer) — Supply (per-planet) + Contact Job discards + Nav; inspect-only; Option B plates / Contact full scans; deep-link keys for Buy/Deal
 - **Deal** — planet/remote Contact picker; consider staging → keep up to 2; take from public discard; sell goods / Badger warrant wipe when legal; `DealSellParts` via PendingHost
-- **Buy** — face-up Supply at current planet + Fuel/Parts; packing/prices via kernel `BuyAction`; deep-links Supply discard browser
+- **Buy** — Consider ≤3 from planet discard and/or Supply draws, Buy ≤2 (Dress → 3) + Fuel/Parts; packing/prices via kernel `BuyAction`; discard browser remains inspect-anytime
 - **Shore Leave** — consumes Buy action type; $100/crew incl. Leader; clears Disgruntled (kernel `ShoreLeaveAction`)
 - **A Better Offer** — non-action poach when same-sector Disgruntled rival crew is legal (`PoachAction`)
 - **Work** — legal Job / Make-Work / Datascope / Goal / **bounty** picker (`WorkAction` / `GoalWorkAction` / `BountyAction`); Job activates on first Work (FAQ 4.1 p.5); PBH Confront / Lone / Betray / Deliver / Jump when Most Wanted is on

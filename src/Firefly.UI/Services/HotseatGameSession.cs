@@ -1,3 +1,4 @@
+using Firefly.Core.Abilities;
 using Firefly.Core.Actions;
 using Firefly.Core.Cards;
 using Firefly.Core.Movement;
@@ -44,6 +45,15 @@ public sealed class HotseatGameSession : IGameSession
     private DealRequest? _dealStagingRequest;
     private List<JobCard>? _dealStagingDrawn;
     private string? _dealStagingContact;
+
+    private sealed class BuyStagedCard
+    {
+        public required SupplyCard Card { get; init; }
+        public required bool FromDiscard { get; init; }
+    }
+
+    private List<BuyStagedCard>? _buyStaging;
+    private string? _buyStagingPlanet;
 
     public HotseatGameSession()
     {
@@ -103,6 +113,29 @@ public sealed class HotseatGameSession : IGameSession
         get { lock (_gate) return _dealStagingDrawn; }
     }
 
+    public IReadOnlyList<BuyConsideredCardView>? BuyConsideredCards
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_buyStaging == null || _buyStaging.Count == 0)
+                    return null;
+                var player = _game.CurrentPlayer;
+                return _buyStaging
+                    .Select(s => new BuyConsideredCardView(
+                        s.Card.Id,
+                        s.Card.Name,
+                        s.Card.Kind,
+                        s.Card.Cost,
+                        EffectiveBuyCost(player, s.Card),
+                        PortraitForSupply(s.Card),
+                        s.FromDiscard))
+                    .ToList();
+            }
+        }
+    }
+
     public void StartNew(
         string scenarioCardId,
         bool useBlueSun = false,
@@ -124,6 +157,7 @@ public sealed class HotseatGameSession : IGameSession
             _seatCount = seatCount;
             _selectedSectorId = null;
             ClearDealStaging();
+            CancelBuyConsiderUnlocked();
             _game = CreateGame(scenarioCardId, useBlueSun, useBountyDeck, useOperativesCorvette, seatCount);
             WireEngines(_game);
         }
@@ -145,6 +179,7 @@ public sealed class HotseatGameSession : IGameSession
         lock (_gate)
         {
             CancelDealConsiderUnlocked();
+            CancelBuyConsiderUnlocked();
             DiscardFaceUpNavIfAny();
             _game.EndTurn();
             _nav = new NavResolver();
@@ -407,7 +442,156 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            CancelBuyConsiderUnlocked();
             ok = _buy.TryBuy(_game, _game.CurrentPlayer.Id, request, out _, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
+    public bool TryBuyConsiderFromDiscard(string cardId, out string? error)
+    {
+        lock (_gate)
+        {
+            if (!TryGetBuyMarket(out var market, out var planet, out error))
+                return false;
+            EnsureBuyStaging(planet);
+            if (_buyStaging!.Count >= BuyActionDefaults.MaxConsider)
+            {
+                error = $"May Consider at most {BuyActionDefaults.MaxConsider} Supply card(s).";
+                return false;
+            }
+            if (_buyStaging.Any(s => string.Equals(s.Card.Id, cardId, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = $"'{cardId}' is already in the Consider set.";
+                return false;
+            }
+            if (!market.TryTakeFromDiscard(cardId, out var card))
+            {
+                error = $"'{cardId}' is not in the {planet} discard pile.";
+                return false;
+            }
+            _buyStaging.Add(new BuyStagedCard { Card = card, FromDiscard = true });
+            error = null;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool TryBuyConsiderDraw(out string? error)
+    {
+        lock (_gate)
+        {
+            if (!TryGetBuyMarket(out var market, out var planet, out error))
+                return false;
+            EnsureBuyStaging(planet);
+            if (_buyStaging!.Count >= BuyActionDefaults.MaxConsider)
+            {
+                error = $"May Consider at most {BuyActionDefaults.MaxConsider} Supply card(s).";
+                return false;
+            }
+            if (!market.TryDraw(out var card))
+            {
+                error = $"Supply deck at {planet} is empty.";
+                return false;
+            }
+            _buyStaging.Add(new BuyStagedCard { Card = card, FromDiscard = false });
+            error = null;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public bool TryBuyConsiderRemove(string cardId, out string? error)
+    {
+        lock (_gate)
+        {
+            if (_buyStaging == null || string.IsNullOrWhiteSpace(_buyStagingPlanet))
+            {
+                error = "No Buy Consider is staged.";
+                return false;
+            }
+            var idx = _buyStaging.FindIndex(s =>
+                string.Equals(s.Card.Id, cardId, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0)
+            {
+                error = $"'{cardId}' is not in the Consider set.";
+                return false;
+            }
+            var staged = _buyStaging[idx];
+            if (!staged.FromDiscard)
+            {
+                error = "Deck draws are irreversible and cannot be removed from Consider.";
+                return false;
+            }
+            if (_game.SupplyDecks == null
+                || !_game.SupplyDecks.TryGet(_buyStagingPlanet, out var market))
+            {
+                error = $"Unknown Supply planet '{_buyStagingPlanet}'.";
+                return false;
+            }
+            _buyStaging.RemoveAt(idx);
+            market.Discard.Add(staged.Card);
+            if (_buyStaging.Count == 0)
+                ClearBuyStaging();
+            error = null;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void CancelBuyConsider()
+    {
+        lock (_gate)
+        {
+            CancelBuyConsiderUnlocked();
+        }
+        Changed?.Invoke();
+    }
+
+    public bool TryFinishBuyConsider(
+        int fuel,
+        int parts,
+        IReadOnlyList<string> buyCardIds,
+        out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            if (_buyStaging == null
+                || string.IsNullOrWhiteSpace(_buyStagingPlanet)
+                || _game.SupplyDecks == null
+                || !_game.SupplyDecks.TryGet(_buyStagingPlanet, out var market))
+            {
+                // No staging — fuel/parts-only (or empty) via atomic TryBuy.
+                ok = _buy.TryBuy(
+                    _game,
+                    _game.CurrentPlayer.Id,
+                    new BuyRequest { Fuel = fuel, Parts = parts },
+                    out _,
+                    out error);
+            }
+            else
+            {
+                var considered = _buyStaging.Select(s => s.Card).ToList();
+                ok = _buy.TryBuyFromConsidered(
+                    _game,
+                    _game.CurrentPlayer.Id,
+                    market,
+                    considered,
+                    new BuyRequest
+                    {
+                        Fuel = fuel,
+                        Parts = parts,
+                        BuyCardIds = buyCardIds?.ToList() ?? new List<string>()
+                    },
+                    out _,
+                    out error);
+                if (ok)
+                    ClearBuyStaging();
+                // On failure, staging keeps the cards (kernel does not discard them).
+            }
         }
         if (ok)
             Changed?.Invoke();
@@ -780,6 +964,83 @@ public sealed class HotseatGameSession : IGameSession
         _dealStagingDrawn = null;
         _dealStagingContact = null;
     }
+
+    private bool TryGetBuyMarket(out SupplyMarket market, out string planet, out string? error)
+    {
+        market = null!;
+        planet = "";
+        if (!_game.CanTakeAction(TurnAction.Buy, out error))
+            return false;
+        var player = _game.CurrentPlayer;
+        if (!_game.Map.TryGet(player.SectorId, out var sector))
+        {
+            error = $"Unknown sector '{player.SectorId}'.";
+            return false;
+        }
+        var shop = BuyAction.ShopPlanet(sector);
+        if (string.IsNullOrWhiteSpace(shop)
+            || _game.SupplyDecks == null
+            || !_game.SupplyDecks.TryGet(shop, out market)
+            || !sector.HasSupplyDeck)
+        {
+            error = "Must be at a Supply planet to Buy.";
+            return false;
+        }
+        var block = ActiveAlertRules.BuyBlockReason(_game, player, shop);
+        if (block != null)
+        {
+            error = block;
+            return false;
+        }
+        planet = shop;
+        error = null;
+        return true;
+    }
+
+    private void EnsureBuyStaging(string planet)
+    {
+        if (_buyStaging != null
+            && string.Equals(_buyStagingPlanet, planet, StringComparison.OrdinalIgnoreCase))
+            return;
+        CancelBuyConsiderUnlocked();
+        _buyStaging = new List<BuyStagedCard>();
+        _buyStagingPlanet = planet;
+    }
+
+    private void CancelBuyConsiderUnlocked()
+    {
+        if (_buyStaging != null
+            && !string.IsNullOrWhiteSpace(_buyStagingPlanet)
+            && _game.SupplyDecks != null
+            && _game.SupplyDecks.TryGet(_buyStagingPlanet, out var market))
+        {
+            foreach (var staged in _buyStaging)
+                market.Discard.Add(staged.Card);
+        }
+        ClearBuyStaging();
+    }
+
+    private void ClearBuyStaging()
+    {
+        _buyStaging = null;
+        _buyStagingPlanet = null;
+    }
+
+    private int EffectiveBuyCost(PlayerState player, SupplyCard card)
+    {
+        if (card.Kind == SupplyKind.Crew && AbilityDispatcher.HasFreeHireCrew(player))
+            return 0;
+        return BuyAction.CardBuyCost(_game, player, card);
+    }
+
+    private static string? PortraitForSupply(SupplyCard card) => card.Kind switch
+    {
+        SupplyKind.Crew => CardArtUrls.Crew(card.Id),
+        SupplyKind.Gear => CardArtUrls.Gear(card.Id),
+        SupplyKind.DriveCore => CardArtUrls.DriveCore(card.Id),
+        SupplyKind.ShipUpgrade => CardArtUrls.ShipUpgrade(card.Id),
+        _ => null
+    };
 
     private static DealRequest CloneDealRequest(DealRequest source) =>
         new()

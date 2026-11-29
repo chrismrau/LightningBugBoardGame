@@ -204,6 +204,17 @@
     cursor: not-allowed;
 }
 
+.supply-card.consider-slot {
+    cursor: default;
+}
+
+.slot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.15rem;
+}
+
 .econ-actions {
     display: flex;
     flex-wrap: wrap;

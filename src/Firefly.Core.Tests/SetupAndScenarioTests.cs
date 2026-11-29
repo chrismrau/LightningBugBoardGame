@@ -394,7 +394,7 @@ namespace Firefly.Core.Tests
             {
                 Assert.True(game.SupplyDecks!.TryGet(planet, out var market), planet);
                 Assert.Equal(6, market.Discard.Count);
-                Assert.Equal(3, market.FaceUp.Count);
+                Assert.Empty(market.FaceUp);
             }
 
             // 4 free cards claimed from Persephone (shared card-id copies may remain in-market).
@@ -590,9 +590,9 @@ namespace Firefly.Core.Tests
             foreach (var planet in GameSetup.CoreSupplyPlanets)
             {
                 Assert.True(game.SupplyDecks!.TryGet(planet, out var market), planet);
-                // GF9 / Director's Cut Priming the Pump: top 3 into discard, then FaceUp for Buy.
+                // GF9 / Director's Cut Priming the Pump: top 3 into discard (no FaceUp shop).
                 Assert.Equal(3, market.Discard.Count);
-                Assert.Equal(3, market.FaceUp.Count);
+                Assert.Empty(market.FaceUp);
                 Assert.True(market.Deck.Count > 0, planet);
             }
 
@@ -851,12 +851,19 @@ namespace Firefly.Core.Tests
                 new GameSetupOptions { DealStartingJobs = false, Rng = new SystemRng(6) });
 
             Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
-            var cardId = market.FaceUp[0].Id;
+            Assert.True(market.Discard.Count > 0);
+            var cardId = market.Discard[0].Id;
             var buy = new BuyAction();
-            Assert.True(buy.TryBuy(game, "p1", new BuyRequest { Fuel = 1, SupplyCardIds = { cardId } }, out var result, out var error), error);
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                Fuel = 1,
+                ConsiderFromDiscard = { cardId },
+                BuyCardIds = { cardId }
+            }, out var result, out var error), error);
             Assert.Equal(1, result!.FuelBought);
             Assert.Single(result.CardsBought);
-            Assert.Equal(3, market.FaceUp.Count);
+            Assert.Empty(market.FaceUp);
+            Assert.Equal(2, market.Discard.Count); // Priming 3 − 1 bought
         }
 
         [Fact]

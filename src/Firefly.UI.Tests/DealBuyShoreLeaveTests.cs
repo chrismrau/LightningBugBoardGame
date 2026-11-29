@@ -51,14 +51,60 @@ public sealed class DealBuyShoreLeaveTests
     }
 
     [Fact]
-    public void Buy_chrome_lists_face_up_supply_at_Persephone()
+    public void Buy_chrome_lists_discard_for_Consider_at_Persephone()
     {
         var session = new HotseatGameSession();
         var view = EconomyChromeBuilder.BuildBuy(session.Game);
         Assert.True(view.AtSupplyPlanet);
         Assert.Equal("Persephone", view.Planet);
-        Assert.Equal(3, view.FaceUp.Count);
+        Assert.True(view.Discard.Count >= 3); // Priming the Pump
+        Assert.Empty(view.Considered);
         Assert.Equal(BuyActionDefaults.MaxBuyCards, view.MaxBuyCards);
+        Assert.Equal(BuyActionDefaults.MaxConsider, view.MaxConsider);
+        Assert.True(session.Game.SupplyDecks!.TryGet("Persephone", out var market));
+        Assert.Empty(market.FaceUp);
+    }
+
+    [Fact]
+    public void Buy_consider_staging_draw_and_buy_from_discard()
+    {
+        var session = new HotseatGameSession();
+        Assert.True(session.Game.SupplyDecks!.TryGet("Persephone", out var market));
+        var discardId = market.Discard[0].Id;
+        var deckBefore = market.Deck.Count;
+
+        Assert.True(session.TryBuyConsiderFromDiscard(discardId, out var addError), addError);
+        Assert.True(session.TryBuyConsiderDraw(out var drawError), drawError);
+        Assert.NotNull(session.BuyConsideredCards);
+        Assert.Equal(2, session.BuyConsideredCards!.Count);
+        Assert.Equal(deckBefore - 1, market.Deck.Count);
+
+        var buyId = session.BuyConsideredCards.First(c => c.FromDiscard).Id;
+        Assert.True(session.TryFinishBuyConsider(0, 0, new[] { buyId }, out var finishError), finishError);
+        Assert.Null(session.BuyConsideredCards);
+        Assert.Equal(TurnAction.Buy, session.Game.LastAction);
+        // Unbought draw returned to discard; bought removed from discard.
+        Assert.DoesNotContain(market.Discard, c => c.Id == buyId);
+    }
+
+    [Fact]
+    public void Buy_consider_cancel_puts_draws_in_discard_not_deck()
+    {
+        var session = new HotseatGameSession();
+        Assert.True(session.Game.SupplyDecks!.TryGet("Persephone", out var market));
+        var deckBefore = market.Deck.Count;
+        var discardBefore = market.Discard.Count;
+
+        Assert.True(session.TryBuyConsiderDraw(out var error), error);
+        Assert.Equal(deckBefore - 1, market.Deck.Count);
+        var drawnId = session.BuyConsideredCards![0].Id;
+
+        session.CancelBuyConsider();
+        Assert.Null(session.BuyConsideredCards);
+        Assert.Equal(deckBefore - 1, market.Deck.Count); // irreversible
+        Assert.Equal(discardBefore + 1, market.Discard.Count);
+        Assert.Contains(market.Discard, c => c.Id == drawnId);
+        Assert.False(session.Game.ActionTaken);
     }
 
     [Fact]

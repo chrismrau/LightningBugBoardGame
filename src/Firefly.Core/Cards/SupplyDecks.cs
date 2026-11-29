@@ -25,7 +25,6 @@ namespace Firefly.Core.Cards
         public void ShuffleAndDeal(IRng rng)
         {
             Shuffle(rng);
-            Refill();
         }
 
         /// <summary>
@@ -43,7 +42,8 @@ namespace Firefly.Core.Cards
         }
 
         /// <summary>
-        /// Draws the top card of the draw pile (not face-up). Used by Blitz Strip Mining.
+        /// Draws the top card of the draw pile face-down. Used by Buy Consider fills
+        /// and Blitz Strip Mining. Draws are irreversible for Buy (unbought → discard).
         /// </summary>
         public bool TryDraw(out SupplyCard card)
         {
@@ -55,6 +55,10 @@ namespace Firefly.Core.Cards
             return true;
         }
 
+        /// <summary>
+        /// Legacy FaceUp take — Buy no longer shops FaceUp (print: Consider from discard/deck).
+        /// Kept for stripping leftover FaceUp rows (e.g. leader crew removal).
+        /// </summary>
         public bool TryTake(string cardId, out SupplyCard card)
         {
             card = null!;
@@ -149,8 +153,8 @@ namespace Firefly.Core.Cards
         }
 
         /// <summary>
-        /// Pulls every crew copy of this name out of every market (deck, face-up, discard)
-        /// and refills the row. Used when that person is seated as a Leader.
+        /// Pulls every crew copy of this name out of every market (deck, face-up leftovers, discard).
+        /// Used when that person is seated as a Leader.
         /// </summary>
         public int RemoveCrewNamed(string name)
         {
@@ -162,7 +166,6 @@ namespace Firefly.Core.Cards
                 removed += Strip(market.Deck, name);
                 removed += Strip(market.FaceUp, name);
                 removed += Strip(market.Discard, name);
-                market.Refill();
             }
             return removed;
         }
@@ -204,7 +207,7 @@ namespace Firefly.Core.Cards
             foreach (var kv in grouped)
             {
                 var market = new SupplyMarket(kv.Key, kv.Value);
-                // Shuffle only — Priming the Pump + FaceUp refill happen in GameSetup
+                // Shuffle only — Priming the Pump (discard seed) happens in GameSetup
                 // so Strip Mining (The Blitz) can draft from the draw pile first.
                 market.Shuffle(rng);
                 markets.Add(market);
