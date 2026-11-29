@@ -308,9 +308,9 @@ namespace Firefly.Core.State
             if (options.DealStartingJobs)
                 DealStartingJobs(game);
 
-            // GF9 / Director's Cut Priming the Pump: reveal top N into discard, then deal FaceUp.
+            // GF9 / Director's Cut Priming the Pump: reveal top N into each Supply discard.
             // SetupCards.json Blitz: "Reveal the top 6 cards of each Supply deck. Place the
-            // revealed cards in their discard piles."
+            // revealed cards in their discard piles." No persistent FaceUp shop row.
             var primeCount = options.PrimeSupplyReveal ?? setup.PrimeSupplyReveal;
             PrimeSupplyDecks(game.SupplyDecks, primeCount);
 
@@ -413,10 +413,7 @@ namespace Firefly.Core.State
             if (decks == null)
                 return;
             foreach (var market in decks.Markets)
-            {
                 market.PrimeToDiscard(revealCount);
-                market.Refill();
-            }
         }
 
         /// <summary>

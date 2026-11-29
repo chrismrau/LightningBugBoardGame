@@ -84,11 +84,11 @@ namespace Firefly.Core.Tests
             Assert.True(AbilityDispatcher.HasFreeHireCrew(p));
             Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
             string? crewId = null;
-            foreach (var face in market.FaceUp)
+            foreach (var card in market.Discard)
             {
-                if (face.Kind == SupplyKind.Crew)
+                if (card.Kind == SupplyKind.Crew)
                 {
-                    crewId = face.Id;
+                    crewId = card.Id;
                     break;
                 }
             }
@@ -100,7 +100,11 @@ namespace Firefly.Core.Tests
             }
             Assert.True(new BuyAction().TryBuy(
                 game, "p1",
-                new BuyRequest { SupplyCardIds = { crewId } },
+                new BuyRequest
+                {
+                    ConsiderFromDiscard = { crewId },
+                    BuyCardIds = { crewId }
+                },
                 out var result, out var error), error);
             Assert.Equal(0, result!.CashSpent);
             Assert.Equal(0, p.Cash);

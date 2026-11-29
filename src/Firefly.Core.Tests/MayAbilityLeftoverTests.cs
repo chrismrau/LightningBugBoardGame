@@ -257,15 +257,13 @@ namespace Firefly.Core.Tests
             }
             if (crewCard == null)
             {
-                // Prime a crew into discard for the test.
-                foreach (var face in market.FaceUp)
+                // Draw a crew into discard for the Labor Contract test.
+                while (market.TryDraw(out var drawn))
                 {
-                    if (face.Kind == SupplyKind.Crew)
+                    market.Discard.Add(drawn);
+                    if (drawn.Kind == SupplyKind.Crew)
                     {
-                        market.TryTake(face.Id, out var taken);
-                        market.Discard.Add(taken);
-                        crewCard = taken;
-                        market.Refill();
+                        crewCard = drawn;
                         break;
                     }
                 }

@@ -62,16 +62,20 @@ namespace Firefly.Core.Tests
             var game = new GameState(map, new[] { player }) { Gear = Gear };
             Assert.True(player.Roster.TryHire(Leaders.Get("leader_malcolm"), out _));
             var market = new SupplyMarket("Persephone", System.Array.Empty<SupplyCard>());
-            market.FaceUp.Add(a);
-            market.FaceUp.Add(b);
-            market.FaceUp.Add(c);
+            market.Discard.Add(a);
+            market.Discard.Add(b);
+            market.Discard.Add(c);
             game.SupplyDecks = new SupplyDecks(new[] { market });
             game.Supply = new SupplyCatalog(new[] { a, b, c });
 
             var buy = new BuyAction();
             Assert.False(buy.TryBuy(
                 game, "p1",
-                new BuyRequest { SupplyCardIds = { a.Id, b.Id, c.Id } },
+                new BuyRequest
+                {
+                    ConsiderFromDiscard = { a.Id, b.Id, c.Id },
+                    BuyCardIds = { a.Id, b.Id, c.Id }
+                },
                 out _, out var error));
             Assert.Contains("at most 2", error);
 
@@ -81,7 +85,11 @@ namespace Firefly.Core.Tests
             Assert.Equal(3, AbilityDispatcher.BuySupplyCardsUpTo(game, player));
             Assert.True(buy.TryBuy(
                 game, "p1",
-                new BuyRequest { SupplyCardIds = { a.Id, b.Id, c.Id } },
+                new BuyRequest
+                {
+                    ConsiderFromDiscard = { a.Id, b.Id, c.Id },
+                    BuyCardIds = { a.Id, b.Id, c.Id }
+                },
                 out var result, out error), error);
             Assert.Equal(3, result!.CardsBought.Count);
         }

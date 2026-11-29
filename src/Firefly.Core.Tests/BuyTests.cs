@@ -24,6 +24,7 @@ namespace Firefly.Core.Tests
         private static IReadOnlyDictionary<string, int> Planet(string name) =>
             new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [name] = 1 };
 
+        /// <summary>Seed discard (print Priming / returns) — Buy shops discard + deck, not FaceUp.</summary>
         private static GameState NewGame(
             string sectorId = Persephone,
             int cash = 2000,
@@ -37,7 +38,7 @@ namespace Firefly.Core.Tests
             game.Supply = new SupplyCatalog(cards);
             var market = new SupplyMarket("Persephone", Array.Empty<SupplyCard>());
             foreach (var card in cards)
-                market.FaceUp.Add(card);
+                market.Discard.Add(card);
             game.SupplyDecks = new SupplyDecks(new[] { market });
             return game;
         }
@@ -53,12 +54,13 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
-        public void Persephone_market_deals_three_face_up_cards()
+        public void Priming_seeds_discard_not_a_FaceUp_shop()
         {
             var decks = SupplyDecks.FromCatalog(SupplyCatalog.LoadDefault(), new SystemRng(3));
             Assert.True(decks.TryGet("Persephone", out var market));
-            market.Refill();
-            Assert.Equal(3, market.FaceUp.Count);
+            market.PrimeToDiscard(3);
+            Assert.Equal(3, market.Discard.Count);
+            Assert.Empty(market.FaceUp);
         }
 
         [Fact]
@@ -84,16 +86,22 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
-        public void Can_buy_gear_from_the_face_up_market()
+        public void Can_buy_gear_from_discard_via_Consider()
         {
             var gear = Gear("gear_pistol", 200);
             var game = NewGame(cash: 200, marketCards: new[] { gear });
             var buy = new BuyAction();
-            Assert.True(buy.TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { gear.Id } }, out var result, out var error), error);
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { gear.Id },
+                BuyCardIds = { gear.Id }
+            }, out var result, out var error), error);
             Assert.Single(result!.CardsBought);
             Assert.Equal(SupplyKind.Gear, result.CardsBought[0].Kind);
             Assert.Contains(gear.Id, game.CurrentPlayer.Gear);
             Assert.Equal(0, game.CurrentPlayer.Cash);
+            Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
+            Assert.DoesNotContain(market.Discard, c => c.Id == gear.Id);
         }
 
         [Fact]
@@ -106,7 +114,8 @@ namespace Firefly.Core.Tests
             Assert.True(buy.TryBuy(game, "p1", new BuyRequest
             {
                 Fuel = 1,
-                SupplyCardIds = { kaylee.Id, crybaby.Id }
+                ConsiderFromDiscard = { kaylee.Id, crybaby.Id },
+                BuyCardIds = { kaylee.Id, crybaby.Id }
             }, out var result, out var error), error);
             Assert.Equal(700, result!.CashSpent);
             Assert.Equal(1, game.CurrentPlayer.Roster.Count);
@@ -115,12 +124,16 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
-        public void Rejects_a_card_that_is_not_on_the_table()
+        public void Rejects_a_card_that_is_not_in_discard_or_drawn()
         {
             var game = NewGame(marketCards: new[] { Gear() });
             var buy = new BuyAction();
-            Assert.False(buy.TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { "gear_missing" } }, out _, out var error));
-            Assert.Contains("not for sale", error);
+            Assert.False(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { "gear_missing" },
+                BuyCardIds = { "gear_missing" }
+            }, out _, out var error));
+            Assert.Contains("discard", error);
         }
 
         [Fact]
@@ -134,18 +147,81 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
-        public void Bought_cards_are_replaced_from_the_planet_deck()
+        public void Unbought_Consider_cards_return_to_discard_including_deck_draws()
         {
-            var first = Gear("gear_one", 100);
-            var next = Gear("gear_two", 100);
-            var game = NewGame(cash: 100, marketCards: new[] { first });
-            game.SupplyDecks!.TryGet("Persephone", out var market);
-            market.Deck.Add(next);
+            // GF9: Any unpurchased cards are placed face-up in the discard pile.
+            var river = Gear("gear_river-standin", 100);
+            var drawA = Gear("gear_draw_a", 100);
+            var drawB = Gear("gear_draw_b", 100);
+            var game = NewGame(cash: 200, marketCards: new[] { river });
+            Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
+            market.Deck.Add(drawA);
+            market.Deck.Add(drawB);
 
             var buy = new BuyAction();
-            Assert.True(buy.TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { first.Id } }, out _, out var error), error);
-            Assert.DoesNotContain(market.FaceUp, c => c.Id == first.Id);
-            Assert.Contains(market.FaceUp, c => c.Id == next.Id);
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { river.Id },
+                DrawCount = 2,
+                BuyCardIds = { drawA.Id, drawB.Id }
+            }, out var result, out var error), error);
+
+            Assert.Equal(2, result!.CardsBought.Count);
+            Assert.Contains(river.Id, result.ReturnedToDiscard.Select(c => c.Id));
+            Assert.Contains(market.Discard, c => c.Id == river.Id);
+            Assert.DoesNotContain(market.Discard, c => c.Id == drawA.Id);
+            Assert.DoesNotContain(market.FaceUp, c => true); // no FaceUp shop refill
+        }
+
+        [Fact]
+        public void Consider_need_not_fill_to_three()
+        {
+            var gear = Gear("gear_one", 100);
+            var game = NewGame(cash: 100, marketCards: new[] { gear });
+            var buy = new BuyAction();
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { gear.Id },
+                BuyCardIds = { gear.Id }
+            }, out var result, out var error), error);
+            Assert.Single(result!.Considered);
+            Assert.Single(result.CardsBought);
+        }
+
+        [Fact]
+        public void Free_mix_discard_and_draws_capped_at_three()
+        {
+            var a = Gear("gear_a", 50);
+            var b = Gear("gear_b", 50);
+            var game = NewGame(cash: 50, marketCards: new[] { a, b });
+            Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
+            market.Deck.Add(Gear("gear_c", 50));
+            market.Deck.Add(Gear("gear_d", 50));
+
+            var buy = new BuyAction();
+            Assert.False(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { a.Id, b.Id },
+                DrawCount = 2,
+                BuyCardIds = { a.Id }
+            }, out _, out var error));
+            Assert.Contains("at most 3", error);
+            Assert.Equal(2, market.Discard.Count); // discard picks restored on reject
+        }
+
+        [Fact]
+        public void May_Consider_and_Buy_zero_cards()
+        {
+            var gear = Gear("gear_pass", 100);
+            var game = NewGame(cash: 100, marketCards: new[] { gear });
+            var buy = new BuyAction();
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { gear.Id }
+            }, out var result, out var error), error);
+            Assert.Empty(result!.CardsBought);
+            Assert.Contains(gear.Id, result.ReturnedToDiscard.Select(c => c.Id));
+            Assert.True(game.ActionWasUsed(TurnAction.Buy));
         }
 
         [Fact]

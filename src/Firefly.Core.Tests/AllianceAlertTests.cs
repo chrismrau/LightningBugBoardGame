@@ -351,13 +351,17 @@ namespace Firefly.Core.Tests
             var river = game.Crew!.Get("crew_river-tam");
             Assert.True(river.Wanted);
             Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
-            market.FaceUp.Clear();
-            market.FaceUp.Add(new SupplyCard(
+            market.Discard.Clear();
+            market.Discard.Add(new SupplyCard(
                 river.Id, river.Name, river.Cost, SupplyKind.Crew,
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Persephone"] = 1 }));
 
             var buy = new BuyAction();
-            Assert.True(buy.TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { river.Id } }, out _, out var error), error);
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { river.Id },
+                BuyCardIds = { river.Id }
+            }, out _, out var error), error);
             Assert.True(game.AllianceAlertDeck!.IsParkedOnSupply("Persephone"));
             Assert.True(game.CurrentPlayer.Roster.HasName("River Tam"));
 
@@ -488,13 +492,17 @@ namespace Firefly.Core.Tests
             var kaylee = game.Crew!.Get("crew_kaylee");
             Assert.False(kaylee.Wanted);
             Assert.True(game.SupplyDecks!.TryGet("Persephone", out var market));
-            market.FaceUp.Clear();
-            market.FaceUp.Add(new SupplyCard(
+            market.Discard.Clear();
+            market.Discard.Add(new SupplyCard(
                 kaylee.Id, kaylee.Name, kaylee.Cost, SupplyKind.Crew,
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Persephone"] = 1 }));
 
             var buy = new BuyAction();
-            Assert.True(buy.TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { kaylee.Id } }, out _, out var error), error);
+            Assert.True(buy.TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { kaylee.Id },
+                BuyCardIds = { kaylee.Id }
+            }, out _, out var error), error);
             Assert.False(game.AllianceAlertDeck!.IsParked);
             game.EndTurn();
             Assert.True(buy.TryBuy(game, "p1", new BuyRequest { Fuel = 1 }, out _, out var fuelError), fuelError);

@@ -65,13 +65,24 @@ public sealed record DealChromeView(
     IReadOnlyList<DealConsideredJobView> Considered,
     string? StatusHint);
 
-public sealed record BuyFaceUpCardView(
+/// <summary>Supply card available to add into Buy Consider from this planet's discard.</summary>
+public sealed record BuyDiscardCardView(
     string Id,
     string Name,
     SupplyKind Kind,
     int PrintedCost,
     int EffectiveCost,
     string? PortraitUrl);
+
+/// <summary>Card already staged in the Buy Consider set (discard-sourced or deck draw).</summary>
+public sealed record BuyConsideredCardView(
+    string Id,
+    string Name,
+    SupplyKind Kind,
+    int PrintedCost,
+    int EffectiveCost,
+    string? PortraitUrl,
+    bool FromDiscard);
 
 public sealed record BuyChromeView(
     EconomyUiMode Mode,
@@ -84,7 +95,10 @@ public sealed record BuyChromeView(
     int FuelPrice,
     int PartsPrice,
     int MaxBuyCards,
-    IReadOnlyList<BuyFaceUpCardView> FaceUp,
+    int MaxConsider,
+    int DeckCount,
+    IReadOnlyList<BuyDiscardCardView> Discard,
+    IReadOnlyList<BuyConsideredCardView> Considered,
     string? StatusHint);
 
 public sealed record BetterOfferTargetView(
@@ -112,7 +126,7 @@ public sealed record DealKeepSubmission(IReadOnlyList<string> KeepJobIds);
 public sealed record BuyPickSubmission(
     int Fuel,
     int Parts,
-    IReadOnlyList<string> SupplyCardIds);
+    IReadOnlyList<string> BuyCardIds);
 
 /// <summary>Builds Deal / Buy / Better Offer chrome from kernel state — no invented prices.</summary>
 public static class EconomyChromeBuilder
@@ -198,7 +212,9 @@ public static class EconomyChromeBuilder
                 : "Deal with a Contact — consider jobs and/or take from the public discard.");
     }
 
-    public static BuyChromeView BuildBuy(GameState game)
+    public static BuyChromeView BuildBuy(
+        GameState game,
+        IReadOnlyList<BuyConsideredCardView>? considered = null)
     {
         var player = game.CurrentPlayer;
         if (!game.Map.TryGet(player.SectorId, out var sector))
@@ -214,7 +230,10 @@ public static class EconomyChromeBuilder
                 BuyAction.FuelPrice,
                 BuyAction.PartsPrice,
                 BuyActionDefaults.MaxBuyCards,
-                Array.Empty<BuyFaceUpCardView>(),
+                BuyActionDefaults.MaxConsider,
+                0,
+                Array.Empty<BuyDiscardCardView>(),
+                considered ?? Array.Empty<BuyConsideredCardView>(),
                 null);
         }
 
@@ -235,11 +254,17 @@ public static class EconomyChromeBuilder
         if (maxCards <= 0)
             maxCards = BuyActionDefaults.MaxBuyCards;
 
-        var faceUp = Array.Empty<BuyFaceUpCardView>();
+        var discard = Array.Empty<BuyDiscardCardView>();
+        var deckCount = 0;
         if (market != null)
         {
-            faceUp = market.FaceUp
-                .Select(c => new BuyFaceUpCardView(
+            deckCount = market.Deck.Count;
+            var stagedIds = new HashSet<string>(
+                (considered ?? Array.Empty<BuyConsideredCardView>()).Select(c => c.Id),
+                StringComparer.OrdinalIgnoreCase);
+            discard = market.Discard
+                .Where(c => !stagedIds.Contains(c.Id))
+                .Select(c => new BuyDiscardCardView(
                     c.Id,
                     c.Name,
                     c.Kind,
@@ -249,6 +274,7 @@ public static class EconomyChromeBuilder
                 .ToArray();
         }
 
+        var staged = considered ?? Array.Empty<BuyConsideredCardView>();
         return new BuyChromeView(
             EconomyUiMode.BuyPick,
             planet,
@@ -260,9 +286,12 @@ public static class EconomyChromeBuilder
             BuyAction.FuelPrice,
             BuyAction.PartsPrice,
             maxCards,
-            faceUp,
+            BuyActionDefaults.MaxConsider,
+            deckCount,
+            discard,
+            staged,
             atSupply && block == null
-                ? $"Buy at {planet} — Fuel ${BuyAction.FuelPrice}, Parts ${BuyAction.PartsPrice}, up to {maxCards} Supply card(s)."
+                ? $"Buy at {planet} — Consider ≤{BuyActionDefaults.MaxConsider} from discard/deck; Buy ≤{maxCards}. Fuel ${BuyAction.FuelPrice}, Parts ${BuyAction.PartsPrice}."
                 : block);
     }
 

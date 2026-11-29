@@ -190,7 +190,6 @@ namespace Firefly.Core.Tests
                 Strip(market.Deck, crew.Id);
                 Strip(market.FaceUp, crew.Id);
                 Strip(market.Discard, crew.Id);
-                market.Refill();
             }
             Assert.True(game.SupplyDecks.TryGet(planet, out var target));
             target!.Discard.Add(new SupplyCard(crew.Id, crew.Name, 0, SupplyKind.Crew));

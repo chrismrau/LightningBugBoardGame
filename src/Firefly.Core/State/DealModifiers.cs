@@ -27,9 +27,13 @@ namespace Firefly.Core.State
         public const int BadgerWarrantClearCost = 1000;
     }
 
-    /// <summary>GF9 Buy Actions: Consider 3 / Buy 2 (Dress may raise Take max).</summary>
+    /// <summary>
+    /// GF9 Buy Actions: Consider up to 3 / Buy up to 2 (Dress may raise Buy max to 3).
+    /// Consider 3 is a max, not a requirement.
+    /// </summary>
     public static class BuyActionDefaults
     {
+        public const int MaxConsider = 3;
         public const int MaxBuyCards = 2;
         public const int DressBuyUpTo = 3;
     }

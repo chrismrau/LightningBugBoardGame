@@ -943,7 +943,6 @@ namespace Firefly.Core.Actions
                 Strip(market.Deck, crew.Id);
                 Strip(market.FaceUp, crew.Id);
                 Strip(market.Discard, crew.Id);
-                market.Refill();
             }
         }
 

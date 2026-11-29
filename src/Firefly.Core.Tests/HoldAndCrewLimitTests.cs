@@ -171,14 +171,18 @@ namespace Firefly.Core.Tests
             var hire = new SupplyCard("crew_inara", "Inara", 300, SupplyKind.Crew,
                 new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Persephone"] = 1 });
             var market = new SupplyMarket("Persephone", Array.Empty<SupplyCard>());
-            market.FaceUp.Add(hire);
+            market.Discard.Add(hire);
             var game = new GameState(map, new[] { player })
             {
                 Crew = crew,
                 SupplyDecks = new SupplyDecks(new[] { market })
             };
 
-            Assert.False(new BuyAction().TryBuy(game, "p1", new BuyRequest { SupplyCardIds = { hire.Id } }, out _, out var error));
+            Assert.False(new BuyAction().TryBuy(game, "p1", new BuyRequest
+            {
+                ConsiderFromDiscard = { hire.Id },
+                BuyCardIds = { hire.Id }
+            }, out _, out var error));
             Assert.Contains("full", error);
             Assert.Equal(4, player.Roster.Count);
         }

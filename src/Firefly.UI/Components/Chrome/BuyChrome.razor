@@ -31,23 +31,84 @@
                            @onchange="e => _parts = ParseNonNeg(e.Value)" />
                     <span class="sub">$@Chrome.PartsPrice each</span>
                 </label>
-                <span class="status">Cards @_selected.Count/@Chrome.MaxBuyCards · est. $@Estimate()</span>
-                <button type="button" class="econ-btn ghost tiny" @onclick="BrowseDiscard">Supply discards</button>
+                <span class="status">
+                    Consider @Chrome.Considered.Count/@Chrome.MaxConsider ·
+                    Buy @_buySelected.Count/@Chrome.MaxBuyCards ·
+                    est. $@Estimate()
+                </span>
+                <button type="button" class="econ-btn ghost tiny" @onclick="BrowseDiscard">Inspect discards</button>
             </div>
 
-            @if (Chrome.FaceUp.Count > 0)
-            {
-                <div class="econ-section">
-                    <div class="section-head"><span>Face-up at @Chrome.Planet</span></div>
+            <div class="econ-section">
+                <div class="section-head">
+                    <span>Consider (≤@Chrome.MaxConsider)</span>
+                    <span class="sub">Deck draws lock their slots · discard-sourced can be removed</span>
+                </div>
+                @if (Chrome.Considered.Count > 0)
+                {
                     <div class="supply-row">
-                        @foreach (var card in Chrome.FaceUp)
+                        @foreach (var card in Chrome.Considered)
                         {
-                            var on = _selected.Contains(card.Id);
+                            var buying = _buySelected.Contains(card.Id);
+                            <div class="supply-card @(buying ? "is-on" : null) consider-slot">
+                                @if (!string.IsNullOrEmpty(card.PortraitUrl))
+                                {
+                                    <img src="@card.PortraitUrl" alt="" class="plate" />
+                                }
+                                <span class="name">@card.Name</span>
+                                <span class="meta">
+                                    @card.Kind · $@card.EffectiveCost
+                                    · @(card.FromDiscard ? "discard" : "draw")
+                                </span>
+                                <div class="slot-actions">
+                                    <button type="button"
+                                            class="econ-btn tiny @(buying ? "primary" : null)"
+                                            disabled="@(!buying && _buySelected.Count >= Chrome.MaxBuyCards)"
+                                            @onclick="() => ToggleBuy(card.Id)">
+                                        @(buying ? "Buying" : "Buy")
+                                    </button>
+                                    @if (card.FromDiscard)
+                                    {
+                                        <button type="button"
+                                                class="econ-btn ghost tiny"
+                                                @onclick="() => RemoveConsider(card.Id)">
+                                            Remove
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <span class="status">No Consider cards yet — add from discard and/or draw.</span>
+                }
+
+                <div class="econ-actions">
+                    <button type="button"
+                            class="econ-btn"
+                            disabled="@(Chrome.Considered.Count >= Chrome.MaxConsider || Chrome.DeckCount <= 0)"
+                            @onclick="DrawRequested">
+                        Draw from Supply (@Chrome.DeckCount)
+                    </button>
+                </div>
+            </div>
+
+            <div class="econ-section">
+                <div class="section-head">
+                    <span>Discard at @Chrome.Planet (add to Consider)</span>
+                </div>
+                @if (Chrome.Discard.Count > 0)
+                {
+                    <div class="supply-row">
+                        @foreach (var card in Chrome.Discard)
+                        {
                             <button type="button"
-                                    class="supply-card @(on ? "is-on" : null)"
-                                    disabled="@(!on && _selected.Count >= Chrome.MaxBuyCards)"
+                                    class="supply-card"
+                                    disabled="@(Chrome.Considered.Count >= Chrome.MaxConsider)"
                                     title="@card.Kind · $@card.EffectiveCost"
-                                    @onclick="() => ToggleCard(card.Id)">
+                                    @onclick="() => AddFromDiscard(card.Id)">
                                 @if (!string.IsNullOrEmpty(card.PortraitUrl))
                                 {
                                     <img src="@card.PortraitUrl" alt="" class="plate" />
@@ -57,12 +118,12 @@
                             </button>
                         }
                     </div>
-                </div>
-            }
-            else
-            {
-                <span class="status">No face-up Supply cards — Fuel / Parts still available.</span>
-            }
+                }
+                else
+                {
+                    <span class="status">Discard empty — draw from the Supply deck if cards remain.</span>
+                }
+            </div>
 
             <div class="econ-actions">
                 <button type="button"
@@ -82,11 +143,15 @@
     [Parameter] public EventCallback CancelRequested { get; set; }
     [Parameter] public EventCallback<BuyPickSubmission> ConfirmRequested { get; set; }
     [Parameter] public EventCallback BrowseDiscardRequested { get; set; }
+    [Parameter] public EventCallback<string> AddFromDiscardRequested { get; set; }
+    [Parameter] public EventCallback DrawRequested { get; set; }
+    [Parameter] public EventCallback<string> RemoveConsiderRequested { get; set; }
 
     private int _fuel;
     private int _parts;
-    private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _buySelected = new(StringComparer.Ordinal);
     private string? _syncedPlanet;
+    private int _syncedConsiderCount;
 
     protected override void OnParametersSet()
     {
@@ -95,30 +160,46 @@
             _syncedPlanet = Chrome.Planet;
             _fuel = 0;
             _parts = 0;
-            _selected.Clear();
+            _buySelected.Clear();
+            _syncedConsiderCount = Chrome.Considered.Count;
+            return;
         }
+
+        // Drop buy-selections for cards no longer in Consider.
+        var ids = new HashSet<string>(Chrome.Considered.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+        _buySelected.RemoveWhere(id => !ids.Contains(id));
+        _syncedConsiderCount = Chrome.Considered.Count;
     }
 
-    private void ToggleCard(string id)
+    private void ToggleBuy(string id)
     {
-        if (_selected.Contains(id))
+        if (_buySelected.Contains(id))
         {
-            _selected.Remove(id);
+            _buySelected.Remove(id);
             return;
         }
-        if (_selected.Count >= Chrome.MaxBuyCards)
+        if (_buySelected.Count >= Chrome.MaxBuyCards)
             return;
-        _selected.Add(id);
+        _buySelected.Add(id);
     }
 
-    private bool CanConfirm() => _fuel > 0 || _parts > 0 || _selected.Count > 0;
+    private Task AddFromDiscard(string id) => AddFromDiscardRequested.InvokeAsync(id);
+
+    private Task RemoveConsider(string id)
+    {
+        _buySelected.Remove(id);
+        return RemoveConsiderRequested.InvokeAsync(id);
+    }
+
+    private bool CanConfirm() =>
+        _fuel > 0 || _parts > 0 || Chrome.Considered.Count > 0;
 
     private int Estimate()
     {
         var total = _fuel * Chrome.FuelPrice + _parts * Chrome.PartsPrice;
-        foreach (var card in Chrome.FaceUp)
+        foreach (var card in Chrome.Considered)
         {
-            if (_selected.Contains(card.Id))
+            if (_buySelected.Contains(card.Id))
                 total += card.EffectiveCost;
         }
         return total;
@@ -127,7 +208,7 @@
     private Task BrowseDiscard() => BrowseDiscardRequested.InvokeAsync();
 
     private Task OnConfirm() =>
-        ConfirmRequested.InvokeAsync(new BuyPickSubmission(_fuel, _parts, _selected.ToList()));
+        ConfirmRequested.InvokeAsync(new BuyPickSubmission(_fuel, _parts, _buySelected.ToList()));
 
     private static int ParseNonNeg(object? value)
     {

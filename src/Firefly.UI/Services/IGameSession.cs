@@ -29,6 +29,9 @@ public interface IGameSession
     /// <summary>Jobs drawn while staging a Deal consider (P6); null when idle.</summary>
     IReadOnlyList<JobCard>? DealConsideredJobs { get; }
 
+    /// <summary>Supply cards staged for Buy Consider (discard + irreversible draws); null when idle.</summary>
+    IReadOnlyList<BuyConsideredCardView>? BuyConsideredCards { get; }
+
     /// <param name="seatCount">1 (default smoke) or 2 (rival-sheet smoke). Unique ships/leaders per seat.</param>
     void StartNew(
         string scenarioCardId,
@@ -100,8 +103,25 @@ public interface IGameSession
     /// </summary>
     bool TryFinishDealConsider(IReadOnlyList<string> keepJobIds, out string? error);
 
-    /// <summary>Kernel <c>BuyAction.TryBuy</c> for the current seat.</summary>
+    /// <summary>Kernel <c>BuyAction.TryBuy</c> for the current seat (atomic; clears Buy staging).</summary>
     bool TryBuy(BuyRequest request, out string? error);
+
+    /// <summary>Add a card from the current planet's discard into Buy Consider (removable until confirm).</summary>
+    bool TryBuyConsiderFromDiscard(string cardId, out string? error);
+
+    /// <summary>Draw one face-down Supply card into Buy Consider (irreversible; cancel → discard).</summary>
+    bool TryBuyConsiderDraw(out string? error);
+
+    /// <summary>Remove a discard-sourced Consider card back to the discard pile.</summary>
+    bool TryBuyConsiderRemove(string cardId, out string? error);
+
+    /// <summary>Return all staged Buy Consider cards to discard (drawn cards do not return to the deck).</summary>
+    void CancelBuyConsider();
+
+    /// <summary>
+    /// Finish Buy with staged Consider: buy chosen ids (≤ max), unbought → discard, plus Fuel/Parts.
+    /// </summary>
+    bool TryFinishBuyConsider(int fuel, int parts, IReadOnlyList<string> buyCardIds, out string? error);
 
     /// <summary>Kernel <c>ShoreLeaveAction.TryShoreLeave</c> (consumes Buy action type).</summary>
     bool TryShoreLeave(out string? error);
