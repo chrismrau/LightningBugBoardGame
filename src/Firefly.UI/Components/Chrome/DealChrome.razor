@@ -1,6 +1,6 @@
 @using Firefly.UI.Services
 
-@if (Chrome.Mode is EconomyUiMode.DealPick or EconomyUiMode.DealConsider)
+@if (Chrome.Mode == EconomyUiMode.DealPick)
 {
     <div class="econ-chrome deal-chrome" role="region" aria-label="Deal action">
         <div class="econ-label">
@@ -8,132 +8,160 @@
             <span class="hint">@Chrome.StatusHint</span>
         </div>
 
-        @if (Chrome.Mode == EconomyUiMode.DealPick)
-        {
-            <div class="econ-row">
-                <label class="field">
-                    Contact
-                    <select value="@Chrome.SelectedContact" @onchange="OnContactChanged">
-                        @foreach (var c in Chrome.Contacts.Where(x => x.Reachable))
-                        {
-                            <option value="@c.Name">
-                                @c.Name
-                                @(c.AtLocation ? " · here" : " · remote")
-                                @if (c.Planet != null)
-                                {
-                                    <text> (@c.Planet)</text>
-                                }
-                            </option>
-                        }
-                    </select>
-                </label>
+        <div class="econ-row">
+            <label class="field">
+                Contact
+                <select value="@Chrome.SelectedContact" @onchange="OnContactChanged">
+                    @foreach (var c in Chrome.Contacts.Where(x => x.Reachable))
+                    {
+                        <option value="@c.Name">
+                            @c.Name
+                            @(c.AtLocation ? " · here" : " · remote")
+                            @if (c.Planet != null)
+                            {
+                                <text> (@c.Planet)</text>
+                            }
+                        </option>
+                    }
+                </select>
+            </label>
 
-                <label class="field narrow">
-                    Consider
-                    <input type="number" min="0" max="@Chrome.ConsiderLimit"
-                           value="@_considerCount"
-                           @onchange="e => _considerCount = ParseInt(e.Value, 0, Chrome.ConsiderLimit)" />
-                    <span class="sub">0–@Chrome.ConsiderLimit</span>
-                </label>
+            <span class="status">
+                Consider @Chrome.Considered.Count/@Chrome.ConsiderLimit ·
+                Keep @_keepIds.Count/@Chrome.MaxKeep ·
+                Hand @Chrome.JobHandCount/@Chrome.JobHandLimit
+            </span>
+            <button type="button" class="econ-btn ghost tiny" @onclick="BrowseDiscard">Inspect discards</button>
+        </div>
 
-                <span class="status">Hand @Chrome.JobHandCount/@Chrome.JobHandLimit</span>
+        <div class="econ-section">
+            <div class="section-head">
+                <span>Consider (≤@Chrome.ConsiderLimit)</span>
+                <span class="sub">Deck draws lock their slots · discard-sourced can be removed</span>
             </div>
-
-            @if (Chrome.DiscardJobs.Count > 0)
+            @if (Chrome.Considered.Count > 0)
             {
-                <div class="econ-section">
-                    <div class="section-head">
-                        <span>Take from discard</span>
-                        <button type="button" class="econ-btn ghost tiny" @onclick="BrowseDiscard">Browse pile</button>
-                    </div>
-                    <div class="chip-row">
-                        @foreach (var job in Chrome.DiscardJobs)
-                        {
-                            var on = _takeFromDiscard.Contains(job.Id);
-                            <button type="button"
-                                    class="chip @(on ? "is-on" : null)"
-                                    title="@(job.PayLabel ?? job.Name)"
-                                    @onclick="() => ToggleDiscard(job.Id)">
-                                @job.Name
-                                @if (job.Immoral)
-                                {
-                                    <span class="tag">Immoral</span>
-                                }
-                            </button>
-                        }
-                    </div>
-                </div>
-            }
-
-            @if (Chrome.SellContrabandPrice != null || Chrome.SellCargoPrice != null || Chrome.CanClearWarrants)
-            {
-                <div class="econ-row wrap">
-                    @if (Chrome.SellContrabandPrice != null)
-                    {
-                        <label class="field narrow">
-                            Sell contraband
-                            <input type="number" min="0" max="@Chrome.Contraband"
-                                   value="@_sellContraband"
-                                   @onchange="e => _sellContraband = ParseInt(e.Value, 0, Chrome.Contraband)" />
-                            <span class="sub">$@Chrome.SellContrabandPrice each · have @Chrome.Contraband</span>
-                        </label>
-                    }
-                    @if (Chrome.SellCargoPrice != null)
-                    {
-                        <label class="field narrow">
-                            Sell cargo
-                            <input type="number" min="0" max="@Chrome.Cargo"
-                                   value="@_sellCargo"
-                                   @onchange="e => _sellCargo = ParseInt(e.Value, 0, Chrome.Cargo)" />
-                            <span class="sub">$@Chrome.SellCargoPrice each · have @Chrome.Cargo</span>
-                        </label>
-                    }
-                    @if (Chrome.CanClearWarrants && Chrome.Warrants > 0)
-                    {
-                        <label class="check">
-                            <input type="checkbox" @bind="_clearWarrants" />
-                            Clear warrants ($1000)
-                        </label>
-                    }
-                </div>
-            }
-
-            <div class="econ-actions">
-                <button type="button" class="econ-btn primary" @onclick="OnConfirmPick">
-                    @(_considerCount > 0 ? "Consider jobs" : "Deal")
-                </button>
-                <button type="button" class="econ-btn ghost" @onclick="CancelRequested">Cancel</button>
-            </div>
-        }
-        else
-        {
-            <div class="econ-section">
-                <div class="section-head">
-                    <span>Keep up to @Chrome.MaxKeep</span>
-                    <span class="sub">@(_keepIds.Count)/@Chrome.MaxKeep selected</span>
-                </div>
                 <div class="chip-row">
                     @foreach (var job in Chrome.Considered)
                     {
-                        var on = _keepIds.Contains(job.Id);
-                        <button type="button"
-                                class="chip @(on ? "is-on" : null)"
-                                disabled="@(!on && _keepIds.Count >= Chrome.MaxKeep)"
-                                @onclick="() => ToggleKeep(job.Id)">
-                            @job.Name
+                        var keeping = _keepIds.Contains(job.Id);
+                        <div class="chip @(keeping ? "is-on" : null) consider-slot">
+                            <span>@job.Name</span>
                             @if (job.PayLabel != null)
                             {
                                 <span class="tag">@job.PayLabel</span>
                             }
+                            <span class="tag">@(job.FromDiscard ? "discard" : "draw")</span>
+                            @if (job.Immoral)
+                            {
+                                <span class="tag">Immoral</span>
+                            }
+                            <div class="slot-actions">
+                                <button type="button"
+                                        class="econ-btn tiny @(keeping ? "primary" : null)"
+                                        disabled="@(!keeping && _keepIds.Count >= Chrome.MaxKeep)"
+                                        @onclick="() => ToggleKeep(job.Id)">
+                                    @(keeping ? "Keeping" : "Keep")
+                                </button>
+                                @if (job.FromDiscard)
+                                {
+                                    <button type="button"
+                                            class="econ-btn ghost tiny"
+                                            @onclick="() => RemoveConsider(job.Id)">
+                                        Remove
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <span class="status">No Consider jobs yet — add from discard and/or draw.</span>
+            }
+
+            <div class="econ-actions">
+                <button type="button"
+                        class="econ-btn"
+                        disabled="@(Chrome.Considered.Count >= Chrome.ConsiderLimit || Chrome.DeckCount <= 0)"
+                        @onclick="DrawRequested">
+                    Draw from Contact (@Chrome.DeckCount)
+                </button>
+            </div>
+        </div>
+
+        <div class="econ-section">
+            <div class="section-head">
+                <span>Discard@(Chrome.SelectedContact != null ? $" at {Chrome.SelectedContact}" : "") (add to Consider)</span>
+            </div>
+            @if (Chrome.DiscardJobs.Count > 0)
+            {
+                <div class="chip-row">
+                    @foreach (var job in Chrome.DiscardJobs)
+                    {
+                        <button type="button"
+                                class="chip"
+                                disabled="@(Chrome.Considered.Count >= Chrome.ConsiderLimit)"
+                                title="@(job.PayLabel ?? job.Name)"
+                                @onclick="() => AddFromDiscard(job.Id)">
+                            @job.Name
+                            @if (job.Immoral)
+                            {
+                                <span class="tag">Immoral</span>
+                            }
                         </button>
                     }
                 </div>
-            </div>
-            <div class="econ-actions">
-                <button type="button" class="econ-btn primary" @onclick="OnConfirmKeep">Keep selected &amp; Deal</button>
-                <button type="button" class="econ-btn ghost" @onclick="CancelRequested">Cancel</button>
+            }
+            else
+            {
+                <span class="status">Discard empty — draw from the Contact deck if cards remain.</span>
+            }
+        </div>
+
+        @if (Chrome.SellContrabandPrice != null || Chrome.SellCargoPrice != null || Chrome.CanClearWarrants)
+        {
+            <div class="econ-row wrap">
+                @if (Chrome.SellContrabandPrice != null)
+                {
+                    <label class="field narrow">
+                        Sell contraband
+                        <input type="number" min="0" max="@Chrome.Contraband"
+                               value="@_sellContraband"
+                               @onchange="e => _sellContraband = ParseInt(e.Value, 0, Chrome.Contraband)" />
+                        <span class="sub">$@Chrome.SellContrabandPrice each · have @Chrome.Contraband</span>
+                    </label>
+                }
+                @if (Chrome.SellCargoPrice != null)
+                {
+                    <label class="field narrow">
+                        Sell cargo
+                        <input type="number" min="0" max="@Chrome.Cargo"
+                               value="@_sellCargo"
+                               @onchange="e => _sellCargo = ParseInt(e.Value, 0, Chrome.Cargo)" />
+                        <span class="sub">$@Chrome.SellCargoPrice each · have @Chrome.Cargo</span>
+                    </label>
+                }
+                @if (Chrome.CanClearWarrants && Chrome.Warrants > 0)
+                {
+                    <label class="check">
+                        <input type="checkbox" @bind="_clearWarrants" />
+                        Clear warrants ($1000)
+                    </label>
+                }
             </div>
         }
+
+        <div class="econ-actions">
+            <button type="button"
+                    class="econ-btn primary"
+                    disabled="@(!CanConfirm())"
+                    @onclick="OnConfirm">
+                Confirm Deal
+            </button>
+            <button type="button" class="econ-btn ghost" @onclick="CancelRequested">Cancel</button>
+        </div>
     </div>
 }
 
@@ -142,44 +170,37 @@
     [Parameter] public EventCallback<string> ContactChanged { get; set; }
     [Parameter] public EventCallback CancelRequested { get; set; }
     [Parameter] public EventCallback<DealPickSubmission> PickConfirmed { get; set; }
-    [Parameter] public EventCallback<DealKeepSubmission> KeepConfirmed { get; set; }
     [Parameter] public EventCallback BrowseDiscardRequested { get; set; }
+    [Parameter] public EventCallback<string> AddFromDiscardRequested { get; set; }
+    [Parameter] public EventCallback DrawRequested { get; set; }
+    [Parameter] public EventCallback<string> RemoveConsiderRequested { get; set; }
 
-    private int _considerCount = 3;
     private int _sellContraband;
     private int _sellCargo;
     private bool _clearWarrants;
-    private readonly HashSet<string> _takeFromDiscard = new(StringComparer.Ordinal);
     private readonly HashSet<string> _keepIds = new(StringComparer.Ordinal);
     private string? _syncedContact;
-    private EconomyUiMode _syncedMode;
 
     protected override void OnParametersSet()
     {
-        if (!string.Equals(_syncedContact, Chrome.SelectedContact, StringComparison.Ordinal)
-            || _syncedMode != Chrome.Mode)
+        if (!string.Equals(_syncedContact, Chrome.SelectedContact, StringComparison.Ordinal))
         {
             _syncedContact = Chrome.SelectedContact;
-            _syncedMode = Chrome.Mode;
-            _considerCount = Math.Min(3, Chrome.ConsiderLimit);
             _sellContraband = 0;
             _sellCargo = 0;
             _clearWarrants = false;
-            _takeFromDiscard.Clear();
             _keepIds.Clear();
+            return;
         }
+
+        var ids = new HashSet<string>(Chrome.Considered.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
+        _keepIds.RemoveWhere(id => !ids.Contains(id));
     }
 
     private Task OnContactChanged(ChangeEventArgs e)
     {
         var name = e.Value?.ToString() ?? "";
         return ContactChanged.InvokeAsync(name);
-    }
-
-    private void ToggleDiscard(string id)
-    {
-        if (!_takeFromDiscard.Add(id))
-            _takeFromDiscard.Remove(id);
     }
 
     private void ToggleKeep(string id)
@@ -194,18 +215,29 @@
         _keepIds.Add(id);
     }
 
+    private Task AddFromDiscard(string id) => AddFromDiscardRequested.InvokeAsync(id);
+
+    private Task RemoveConsider(string id)
+    {
+        _keepIds.Remove(id);
+        return RemoveConsiderRequested.InvokeAsync(id);
+    }
+
+    private bool CanConfirm() =>
+        Chrome.Considered.Count > 0
+        || _sellContraband > 0
+        || _sellCargo > 0
+        || _clearWarrants;
+
     private Task BrowseDiscard() => BrowseDiscardRequested.InvokeAsync();
 
-    private Task OnConfirmPick() =>
+    private Task OnConfirm() =>
         PickConfirmed.InvokeAsync(new DealPickSubmission(
             Chrome.SelectedContact ?? "",
-            _considerCount,
-            _takeFromDiscard.ToList(),
+            _keepIds.ToList(),
             _sellContraband,
             _sellCargo,
             _clearWarrants));
-
-    private Task OnConfirmKeep() => KeepConfirmed.InvokeAsync(new DealKeepSubmission(_keepIds.ToList()));
 
     private static int ParseInt(object? value, int min, int max)
     {

@@ -204,6 +204,19 @@
     cursor: not-allowed;
 }
 
+.chip.consider-slot {
+    cursor: default;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.slot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.15rem;
+}
+
 .econ-actions {
     display: flex;
     flex-wrap: wrap;

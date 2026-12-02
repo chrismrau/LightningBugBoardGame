@@ -42,7 +42,8 @@ public sealed record DealConsideredJobView(
     string Name,
     bool Legal,
     bool Immoral,
-    string? PayLabel);
+    string? PayLabel,
+    bool FromDiscard);
 
 public sealed record DealChromeView(
     EconomyUiMode Mode,
@@ -51,6 +52,7 @@ public sealed record DealChromeView(
     IReadOnlyList<DealDiscardJobOption> DiscardJobs,
     int ConsiderLimit,
     int MaxKeep,
+    int DeckCount,
     int JobHandCount,
     int JobHandLimit,
     int Cargo,
@@ -115,13 +117,10 @@ public sealed record BetterOfferChromeView(
 
 public sealed record DealPickSubmission(
     string ContactName,
-    int ConsiderCount,
-    IReadOnlyList<string> TakeFromDiscard,
+    IReadOnlyList<string> KeepJobIds,
     int SellContraband,
     int SellCargo,
     bool ClearWarrants);
-
-public sealed record DealKeepSubmission(IReadOnlyList<string> KeepJobIds);
 
 public sealed record BuyPickSubmission(
     int Fuel,
@@ -157,10 +156,13 @@ public static class EconomyChromeBuilder
 
         var discard = Array.Empty<DealDiscardJobOption>();
         var considerLimit = DealActionDefaults.BaseConsider;
+        var deckCount = 0;
         var solid = false;
         int? sellContra = null;
         int? sellCargo = null;
         var canClear = false;
+        var staged = considered ?? Array.Empty<DealConsideredJobView>();
+        var stagedIds = new HashSet<string>(staged.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
         if (selected != null
             && game.Contacts != null
             && game.Contacts.TryFindByName(selected.Name, out var contactCard))
@@ -173,7 +175,9 @@ public static class EconomyChromeBuilder
             if (game.ContactDecks != null
                 && game.ContactDecks.TryGet(selected.Name, out var deck))
             {
+                deckCount = deck.DrawCount;
                 discard = deck.DiscardPile
+                    .Where(j => !stagedIds.Contains(j.Id))
                     .Select(j => new DealDiscardJobOption(
                         j.Id,
                         j.Name,
@@ -184,17 +188,14 @@ public static class EconomyChromeBuilder
             }
         }
 
-        var mode = considered is { Count: > 0 }
-            ? EconomyUiMode.DealConsider
-            : EconomyUiMode.DealPick;
-
         return new DealChromeView(
-            mode,
+            EconomyUiMode.DealPick,
             selected?.Name,
             contacts,
             discard,
             considerLimit,
             player.Deal.MaxKeepFromConsider,
+            deckCount,
             player.JobHand.Count,
             player.JobHandLimit,
             player.Cargo,
@@ -206,10 +207,8 @@ public static class EconomyChromeBuilder
             sellContra,
             sellCargo,
             canClear,
-            considered ?? Array.Empty<DealConsideredJobView>(),
-            mode == EconomyUiMode.DealConsider
-                ? $"Pick up to {player.Deal.MaxKeepFromConsider} job(s) to keep (rest return to the bottom)."
-                : "Deal with a Contact — consider jobs and/or take from the public discard.");
+            staged,
+            $"Deal — Consider ≤{considerLimit} from discard/deck; keep ≤{player.Deal.MaxKeepFromConsider}. Unkept → discard.");
     }
 
     public static BuyChromeView BuildBuy(

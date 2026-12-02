@@ -108,7 +108,7 @@ public sealed class DealBuyShoreLeaveTests
     }
 
     [Fact]
-    public void Deal_without_consider_takes_from_Badger_discard()
+    public void Deal_partial_consider_from_Badger_discard_keeps_one()
     {
         var session = new HotseatGameSession();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
@@ -126,8 +126,8 @@ public sealed class DealBuyShoreLeaveTests
         Assert.True(session.TryDeal(new DealRequest
         {
             ContactName = "Badger",
-            ConsiderCount = 0,
-            TakeFromDiscard = { jobId }
+            ConsiderFromDiscard = { jobId },
+            KeepFromConsidered = { jobId }
         }, out var error), error);
 
         Assert.Equal(TurnAction.Deal, session.Game.LastAction);
@@ -135,45 +135,56 @@ public sealed class DealBuyShoreLeaveTests
     }
 
     [Fact]
-    public void Deal_consider_staging_then_keep_one()
+    public void Deal_consider_staging_free_mix_then_keep_one()
     {
         var session = new HotseatGameSession();
         session.Game.CurrentPlayer.JobHand.Clear();
-
-        Assert.True(session.TryBeginDealConsider(new DealRequest
+        Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
+        if (deck.DiscardCount == 0)
         {
-            ContactName = "Badger",
-            ConsiderCount = 3
-        }, out var beginError), beginError);
+            var seed = deck.DrawConsider(1);
+            deck.MoveToDiscard(seed[0]);
+        }
+        var discardId = deck.DiscardPile[0].Id;
+        var drawBefore = deck.DrawCount;
 
+        Assert.True(session.TryDealConsiderFromDiscard("Badger", discardId, out var addError), addError);
+        Assert.True(session.TryDealConsiderDraw("Badger", out var drawError), drawError);
         Assert.NotNull(session.DealConsideredJobs);
-        Assert.Equal(3, session.DealConsideredJobs!.Count);
+        Assert.Equal(2, session.DealConsideredJobs!.Count);
+        Assert.Equal(drawBefore - 1, deck.DrawCount);
         Assert.False(session.Game.ActionWasUsed(TurnAction.Deal));
 
-        var keepId = session.DealConsideredJobs[0].Id;
-        Assert.True(session.TryFinishDealConsider(new[] { keepId }, out var finishError), finishError);
+        var keepId = session.DealConsideredJobs.First(j => j.FromDiscard).Id;
+        Assert.True(session.TryFinishDealConsider(new DealRequest
+        {
+            ContactName = "Badger",
+            KeepFromConsidered = { keepId }
+        }, out var finishError), finishError);
         Assert.Null(session.DealConsideredJobs);
         Assert.Equal(TurnAction.Deal, session.Game.LastAction);
         Assert.Contains(keepId, session.Game.CurrentPlayer.JobHand);
+        // Unkept draw → face-up discard.
+        Assert.Equal(1, deck.DiscardCount);
     }
 
     [Fact]
-    public void Deal_consider_cancel_restores_deck_without_action()
+    public void Deal_consider_cancel_puts_draws_in_discard_not_deck()
     {
         var session = new HotseatGameSession();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         var drawBefore = deck.DrawCount;
+        var discardBefore = deck.DiscardCount;
 
-        Assert.True(session.TryBeginDealConsider(new DealRequest
-        {
-            ContactName = "Badger",
-            ConsiderCount = 2
-        }, out var error), error);
-        Assert.Equal(drawBefore - 2, deck.DrawCount);
+        Assert.True(session.TryDealConsiderDraw("Badger", out var error), error);
+        Assert.Equal(drawBefore - 1, deck.DrawCount);
+        var drawnId = session.DealConsideredJobs![0].Id;
 
         session.CancelDealConsider();
         Assert.Null(session.DealConsideredJobs);
-        Assert.Equal(drawBefore, deck.DrawCount);
+        Assert.Equal(drawBefore - 1, deck.DrawCount); // irreversible
+        Assert.Equal(discardBefore + 1, deck.DiscardCount);
+        Assert.Contains(deck.DiscardPile, j => j.Id == drawnId);
         Assert.False(session.Game.ActionTaken);
     }
 
@@ -184,6 +195,9 @@ public sealed class DealBuyShoreLeaveTests
         var view = EconomyChromeBuilder.BuildDeal(session.Game, null);
         Assert.Equal("Badger", view.SelectedContact);
         Assert.Contains(view.Contacts, c => c.Name == "Badger" && c.AtLocation && c.Reachable);
+        Assert.Equal(DealActionDefaults.BaseConsider, view.ConsiderLimit);
+        Assert.Equal(DealActionDefaults.MaxKeepFromConsider, view.MaxKeep);
+        Assert.True(view.DeckCount > 0);
     }
 
     [Fact]

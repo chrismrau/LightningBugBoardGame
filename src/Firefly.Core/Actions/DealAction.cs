@@ -8,9 +8,22 @@ namespace Firefly.Core.Actions
     public sealed class DealRequest
     {
         public string ContactName { get; set; } = "";
-        public int ConsiderCount { get; set; }
+
+        /// <summary>
+        /// GF9: ids taken from this Contact's discard into the Consider set (≤ ConsiderLimit with draws).
+        /// </summary>
+        public IList<string> ConsiderFromDiscard { get; set; } = new List<string>();
+
+        /// <summary>
+        /// GF9: face-down draws from the Contact deck into Consider. Irreversible — unkept go face-up to discard.
+        /// </summary>
+        public int DrawCount { get; set; }
+
+        /// <summary>
+        /// Of the Considered jobs (discard picks + draws), which to accept into the Job hand (≤ MaxKeepFromConsider).
+        /// </summary>
         public IList<string> KeepFromConsidered { get; set; } = new List<string>();
-        public IList<string> TakeFromDiscard { get; set; } = new List<string>();
+
         public int SellContraband { get; set; }
         public int SellCargo { get; set; }
         /// <summary>
@@ -39,9 +52,13 @@ namespace Firefly.Core.Actions
     {
         public ContactCard Contact { get; }
         public bool Considered { get; }
+        /// <summary>Face-down Contact deck draws that entered the Consider set.</summary>
         public IReadOnlyList<JobCard> Drawn { get; }
         public IReadOnlyList<JobCard> KeptFromConsider { get; }
+        /// <summary>Discard-sourced jobs that were accepted into the Job hand.</summary>
         public IReadOnlyList<JobCard> TakenFromDiscard { get; }
+        /// <summary>Unaccepted Considered jobs returned face-up to the Contact discard.</summary>
+        public IReadOnlyList<JobCard> ReturnedToDiscard { get; }
         public int ContrabandSold { get; }
         public int CargoSold { get; }
         public int PartsSold { get; }
@@ -70,13 +87,15 @@ namespace Firefly.Core.Actions
             int cargoBought = 0,
             int cashSpentBuying = 0,
             int fuelBought = 0,
-            int partsSold = 0)
+            int partsSold = 0,
+            IReadOnlyList<JobCard>? returnedToDiscard = null)
         {
             Contact = contact;
             Considered = considered;
             Drawn = drawn;
             KeptFromConsider = keptFromConsider;
             TakenFromDiscard = takenFromDiscard;
+            ReturnedToDiscard = returnedToDiscard ?? System.Array.Empty<JobCard>();
             ContrabandSold = contrabandSold;
             CargoSold = cargoSold;
             PartsSold = partsSold;
@@ -92,9 +111,9 @@ namespace Firefly.Core.Actions
     }
 
     /// <summary>
-    /// Deal with a Contact. Discard piles are public at all times and taking from
-    /// discard is not Considering. Considering starts only when at least one card
-    /// is drawn from that Contact's facedown deck. Default: consider up to 3, keep 0-2.
+    /// Deal with a Contact. GF9 BBG p.12: Consider up to 3 Jobs from discard and/or
+    /// face-down Contact draws (free mix; Fine Hat / Solid Patience → 4); accept up to 2;
+    /// unaccepted → face-up discard. Contact discards are public anytime (browse ≠ Action).
     /// </summary>
     public sealed class DealAction
     {
@@ -172,71 +191,237 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var limit = ConsiderLimit(player, contact, remote);
-            if (request.ConsiderCount < 0)
+            if (request.DrawCount < 0)
             {
-                error = "Consider count cannot be negative.";
+                error = "Draw count cannot be negative.";
                 return false;
             }
-            if (request.ConsiderCount > limit)
+
+            var discardIds = request.ConsiderFromDiscard ?? new List<string>();
+            var keepIds = request.KeepFromConsidered ?? new List<string>();
+            var limit = ConsiderLimit(player, contact, remote);
+            var considerTotal = discardIds.Count + request.DrawCount;
+            if (considerTotal > limit)
             {
                 error = $"May consider at most {limit} job(s) with this Contact.";
                 return false;
             }
 
-            var considering = request.ConsiderCount > 0;
+            // FAQ 4.1: Cortex Uplink remote — Consider a single face-down Job only (no discard).
+            if (remote
+                && player.Deal.ConsiderTopCardFromAnyContact
+                && !player.IsSolidWith(contact.Id)
+                && discardIds.Count > 0)
+            {
+                error = "Cortex Uplink only allows Considering the top face-down Job (no discard picks).";
+                return false;
+            }
+
+            if (!TryApplyMisbehaveReorder(game, player, request, out error))
+                return false;
+
+            var considered = new List<JobCard>();
+            var fromDiscard = new List<JobCard>();
+            var drawn = new List<JobCard>();
+
+            var seenDiscard = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var id in discardIds)
+            {
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    ReturnConsideredToDiscard(deck, considered);
+                    error = "A Job card id is required.";
+                    return false;
+                }
+                if (!seenDiscard.Add(id))
+                {
+                    ReturnConsideredToDiscard(deck, considered);
+                    error = $"Cannot Consider '{id}' twice.";
+                    return false;
+                }
+                if (!deck.TryTakeFromDiscard(id, out var job))
+                {
+                    ReturnConsideredToDiscard(deck, considered);
+                    error = $"Job '{id}' is not in {contact.Name}'s discard pile.";
+                    return false;
+                }
+                fromDiscard.Add(job);
+                considered.Add(job);
+            }
+
+            for (var i = 0; i < request.DrawCount; i++)
+            {
+                var batch = deck.DrawConsider(1);
+                if (batch.Count == 0)
+                {
+                    // Draws are irreversible — already-taken Consider cards go face-up to discard.
+                    ReturnConsideredToDiscard(deck, considered);
+                    error = $"{contact.Name}'s job deck does not have enough cards to draw.";
+                    return false;
+                }
+                drawn.Add(batch[0]);
+                considered.Add(batch[0]);
+            }
+
+            return CommitConsideredDeal(
+                game,
+                player,
+                contact,
+                deck,
+                considered,
+                drawn,
+                fromDiscard,
+                keepIds,
+                request,
+                sellPartsRequested,
+                restoreOnFailure: true,
+                out result,
+                out error);
+        }
+
+        /// <summary>
+        /// Completes a Deal when the Consider set was already removed from the Contact deck
+        /// (hotseat staging: discard takes + irreversible deck draws).
+        /// Unkept cards return face-up to the discard pile.
+        /// </summary>
+        public bool TryDealFromConsidered(
+            GameState game,
+            string playerId,
+            ContactDeck deck,
+            ContactCard contact,
+            IReadOnlyList<JobCard> considered,
+            IReadOnlyList<JobCard> drawn,
+            IReadOnlyList<JobCard> fromDiscard,
+            DealRequest request,
+            out DealResult? result,
+            out string? error)
+        {
+            result = null;
+            var player = game.GetPlayer(playerId);
+            if (!ReferenceEquals(player, game.CurrentPlayer))
+            {
+                error = $"It is not {player.Name}'s turn.";
+                return false;
+            }
+            if (!game.CanTakeAction(TurnAction.Deal, out error))
+                return false;
+            if (request == null)
+            {
+                error = "A deal request is required.";
+                return false;
+            }
+            if (considered == null)
+            {
+                error = "A Consider set is required.";
+                return false;
+            }
+
+            var atLocation = IsAtContact(game, player, contact);
+            var remote = !atLocation;
+            var limit = ConsiderLimit(player, contact, remote);
+            if (considered.Count > limit)
+            {
+                error = $"May consider at most {limit} job(s) with this Contact.";
+                return false;
+            }
+
+            var sellPartsRequested = request.SellParts ?? 0;
+            if (remote && (request.SellContraband > 0 || request.SellCargo > 0 || sellPartsRequested > 0
+                || request.ClearWarrants
+                || request.LoadPassengers > 0 || request.LoadFugitives > 0
+                || request.BuyContraband > 0 || request.BuyCargo > 0 || request.BuyFuel > 0))
+            {
+                error = "Selling, buying goods, Amnon loading, and Badger's warrant wipe require being in the Contact's sector.";
+                return false;
+            }
+
+            if (NeedsBreeSellPartsChoice(game, player, contact, remote, request))
+            {
+                if (!TrySuspendBreeSellParts(game, player, contact, request, out error))
+                    return false;
+                error = "Choose how many Parts to sell to this Solid Contact.";
+                return false;
+            }
+
+            if (!TryApplyMisbehaveReorder(game, player, request, out error))
+                return false;
+
             var keepIds = request.KeepFromConsidered ?? new List<string>();
-            var discardIds = request.TakeFromDiscard ?? new List<string>();
+            // Staged cards stay with the caller on failure so hotseat can retry.
+            return CommitConsideredDeal(
+                game,
+                player,
+                contact,
+                deck,
+                considered,
+                drawn ?? System.Array.Empty<JobCard>(),
+                fromDiscard ?? System.Array.Empty<JobCard>(),
+                keepIds,
+                request,
+                sellPartsRequested,
+                restoreOnFailure: false,
+                out result,
+                out error);
+        }
+
+        private bool CommitConsideredDeal(
+            GameState game,
+            PlayerState player,
+            ContactCard contact,
+            ContactDeck deck,
+            IReadOnlyList<JobCard> considered,
+            IReadOnlyList<JobCard> drawn,
+            IReadOnlyList<JobCard> fromDiscard,
+            IList<string> keepIds,
+            DealRequest request,
+            int sellPartsRequested,
+            bool restoreOnFailure,
+            out DealResult? result,
+            out string? error)
+        {
+            result = null;
+            var considering = considered.Count > 0;
             var maxKeep = player.Deal.MaxKeepFromConsider;
 
-            if (!considering && keepIds.Count > 0)
+            void FailRestore()
             {
-                error = "Cannot keep considered jobs unless cards were drawn.";
+                if (restoreOnFailure)
+                    ReturnConsideredToDiscard(deck, considered);
+            }
+
+            if (keepIds.Count > 0 && !considering)
+            {
+                error = "Cannot keep jobs that were not Considered.";
                 return false;
             }
             if (keepIds.Count > maxKeep)
             {
+                FailRestore();
                 error = $"May take at most {maxKeep} jobs from those considered.";
                 return false;
             }
 
-            var reorder = request.MisbehaveReorderIds;
-            if (reorder != null && reorder.Count > 0)
-            {
-                var reorderMax = player.Deal.ReorderMisbehaveTop;
-                if (reorderMax <= 0)
-                    reorderMax = AbilityDispatcher.DealReorderMisbehaveAmount(game, player);
-                if (reorderMax <= 0)
-                {
-                    error = "Universal Encyclopedia is required to reorder Misbehave cards.";
-                    return false;
-                }
-                if (game.Misbehave == null)
-                {
-                    error = "Misbehave deck is not loaded.";
-                    return false;
-                }
-                var peeked = game.Misbehave.PeekTop(reorderMax);
-                if (reorder.Count != peeked.Count)
-                {
-                    error = $"Misbehave reorder expects {peeked.Count} card id(s).";
-                    return false;
-                }
-                if (!game.Misbehave.TryReorderTop(reorder, out error))
-                    return false;
-            }
-
-            var drawn = considering
-                ? deck.DrawConsider(request.ConsiderCount)
-                : (IReadOnlyList<JobCard>)new List<JobCard>();
-
             var kept = new List<JobCard>();
+            var seenKeep = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             foreach (var id in keepIds)
             {
-                JobCard? match = null;
-                foreach (var job in drawn)
+                if (string.IsNullOrWhiteSpace(id))
                 {
-                    if (job.Id == id)
+                    FailRestore();
+                    error = "A Job card id is required.";
+                    return false;
+                }
+                if (!seenKeep.Add(id))
+                {
+                    FailRestore();
+                    error = "Cannot keep the same considered job twice.";
+                    return false;
+                }
+
+                JobCard? match = null;
+                foreach (var job in considered)
+                {
+                    if (string.Equals(job.Id, id, System.StringComparison.OrdinalIgnoreCase))
                     {
                         match = job;
                         break;
@@ -244,74 +429,43 @@ namespace Firefly.Core.Actions
                 }
                 if (match == null)
                 {
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = $"Job '{id}' was not among the considered cards.";
-                    return false;
-                }
-                if (ContainsId(kept, id))
-                {
-                    deck.PutOnBottom(drawn);
-                    error = "Cannot keep the same considered job twice.";
                     return false;
                 }
                 kept.Add(match);
             }
 
-            var fromDiscard = new List<JobCard>();
-            foreach (var id in discardIds)
+            if (player.JobHand.Count + kept.Count > player.JobHandLimit)
             {
-                if (!deck.TryTakeFromDiscard(id, out var job))
-                {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
-                    error = $"Job '{id}' is not in {contact.Name}'s discard pile.";
-                    return false;
-                }
-                fromDiscard.Add(job);
-            }
-
-            var incoming = kept.Count + fromDiscard.Count;
-            if (player.JobHand.Count + incoming > player.JobHandLimit)
-            {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = $"Job hand is full ({player.JobHandLimit}).";
                 return false;
             }
 
             if (request.SellContraband < 0 || request.SellCargo < 0 || sellPartsRequested < 0)
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = "Cannot sell a negative quantity.";
                 return false;
             }
             if (request.SellCargo > 0 && ActiveAlertRules.BlocksSellCargo(game))
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = "Enhanced Inspection: you may not Sell Cargo to Contacts.";
                 return false;
             }
             if (request.SellContraband > player.Contraband || request.SellCargo > player.Cargo
                 || sellPartsRequested > player.Parts)
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = "Not enough cargo, contraband, or Parts to sell.";
                 return false;
             }
             if ((request.SellContraband > 0 && contact.SellPrices?.Contraband == null) ||
                 (request.SellCargo > 0 && contact.SellPrices?.Cargo == null))
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = $"{contact.Name} does not buy that good.";
                 return false;
             }
@@ -321,17 +475,13 @@ namespace Firefly.Core.Actions
             {
                 if (!AbilityDispatcher.HasSellPartsToSolidContact(player))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Bree is required to sell Parts to a Contact.";
                     return false;
                 }
                 if (!ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "May only sell Parts to a Solid Contact.";
                     return false;
                 }
@@ -350,17 +500,13 @@ namespace Firefly.Core.Actions
             {
                 if (!contact.IsBadger || !ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Only a Solid Deal with Badger can clear warrants.";
                     return false;
                 }
                 if (player.Cash + cash < DealActionDefaults.BadgerWarrantClearCost)
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Not enough cash to clear warrants with Badger.";
                     return false;
                 }
@@ -369,9 +515,7 @@ namespace Firefly.Core.Actions
             if (request.LoadPassengers < 0 || request.LoadFugitives < 0
                 || request.BuyContraband < 0 || request.BuyCargo < 0 || request.BuyFuel < 0)
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = "Cannot load or buy a negative quantity.";
                 return false;
             }
@@ -381,9 +525,7 @@ namespace Firefly.Core.Actions
             {
                 if (!contact.IsAmnon || !ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Only a Solid Deal with Amnon Duul can load Passengers and Fugitives.";
                     return false;
                 }
@@ -394,9 +536,7 @@ namespace Firefly.Core.Actions
             {
                 if (!contact.IsFanty || !ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Only a Solid Deal with Fanty & Mingo can buy Contraband.";
                     return false;
                 }
@@ -406,9 +546,7 @@ namespace Firefly.Core.Actions
             {
                 if (!contact.IsHarrow || !ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Only a Solid Deal with Lord Harrow can buy Cargo.";
                     return false;
                 }
@@ -421,17 +559,13 @@ namespace Firefly.Core.Actions
             {
                 if (!contact.IsHarken || !ContactSolidBenefits.CountsAsSolidWith(game, player, contact))
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Only a Solid Deal with Harken can buy Fuel.";
                     return false;
                 }
                 if (contact.BuyPrices?.Fuel == null)
                 {
-                    foreach (var taken in fromDiscard)
-                        deck.MoveToDiscard(taken);
-                    deck.PutOnBottom(drawn);
+                    FailRestore();
                     error = "Harken has no printed Fuel buy price.";
                     return false;
                 }
@@ -448,32 +582,36 @@ namespace Firefly.Core.Actions
                     addPassengers: request.LoadPassengers,
                     addFugitives: request.LoadFugitives))
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = buyHoldError;
                 return false;
             }
             if (buyCost > 0 && player.Cash + cash - (request.ClearWarrants ? DealActionDefaults.BadgerWarrantClearCost : 0) < buyCost)
             {
-                foreach (var taken in fromDiscard)
-                    deck.MoveToDiscard(taken);
-                deck.PutOnBottom(drawn);
+                FailRestore();
                 error = "Not enough cash to buy goods from this Contact.";
                 return false;
             }
 
-            foreach (var job in drawn)
+            // GF9: Any unaccepted Job Cards are placed face up in the discard pile.
+            var returned = new List<JobCard>();
+            foreach (var job in considered)
             {
                 if (ContainsId(kept, job.Id))
                     continue;
-                deck.PutOnBottom(job);
+                deck.MoveToDiscard(job);
+                returned.Add(job);
             }
 
             foreach (var job in kept)
                 player.JobHand.Add(job.Id);
+
+            var keptFromDiscard = new List<JobCard>();
             foreach (var job in fromDiscard)
-                player.JobHand.Add(job.Id);
+            {
+                if (ContainsId(kept, job.Id))
+                    keptFromDiscard.Add(job);
+            }
 
             player.Contraband -= request.SellContraband;
             player.Cargo -= request.SellCargo;
@@ -499,9 +637,9 @@ namespace Firefly.Core.Actions
             result = new DealResult(
                 contact,
                 considering,
-                drawn,
+                drawn is List<JobCard> drawnList ? drawnList : new List<JobCard>(drawn),
                 kept,
-                fromDiscard,
+                keptFromDiscard,
                 request.SellContraband,
                 request.SellCargo,
                 cash,
@@ -512,9 +650,51 @@ namespace Firefly.Core.Actions
                 request.BuyCargo,
                 buyCost,
                 request.BuyFuel,
-                sellPartsRequested);
+                sellPartsRequested,
+                returned);
             error = null;
             return true;
+        }
+
+        private static bool TryApplyMisbehaveReorder(
+            GameState game,
+            PlayerState player,
+            DealRequest request,
+            out string? error)
+        {
+            var reorder = request.MisbehaveReorderIds;
+            if (reorder == null || reorder.Count == 0)
+            {
+                error = null;
+                return true;
+            }
+
+            var reorderMax = player.Deal.ReorderMisbehaveTop;
+            if (reorderMax <= 0)
+                reorderMax = AbilityDispatcher.DealReorderMisbehaveAmount(game, player);
+            if (reorderMax <= 0)
+            {
+                error = "Universal Encyclopedia is required to reorder Misbehave cards.";
+                return false;
+            }
+            if (game.Misbehave == null)
+            {
+                error = "Misbehave deck is not loaded.";
+                return false;
+            }
+            var peeked = game.Misbehave.PeekTop(reorderMax);
+            if (reorder.Count != peeked.Count)
+            {
+                error = $"Misbehave reorder expects {peeked.Count} card id(s).";
+                return false;
+            }
+            return game.Misbehave.TryReorderTop(reorder, out error);
+        }
+
+        private static void ReturnConsideredToDiscard(ContactDeck deck, IReadOnlyList<JobCard> considered)
+        {
+            foreach (var job in considered)
+                deck.MoveToDiscard(job);
         }
 
         /// <summary>

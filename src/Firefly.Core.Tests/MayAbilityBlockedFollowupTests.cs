@@ -277,7 +277,7 @@ namespace Firefly.Core.Tests
             Assert.True(deal.TryDeal(game, "p1", new DealRequest
             {
                 ContactName = badger.Name,
-                ConsiderCount = 0,
+                DrawCount = 0,
                 MisbehaveReorderIds = reversed
             }, out _, out var error), error);
 
