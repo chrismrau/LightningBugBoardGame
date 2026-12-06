@@ -13,7 +13,9 @@ public enum FlyUiMode
     /// <summary>Action bar Fly pressed — choose Mosey vs Full Burn.</summary>
     PickKind,
     Mosey,
-    FullBurn
+    FullBurn,
+    /// <summary>Mid Full Burn: pick next adjacent hop or stop early.</summary>
+    FullBurnHop
 }
 
 /// <summary>Chrome strip while the seat is picking a Fly move.</summary>
@@ -25,6 +27,8 @@ public sealed record FlyChromeView(
     int MoseyRange,
     int Fuel,
     bool FullBurnRequiresFuel,
+    int FullBurnRangeRemaining,
+    bool CanStopFullBurn,
     IReadOnlyList<string> LegalSectorIds,
     IReadOnlyList<string> PathSectorIds,
     string? PathDestinationId,
@@ -69,15 +73,13 @@ public static class FlyLegalBuilder
             .ToList();
     }
 
-    public static IReadOnlyList<string> FullBurnTargets(GameState game, MovementEngine movement)
-    {
-        var player = game.CurrentPlayer;
-        var range = player.GetEffectiveDriveRange(game);
-        return movement.FullBurnDestinations(player.SectorId, range).ToList();
-    }
+    /// <summary>Adjacent legal hops for the active Full Burn (not auto-path destinations).</summary>
+    public static IReadOnlyList<string> FullBurnHopTargets(GameState game) =>
+        FlyAction.LegalFullBurnHopSectors(game, game.CurrentPlayer);
 
     /// <summary>
-    /// Mirror <see cref="FlyAction.TryFullBurn"/> initiate-fuel gate (no Catalyzer in P3 chrome).
+    /// Mirror <see cref="FlyAction.TryFullBurn"/> / <see cref="FlyAction.TryStartFullBurn"/>
+    /// initiate-fuel gate (no Catalyzer in P3 chrome).
     /// </summary>
     public static bool CanInitiateFullBurn(GameState game, out string? reason)
     {
@@ -96,6 +98,22 @@ public static class FlyLegalBuilder
         return true;
     }
 
+    public static bool CanStopFullBurn(GameState game) =>
+        game.FullBurnRangeRemaining > 0
+        && game.FullBurnHopsEnteredThisAction > 0
+        && game.PendingNavDraws.Count == 0
+        && game.PendingAlertSectors.Count == 0
+        && !game.PendingEncounter.HasValue
+        && (game.PendingChoice == null
+            || (string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.SectorDestination,
+                    StringComparison.Ordinal)
+                && string.Equals(
+                    game.PendingChoice.ContextId,
+                    SectorDestinationContexts.FullBurnHop,
+                    StringComparison.Ordinal)));
+
     public static FlyChromeView Build(
         GameState game,
         MovementEngine movement,
@@ -105,10 +123,27 @@ public static class FlyLegalBuilder
         var player = game.CurrentPlayer;
         var canBurn = CanInitiateFullBurn(game, out var burnReason);
         var path = pathPreview ?? Array.Empty<string>();
+
+        // Pending Full Burn hop choice drives map highlights even if chrome mode lagged.
+        var hopPending = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.SectorDestination,
+                StringComparison.Ordinal)
+            && string.Equals(
+                game.PendingChoice.ContextId,
+                SectorDestinationContexts.FullBurnHop,
+                StringComparison.Ordinal);
+        if (hopPending && mode is FlyUiMode.None or FlyUiMode.PickKind or FlyUiMode.FullBurn)
+            mode = FlyUiMode.FullBurnHop;
+
         IReadOnlyList<string> legal = mode switch
         {
             FlyUiMode.Mosey => MoseyTargets(game, movement),
-            FlyUiMode.FullBurn => FullBurnTargets(game, movement),
+            FlyUiMode.FullBurn => FullBurnHopTargets(game),
+            FlyUiMode.FullBurnHop => hopPending && game.PendingChoice!.Options != null
+                ? game.PendingChoice.Options
+                : FullBurnHopTargets(game),
             _ => Array.Empty<string>()
         };
 
@@ -120,6 +155,8 @@ public static class FlyLegalBuilder
             player.GetEffectiveMoseyRange(game),
             player.Fuel,
             player.FullBurnRequiresFuel,
+            game.FullBurnRangeRemaining,
+            CanStopFullBurn(game),
             legal,
             path,
             path.Count >= 2 ? path[^1] : null,
@@ -189,6 +226,17 @@ public static class NavChoiceResume
         // Emissions Recycler is Fly-scoped (after Nav discard); not NavResolver state.
         if (string.Equals(kind, PendingChoiceKinds.EmissionsFuel, StringComparison.Ordinal))
             return FlyAction.TryResumeEmissionsFuel(game, submission, out _, out error);
+
+        // Full Burn hop pick (after Keep Flying / initiate) — not a Nav card destination.
+        if (string.Equals(kind, PendingChoiceKinds.SectorDestination, StringComparison.Ordinal)
+            && string.Equals(
+                game.PendingChoice?.ContextId,
+                SectorDestinationContexts.FullBurnHop,
+                StringComparison.Ordinal))
+        {
+            var fly = new FlyAction(new MovementEngine(game.Map));
+            return fly.TryResumeFullBurnHop(game, submission, out _, out error);
+        }
 
         if (nav.FaceUp == null)
         {

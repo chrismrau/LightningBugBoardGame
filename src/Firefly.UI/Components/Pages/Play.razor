@@ -41,8 +41,7 @@
     <FlyChrome Chrome="_flyChrome"
                KindRequested="OnFlyKind"
                CancelRequested="OnFlyCancel"
-               ConfirmRequested="OnFullBurnConfirm"
-               ClearPathRequested="OnFullBurnClearPath" />
+               StopFullBurnRequested="OnFullBurnStop" />
     <DealChrome Chrome="_dealChrome"
                 ContactChanged="OnDealContactChanged"
                 CancelRequested="OnEconomyCancel"
@@ -121,6 +120,8 @@
         1,
         0,
         true,
+        0,
+        false,
         Array.Empty<string>(),
         Array.Empty<string>(),
         null,
@@ -135,7 +136,6 @@
     private PendingHost? _pendingHost;
     private string? _toast;
     private FlyUiMode _flyMode = FlyUiMode.None;
-    private IReadOnlyList<string> _burnPath = Array.Empty<string>();
     private EconomyUiMode _economyMode = EconomyUiMode.None;
     private WorkUiMode _workMode = WorkUiMode.None;
     private string? _dealContact;
@@ -212,14 +212,17 @@
     private void Refresh()
     {
         _snap = PlayViewSnapshot.From(Session, _map);
-        // Drop Fly chrome if Fly is no longer legal (pending Nav / action consumed / EndTurn).
-        if (_flyMode != FlyUiMode.None
-            && (_snap.HasPendingEvents || !Session.Game.CanTakeAction(TurnAction.Fly, out _)))
-        {
+        // Full Burn hop PendingChoice keeps map-pick chrome (Director's Cut: may move again).
+        if (IsFullBurnHopPending(Session.Game))
+            _flyMode = FlyUiMode.FullBurnHop;
+        else if (_flyMode == FlyUiMode.FullBurnHop
+                 && Session.Game.FullBurnRangeRemaining < 1)
             _flyMode = FlyUiMode.None;
-            _burnPath = Array.Empty<string>();
-        }
-        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
+        else if (_flyMode is not FlyUiMode.None and not FlyUiMode.FullBurnHop
+                 && (_snap.HasPendingEvents || !Session.Game.CanTakeAction(TurnAction.Fly, out _)))
+            _flyMode = FlyUiMode.None;
+
+        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
 
         if (_economyMode is EconomyUiMode.DealPick or EconomyUiMode.DealConsider)
         {
@@ -305,7 +308,6 @@
             if (Session.TryMosey(sectorId, out var error))
             {
                 _flyMode = FlyUiMode.None;
-                _burnPath = Array.Empty<string>();
                 _toast = $"Moseyed to {sectorId}.";
                 return;
             }
@@ -314,23 +316,23 @@
             return;
         }
 
-        if (_flyMode == FlyUiMode.FullBurn)
+        if (_flyMode is FlyUiMode.FullBurn or FlyUiMode.FullBurnHop)
         {
             if (!_flyChrome.LegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
             {
-                _toast = "Not within Full Burn drive range.";
+                _toast = "Not an adjacent Full Burn hop.";
                 return;
             }
-            var from = Session.Game.CurrentPlayer.SectorId;
-            var path = Session.Movement.Pathfinder.ShortestPath(from, sectorId);
-            if (path == null || path.Count < 2)
+            if (Session.TryFullBurnHop(sectorId, out var hopError))
             {
-                _toast = "No path to that sector.";
+                _toast = Session.Game.PendingNavDraws.Count > 0
+                    ? $"Entered {sectorId} — resolve Nav."
+                    : $"Entered {sectorId}.";
+                // Hop PendingChoice / Nav pending updates chrome via Refresh on session Changed.
                 return;
             }
-            _burnPath = path;
-            _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
-            Session.SelectSector(sectorId);
+            _toast = hopError;
+            _pendingHost?.SetError(hopError);
             return;
         }
 
@@ -356,8 +358,7 @@
             ClearEconomyUi(cancelConsider: true);
             ClearWorkUi();
             _flyMode = FlyUiMode.PickKind;
-            _burnPath = Array.Empty<string>();
-            _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
+            _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
             _toast = null;
             return;
         }
@@ -407,8 +408,7 @@
             return;
         }
         _flyMode = kind;
-        _burnPath = Array.Empty<string>();
-        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
+        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
         _toast = null;
     }
 
@@ -418,23 +418,12 @@
         _toast = null;
     }
 
-    private void OnFullBurnClearPath()
+    private void OnFullBurnStop()
     {
-        _burnPath = Array.Empty<string>();
-        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
-    }
-
-    private void OnFullBurnConfirm()
-    {
-        if (_burnPath.Count < 2)
+        if (Session.TryStopFullBurn(out var error))
         {
-            _toast = "Pick a Full Burn destination first.";
-            return;
-        }
-        if (Session.TryFullBurn(_burnPath, out var error))
-        {
-            ClearFlyUi();
-            _toast = "Full Burn complete — resolve Nav if queued.";
+            _flyMode = FlyUiMode.None;
+            _toast = "Full Burn ended early.";
             return;
         }
         _toast = error;
@@ -897,9 +886,19 @@
     private void ClearFlyUi()
     {
         _flyMode = FlyUiMode.None;
-        _burnPath = Array.Empty<string>();
-        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, _burnPath);
+        _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
     }
+
+    private static bool IsFullBurnHopPending(GameState game) =>
+        game.PendingChoice != null
+        && string.Equals(
+            game.PendingChoice.Kind,
+            PendingChoiceKinds.SectorDestination,
+            StringComparison.Ordinal)
+        && string.Equals(
+            game.PendingChoice.ContextId,
+            SectorDestinationContexts.FullBurnHop,
+            StringComparison.Ordinal);
 
     private void ClearEconomyUi(bool cancelConsider)
     {
