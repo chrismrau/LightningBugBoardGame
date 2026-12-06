@@ -15,7 +15,12 @@ public enum FlyUiMode
     Mosey,
     FullBurn,
     /// <summary>Mid Full Burn: pick next adjacent hop or stop early.</summary>
-    FullBurnHop
+    FullBurnHop,
+    /// <summary>
+    /// Nav / EDS / Goal / Reaver Contact Evade: click an adjacent legal sector
+    /// (GF9: move to adjacent Sector; no extra Nav; Full Stop).
+    /// </summary>
+    Evade
 }
 
 /// <summary>Chrome strip while the seat is picking a Fly move.</summary>
@@ -93,6 +98,33 @@ public static class FlyLegalBuilder
             StringComparison.Ordinal);
 
     /// <summary>
+    /// Kernel Evade PendingChoice (<c>evade</c> / <c>evade:eds</c> / <c>evade:goal-…</c>).
+    /// Presentation uses FlyChrome + VerseMap click-to-enter — not PendingHost sector-id widgets.
+    /// </summary>
+    public static bool IsEvadePending(GameState game) =>
+        game.PendingChoice != null
+        && string.Equals(
+            game.PendingChoice.Kind,
+            PendingChoiceKinds.SectorDestination,
+            StringComparison.Ordinal)
+        && SectorDestinationContexts.IsEvade(game.PendingChoice.ContextId);
+
+    /// <summary>
+    /// True when VerseMap + FlyChrome own a SectorDestination pick (Full Burn hop or Evade).
+    /// PendingHost must not surface sector-id Options for these contexts.
+    /// </summary>
+    public static bool IsMapChromeSectorPickPending(GameState game) =>
+        IsFullBurnHopPending(game) || IsEvadePending(game);
+
+    /// <summary>Legal Evade destinations from the kernel PendingChoice Options.</summary>
+    public static IReadOnlyList<string> EvadeTargets(GameState game)
+    {
+        if (!IsEvadePending(game))
+            return Array.Empty<string>();
+        return game.PendingChoice!.Options ?? Array.Empty<string>();
+    }
+
+    /// <summary>
     /// Mirror <see cref="FlyAction.TryFullBurn"/> / <see cref="FlyAction.TryStartFullBurn"/>
     /// initiate-fuel gate (no Catalyzer in P3 chrome).
     /// </summary>
@@ -139,9 +171,12 @@ public static class FlyLegalBuilder
         var canBurn = CanInitiateFullBurn(game, out var burnReason);
         var path = pathPreview ?? Array.Empty<string>();
 
-        // Pending Full Burn hop choice drives map highlights even if chrome mode lagged.
+        // Pending Full Burn hop / Evade choices drive map highlights even if chrome mode lagged.
         var hopPending = IsFullBurnHopPending(game);
-        if (hopPending && mode is FlyUiMode.None or FlyUiMode.PickKind or FlyUiMode.FullBurn)
+        var evadePending = IsEvadePending(game);
+        if (evadePending)
+            mode = FlyUiMode.Evade;
+        else if (hopPending && mode is FlyUiMode.None or FlyUiMode.PickKind or FlyUiMode.FullBurn)
             mode = FlyUiMode.FullBurnHop;
 
         IReadOnlyList<string> legal = mode switch
@@ -151,6 +186,7 @@ public static class FlyLegalBuilder
             FlyUiMode.FullBurnHop => hopPending && game.PendingChoice!.Options != null
                 ? game.PendingChoice.Options
                 : FullBurnHopTargets(game),
+            FlyUiMode.Evade => EvadeTargets(game),
             _ => Array.Empty<string>()
         };
 

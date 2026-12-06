@@ -218,13 +218,19 @@
     private void Refresh()
     {
         _snap = PlayViewSnapshot.From(Session, _map);
-        // Full Burn hop PendingChoice keeps map-pick chrome (Director's Cut: may move again).
-        if (IsFullBurnHopPending(Session.Game))
+        // Evade / Full Burn hop PendingChoice keep map-pick chrome (GF9 Evade / Director's Cut hops).
+        if (IsEvadePending(Session.Game))
+            _flyMode = FlyUiMode.Evade;
+        else if (IsFullBurnHopPending(Session.Game))
             _flyMode = FlyUiMode.FullBurnHop;
+        else if (_flyMode == FlyUiMode.Evade)
+            _flyMode = FlyUiMode.None;
         else if (_flyMode == FlyUiMode.FullBurnHop
                  && Session.Game.FullBurnRangeRemaining < 1)
             _flyMode = FlyUiMode.None;
-        else if (_flyMode is not FlyUiMode.None and not FlyUiMode.FullBurnHop
+        else if (_flyMode is not FlyUiMode.None
+                 and not FlyUiMode.FullBurnHop
+                 and not FlyUiMode.Evade
                  && (_snap.HasPendingEvents || !Session.Game.CanTakeAction(TurnAction.Fly, out _)))
             _flyMode = FlyUiMode.None;
 
@@ -362,6 +368,33 @@
             }
             _toast = hopError;
             _pendingHost?.SetError(hopError);
+            return;
+        }
+
+        if (_flyMode == FlyUiMode.Evade)
+        {
+            if (!_flyChrome.LegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
+            {
+                _toast = "Not a legal Evade destination.";
+                return;
+            }
+            // Click-to-enter like Full Burn hops — sector ids stay internal.
+            // TrySubmitChoice returns true when PendingChoice remains (resume rejected);
+            // only toast success once Evade pending clears.
+            if (Session.TrySubmitChoice(
+                    new ChoiceSubmission
+                    {
+                        Value = sectorId,
+                        SelectedOptionId = sectorId
+                    },
+                    out var evadeError)
+                && !IsEvadePending(Session.Game))
+            {
+                _toast = "Evaded — Full Stop.";
+                return;
+            }
+            _toast = evadeError ?? "Not a legal Evade destination.";
+            _pendingHost?.SetError(evadeError);
             return;
         }
 
@@ -920,6 +953,9 @@
 
     private static bool IsFullBurnHopPending(GameState game) =>
         FlyLegalBuilder.IsFullBurnHopPending(game);
+
+    private static bool IsEvadePending(GameState game) =>
+        FlyLegalBuilder.IsEvadePending(game);
 
     private void ClearEconomyUi(bool cancelConsider)
     {

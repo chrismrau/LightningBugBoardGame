@@ -63,6 +63,14 @@
                 }
             </div>
         }
+        else if (Chrome.Mode == FlyUiMode.Evade)
+        {
+            <div class="fly-actions">
+                <span class="status">
+                    Evade — click a highlighted adjacent sector. No further Nav draws.
+                </span>
+            </div>
+        }
     </div>
 }
 
@@ -81,6 +89,7 @@
         FlyUiMode.FullBurn => $"Full Burn · fuel {Chrome.Fuel} · drive {Chrome.DriveRange}",
         FlyUiMode.FullBurnHop =>
             $"Full Burn hop · {Chrome.FullBurnRangeRemaining} left · fuel {Chrome.Fuel}",
+        FlyUiMode.Evade => "Evade · adjacent sector · Full Stop",
         _ => ""
     };
 }
