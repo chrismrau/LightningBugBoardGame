@@ -51,7 +51,8 @@ public static class NpcSectorPick
         if (contextId.StartsWith("goal-evade", StringComparison.Ordinal))
             return false;
 
-        // Full Burn hop + NPC destinations: map must stay clickable under the choice chrome.
+        // NPC destinations: map must stay clickable under the choice chrome.
+        // Full Burn hops are excluded from PendingHost (FlyChrome owns them); pass-through is harmless.
         return true;
     }
 }

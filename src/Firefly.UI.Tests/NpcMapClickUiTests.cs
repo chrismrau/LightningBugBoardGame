@@ -29,11 +29,12 @@ public sealed class NpcMapClickUiTests
         Assert.Contains(Bernadette, legal);
         Assert.DoesNotContain(Persephone, legal);
 
-        // Full Burn hop is not NPC map-confirm.
+        // Full Burn hop is not NPC map-confirm (FlyChrome owns hop UX; PendingHost hidden).
         session.Game.ClearPendingChoice();
         Assert.True(session.TryStartFullBurn(out _), "start burn");
         Assert.False(NpcSectorPick.IsActive(session.Game));
         Assert.True(NpcSectorPick.UsesMapPassThrough(session.Game.PendingChoice));
+        Assert.False(PendingHostBuilder.From(session.Game).HasPending);
     }
 
     [Fact]

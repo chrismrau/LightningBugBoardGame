@@ -78,6 +78,21 @@ public static class FlyLegalBuilder
         FlyAction.LegalFullBurnHopSectors(game, game.CurrentPlayer);
 
     /// <summary>
+    /// Kernel hop PendingChoice after initiate / Keep Flying. Presentation uses FlyChrome + VerseMap
+    /// (same as the first hop) — not PendingHost sector-id widgets.
+    /// </summary>
+    public static bool IsFullBurnHopPending(GameState game) =>
+        game.PendingChoice != null
+        && string.Equals(
+            game.PendingChoice.Kind,
+            PendingChoiceKinds.SectorDestination,
+            StringComparison.Ordinal)
+        && string.Equals(
+            game.PendingChoice.ContextId,
+            SectorDestinationContexts.FullBurnHop,
+            StringComparison.Ordinal);
+
+    /// <summary>
     /// Mirror <see cref="FlyAction.TryFullBurn"/> / <see cref="FlyAction.TryStartFullBurn"/>
     /// initiate-fuel gate (no Catalyzer in P3 chrome).
     /// </summary>
@@ -125,15 +140,7 @@ public static class FlyLegalBuilder
         var path = pathPreview ?? Array.Empty<string>();
 
         // Pending Full Burn hop choice drives map highlights even if chrome mode lagged.
-        var hopPending = game.PendingChoice != null
-            && string.Equals(
-                game.PendingChoice.Kind,
-                PendingChoiceKinds.SectorDestination,
-                StringComparison.Ordinal)
-            && string.Equals(
-                game.PendingChoice.ContextId,
-                SectorDestinationContexts.FullBurnHop,
-                StringComparison.Ordinal);
+        var hopPending = IsFullBurnHopPending(game);
         if (hopPending && mode is FlyUiMode.None or FlyUiMode.PickKind or FlyUiMode.FullBurn)
             mode = FlyUiMode.FullBurnHop;
 

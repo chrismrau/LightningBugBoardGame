@@ -353,9 +353,10 @@
             }
             if (Session.TryFullBurnHop(sectorId, out var hopError))
             {
+                // Sector ids stay internal — never surface them in Full Burn chrome/toasts.
                 _toast = Session.Game.PendingNavDraws.Count > 0
-                    ? $"Entered {sectorId} — resolve Nav."
-                    : $"Entered {sectorId}.";
+                    ? "Full Burn hop entered — resolve Nav."
+                    : "Full Burn hop entered.";
                 // Hop PendingChoice / Nav pending updates chrome via Refresh on session Changed.
                 return;
             }
@@ -918,15 +919,7 @@
     }
 
     private static bool IsFullBurnHopPending(GameState game) =>
-        game.PendingChoice != null
-        && string.Equals(
-            game.PendingChoice.Kind,
-            PendingChoiceKinds.SectorDestination,
-            StringComparison.Ordinal)
-        && string.Equals(
-            game.PendingChoice.ContextId,
-            SectorDestinationContexts.FullBurnHop,
-            StringComparison.Ordinal);
+        FlyLegalBuilder.IsFullBurnHopPending(game);
 
     private void ClearEconomyUi(bool cancelConsider)
     {

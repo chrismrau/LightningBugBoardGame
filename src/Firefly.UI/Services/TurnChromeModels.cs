@@ -96,7 +96,17 @@ public static class PendingHostBuilder
                     : null)
             : null;
 
-        if (!game.HasPendingEvents && navFaceUp == null)
+        // Full Burn hop PendingChoice is owned by FlyChrome + VerseMap (same as the first hop).
+        // Do not surface sector-id option lists / ContextId in PendingHost.
+        var fullBurnHopOnly =
+            FlyLegalBuilder.IsFullBurnHopPending(game)
+            && game.PendingAlertSectors.Count == 0
+            && !game.PendingEncounter.HasValue
+            && !hasNavPending
+            && game.PendingMisbehave == null
+            && game.PendingGoalWork == null;
+
+        if ((!game.HasPendingEvents && navFaceUp == null) || fullBurnHopOnly)
         {
             return new PendingHostView(
                 false,
@@ -111,7 +121,7 @@ public static class PendingHostBuilder
         }
 
         PendingChoiceView? choice = null;
-        if (game.PendingChoice != null)
+        if (game.PendingChoice != null && !FlyLegalBuilder.IsFullBurnHopPending(game))
         {
             var pc = game.PendingChoice;
             // Prefer the live face-up Nav / Misbehave when a mid-resolve choice is open.
@@ -128,7 +138,7 @@ public static class PendingHostBuilder
                 contextFace);
         }
 
-        // Interactive choice always surfaces in the host when present.
+        // Interactive choice always surfaces in the host when present (except Full Burn hops).
         if (choice != null)
         {
             return new PendingHostView(
