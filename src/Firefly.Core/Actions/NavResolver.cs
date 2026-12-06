@@ -2160,6 +2160,7 @@ namespace Firefly.Core.Actions
             {
                 contextId = SectorDestinationContexts.CruiserPatrol;
                 chooserPlayerId = game.PlayerToTheRightOf(game.CurrentPlayer.Id).Id;
+                options = EligibleCruiserPatrolDestinations(game);
                 prompt = "Player to the right: move the Alliance Cruiser within Alliance Space.";
                 return true;
             }
@@ -2169,6 +2170,7 @@ namespace Firefly.Core.Actions
             {
                 contextId = SectorDestinationContexts.AllianceEntanglements;
                 chooserPlayerId = game.CurrentPlayer.Id;
+                options = EligibleAllianceEntanglementsDestinations(game, details);
                 prompt = "Choose an Alliance Sector for the Cruiser.";
                 return true;
             }
@@ -2180,6 +2182,7 @@ namespace Firefly.Core.Actions
                 chooserPlayerId = DetailsChoosePlayerToTheRight(details)
                     ? game.PlayerToTheRightOf(game.CurrentPlayer.Id).Id
                     : game.CurrentPlayer.Id;
+                options = EligibleCorvetteDestinations(game, drawn, details);
                 prompt = DetailsChoosePlayerToTheRight(details)
                     ? "Player to the right: choose a Sector for the Operative's Corvette."
                     : "Choose a Sector for the Operative's Corvette.";
@@ -2195,6 +2198,8 @@ namespace Firefly.Core.Actions
                 chooserPlayerId = DetailsChoosePlayerToTheRight(details)
                     ? game.PlayerToTheRightOf(game.CurrentPlayer.Id).Id
                     : game.CurrentPlayer.Id;
+                options = EligibleReaverCutterDestinations(
+                    game, drawn, details, choice?.ReaverCutterIndex ?? 0);
                 prompt = DetailsChoosePlayerToTheRight(details)
                     ? "Player to the right: choose a Sector for the Reaver Cutter."
                     : "Choose a Sector for the Reaver Cutter.";
@@ -2202,6 +2207,99 @@ namespace Firefly.Core.Actions
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Legal Cruiser Patrol destinations (Alliance Space, 1..1+Rapid Response, Haven-safe).
+        /// GF9 p.8: player to the right moves the Cruiser 1 Sector within Alliance Space.
+        /// </summary>
+        public static IReadOnlyList<string> EligibleCruiserPatrolDestinations(GameState game)
+        {
+            var from = game.Tokens.AllianceCruiserSectorId;
+            if (string.IsNullOrEmpty(from))
+                return Array.Empty<string>();
+
+            var maxSectors = 1 + ActiveAlertRules.ExtraAllianceShipMove(game);
+            var pathfinder = new Pathfinder(game.Map);
+            var result = new List<string>();
+            foreach (var sector in game.Map.Sectors.Values)
+            {
+                if (sector.NavRegion != NavRegion.Alliance)
+                    continue;
+                if (string.Equals(sector.Id, from, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var path = pathfinder.ShortestPath(from!, sector.Id);
+                if (path == null)
+                    continue;
+                var distance = path.Count - 1;
+                if (distance < 1 || distance > maxSectors)
+                    continue;
+                if (!HavenRules.CanChooseCruiserDestination(game, sector.Id, out _))
+                    continue;
+                result.Add(sector.Id);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Legal Alliance Entanglements destinations from the chosen option's printed details.
+        /// </summary>
+        public static IReadOnlyList<string> EligibleAllianceEntanglementsDestinations(
+            GameState game,
+            string details)
+        {
+            var result = new List<string>();
+            foreach (var sector in game.Map.Sectors.Values)
+            {
+                if (sector.NavRegion != NavRegion.Alliance)
+                    continue;
+                if (RequiresUnoccupiedByFirefly(details) && HasFireflyInSector(game, sector.Id))
+                    continue;
+                if (RequiresOutlawShipInSector(details) && !HasOutlawShipInSector(game, sector.Id))
+                    continue;
+                if (!HavenRules.CanChooseCruiserDestination(game, sector.Id, out _))
+                    continue;
+                result.Add(sector.Id);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Legal Reaver Cutter destinations for a typed Reaver Nav option (FAQ 4.1 p.12 Alliance ban).
+        /// </summary>
+        public static IReadOnlyList<string> EligibleReaverCutterDestinations(
+            GameState game,
+            DrawnNav drawn,
+            string details,
+            int cutterIndex = 0)
+        {
+            var result = new List<string>();
+            foreach (var sector in game.Map.Sectors.Values)
+            {
+                if (!TryValidateReaverDestination(
+                        game, drawn, details, sector.Id, cutterIndex, out _))
+                    continue;
+                result.Add(sector.Id);
+            }
+            return result;
+        }
+
+        /// <summary>Legal Operative's Corvette destinations for a typed Corvette Nav option.</summary>
+        public static IReadOnlyList<string> EligibleCorvetteDestinations(
+            GameState game,
+            DrawnNav drawn,
+            string details)
+        {
+            var result = new List<string>();
+            foreach (var sector in game.Map.Sectors.Values)
+            {
+                if (AlertTokenRules.IsReaverStartingZone(sector.Id))
+                    continue;
+                if (!TryValidateCorvetteDestination(game, drawn, details, sector.Id, out _))
+                    continue;
+                result.Add(sector.Id);
+            }
+            return result;
         }
 
         private static bool DetailsChoosePlayerToTheRight(string details) =>

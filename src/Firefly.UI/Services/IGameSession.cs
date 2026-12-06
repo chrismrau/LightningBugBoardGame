@@ -46,6 +46,18 @@ public interface IGameSession
     void SelectSector(string? sectorId);
 
     /// <summary>
+    /// Staged sector for NPC Alliance/Reaver (etc.) map-click + confirm PendingChoice.
+    /// Cleared when the pending destination choice ends.
+    /// </summary>
+    string? StagedNpcDestinationSectorId { get; }
+
+    /// <summary>Stage a legal map sector for the active NPC SectorDestination PendingChoice.</summary>
+    bool TryStageNpcDestination(string sectorId, out string? error);
+
+    /// <summary>Clear the staged NPC destination without submitting.</summary>
+    void ClearStagedNpcDestination();
+
+    /// <summary>
     /// End the current seat's turn with 0, 1, or 2 actions used.
     /// GF9 BBG p.6: "On your turn, you may take 2 Actions…"
     /// Face-up Nav (if any) is discarded into the Nav discard pile before clearing.

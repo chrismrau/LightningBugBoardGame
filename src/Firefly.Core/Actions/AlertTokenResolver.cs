@@ -609,6 +609,7 @@ namespace Firefly.Core.Actions
                     ptr.Id,
                     PendingChoiceKinds.SectorDestination,
                     contextId: SectorDestinationContexts.AlertDriveOffReaver,
+                    options: AlertTokenRules.PermanentReaverSpaceSectorIds,
                     prompt: "Choose a Reaver Starting Zone for the driven-off Cutter.");
                 if (!game.TrySetPendingChoice(pending, out error))
                     return false;

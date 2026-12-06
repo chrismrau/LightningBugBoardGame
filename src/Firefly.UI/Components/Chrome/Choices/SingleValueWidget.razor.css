@@ -11,6 +11,13 @@
     align-self: flex-start;
 }
 .option-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.option-btn.primary {
+    background: linear-gradient(180deg, #2a4a32, #183022);
+    border-color: rgba(120, 210, 150, 0.5);
+    color: #c8f0d4;
+}
+.staged { margin: 0; font-size: 0.9rem; color: #e8eef8; }
+.hint.muted { opacity: 0.75; }
 .field {
     display: flex;
     flex-direction: column;

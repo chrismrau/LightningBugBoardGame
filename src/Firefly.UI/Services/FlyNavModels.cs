@@ -240,6 +240,21 @@ public static class NavChoiceResume
 
         if (nav.FaceUp == null)
         {
+            // Non-Nav SectorDestination resumes (Cry Baby / Flak / Dobson Safe Harbor).
+            if (string.Equals(kind, PendingChoiceKinds.SectorDestination, StringComparison.Ordinal))
+            {
+                var contextId = game.PendingChoice?.ContextId ?? "";
+                if (string.Equals(contextId, SectorDestinationContexts.CryBaby, StringComparison.Ordinal))
+                    return CryBabyAction.TryResumeDestination(game, submission, out error);
+                if (string.Equals(contextId, SectorDestinationContexts.FlakGun, StringComparison.Ordinal))
+                    return FlakGunAction.TryResumeDestination(game, submission, out error);
+                if (SectorDestinationContexts.TryParseSafeHarbor(contextId, out _))
+                {
+                    var fly = new FlyAction(new MovementEngine(game.Map));
+                    return fly.TryResumeDobsonSafeHarbor(game, submission, out error);
+                }
+            }
+
             // Non-Nav PendingChoice (P2 smoke / other actions) — clear via kernel only.
             return game.TrySubmitChoice(
                 game.PendingChoice!.PlayerId,
