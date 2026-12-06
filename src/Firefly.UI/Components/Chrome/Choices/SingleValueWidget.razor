@@ -2,7 +2,22 @@
 @using Firefly.UI.Services
 
 <div class="choice-widget">
-    @if (Choice.Options is { Count: > 0 } options)
+    @if (MapPickEnabled)
+    {
+        <p class="hint">Click a highlighted sector on the map, then confirm the move.</p>
+        @if (!string.IsNullOrWhiteSpace(StagedSectorId))
+        {
+            <p class="staged">Selected: <code>@StagedSectorId</code></p>
+            <button type="button" class="option-btn primary" @onclick="SubmitStaged">
+                Confirm move
+            </button>
+        }
+        else
+        {
+            <p class="hint muted">No sector selected yet.</p>
+        }
+    }
+    else if (Choice.Options is { Count: > 0 } options)
     {
         <div class="option-row">
             @foreach (var option in options)
@@ -22,13 +37,16 @@
         <button type="button" class="option-btn" disabled="@string.IsNullOrWhiteSpace(_value)" @onclick="SubmitValue">
             Submit
         </button>
-        <p class="hint">P3 map pick can fill this; free-text stub for now.</p>
+        <p class="hint">Map pick unavailable for this choice — enter an id.</p>
     }
 </div>
 
 @code {
     [Parameter, EditorRequired] public PendingChoiceView Choice { get; set; } = default!;
     [Parameter] public EventCallback<ChoiceSubmission> SubmitRequested { get; set; }
+    /// <summary>When true, use map-click staging + Confirm (NPC Alliance/Reaver destinations).</summary>
+    [Parameter] public bool MapPickEnabled { get; set; }
+    [Parameter] public string? StagedSectorId { get; set; }
 
     private string _value = "";
 
@@ -42,6 +60,12 @@
     private Task SubmitValue()
     {
         var v = _value.Trim();
+        return SubmitRequested.InvokeAsync(new ChoiceSubmission { Value = v, SelectedOptionId = v });
+    }
+
+    private Task SubmitStaged()
+    {
+        var v = (StagedSectorId ?? "").Trim();
         return SubmitRequested.InvokeAsync(new ChoiceSubmission { Value = v, SelectedOptionId = v });
     }
 

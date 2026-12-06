@@ -25,8 +25,12 @@
 
     @if (Pending.Choice is { } choice)
     {
-        <div class="pending-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pending-choice-title">
-            <div class="pending-modal @(choice.ContextFace is not null ? "with-face" : null)">
+        var mapPick = MapPickPassThrough;
+        <div class="pending-modal-backdrop @(mapPick ? "map-pick-pass-through" : null)"
+             role="dialog"
+             aria-modal="@(mapPick ? "false" : "true")"
+             aria-labelledby="pending-choice-title">
+            <div class="pending-modal @(choice.ContextFace is not null ? "with-face" : null) @(mapPick ? "map-pick-dock" : null)">
                 <header class="pending-modal-header">
                     <h2 id="pending-choice-title">Pending choice</h2>
                     <span class="kind-chip">@choice.Kind</span>
@@ -52,7 +56,10 @@
                         <AmountWidget Choice="choice" SubmitRequested="OnSubmit" />
                         break;
                     case ChoiceWidgetMode.SingleValue:
-                        <SingleValueWidget Choice="choice" SubmitRequested="OnSubmit" />
+                        <SingleValueWidget Choice="choice"
+                                           SubmitRequested="OnSubmit"
+                                           MapPickEnabled="NpcMapPickEnabled"
+                                           StagedSectorId="StagedNpcSectorId" />
                         break;
                     case ChoiceWidgetMode.MultiValue:
                         <MultiValueWidget Choice="choice" SubmitRequested="OnSubmit" />
@@ -330,6 +337,11 @@
     [Parameter] public EventCallback ContinueGoalWorkRequested { get; set; }
     [Parameter] public EventCallback ResolveAlertTokensRequested { get; set; }
     [Parameter] public EventCallback<string> ResolveEncounterRequested { get; set; }
+    /// <summary>Pass clicks through to VerseMap for SectorDestination map picks.</summary>
+    [Parameter] public bool MapPickPassThrough { get; set; }
+    /// <summary>NPC Alliance/Reaver map-click + confirm (not Full Burn hop).</summary>
+    [Parameter] public bool NpcMapPickEnabled { get; set; }
+    [Parameter] public string? StagedNpcSectorId { get; set; }
 
     private string? _error;
 

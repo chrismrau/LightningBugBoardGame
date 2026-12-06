@@ -335,7 +335,11 @@ namespace Firefly.Core.State
             }
             if (PendingChoice.Options != null && PendingChoice.Options.Count > 0)
             {
-                if (string.IsNullOrWhiteSpace(submission.SelectedOptionId))
+                // SectorDestination map picks often set Value; option buttons set SelectedOptionId.
+                var selected = submission.SelectedOptionId;
+                if (string.IsNullOrWhiteSpace(selected))
+                    selected = submission.Value;
+                if (string.IsNullOrWhiteSpace(selected))
                 {
                     error = "A selected option id is required.";
                     return false;
@@ -343,7 +347,7 @@ namespace Firefly.Core.State
                 var legal = false;
                 foreach (var option in PendingChoice.Options)
                 {
-                    if (string.Equals(option, submission.SelectedOptionId, StringComparison.Ordinal))
+                    if (string.Equals(option, selected, StringComparison.Ordinal))
                     {
                         legal = true;
                         break;
@@ -351,9 +355,12 @@ namespace Firefly.Core.State
                 }
                 if (!legal)
                 {
-                    error = $"Option '{submission.SelectedOptionId}' is not legal for this choice.";
+                    error = $"Option '{selected}' is not legal for this choice.";
                     return false;
                 }
+                // Normalize so resume hooks that read SelectedOptionId see the map-pick Value.
+                if (string.IsNullOrWhiteSpace(submission.SelectedOptionId))
+                    submission.SelectedOptionId = selected;
             }
 
             resolved = PendingChoice;

@@ -37,6 +37,25 @@
     animation: pending-in 180ms ease-out;
 }
 
+/* SectorDestination map picks: keep VerseMap clickable under a docked confirm chrome. */
+.pending-modal-backdrop.map-pick-pass-through {
+    pointer-events: none;
+    background: transparent;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 4.5rem 1rem 1rem;
+}
+
+.pending-modal-backdrop.map-pick-pass-through .pending-modal {
+    pointer-events: auto;
+}
+
+.pending-modal.map-pick-dock {
+    width: min(22rem, 100%);
+    max-height: min(70vh, 28rem);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
 .pending-modal {
     width: min(32rem, 100%);
     max-height: min(80vh, 40rem);

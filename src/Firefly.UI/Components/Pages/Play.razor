@@ -37,7 +37,10 @@
                  ResolveMisbehaveRequested="OnResolveMisbehave"
                  ContinueGoalWorkRequested="OnContinueGoalWork"
                  ResolveAlertTokensRequested="OnResolveAlertTokens"
-                 ResolveEncounterRequested="OnResolveEncounter" />
+                 ResolveEncounterRequested="OnResolveEncounter"
+                 MapPickPassThrough="_mapPickPassThrough"
+                 NpcMapPickEnabled="_npcMapPick"
+                 StagedNpcSectorId="@Session.StagedNpcDestinationSectorId" />
     <FlyChrome Chrome="_flyChrome"
                KindRequested="OnFlyKind"
                CancelRequested="OnFlyCancel"
@@ -87,7 +90,7 @@
             <VerseMap SelectedSectorId="_snap.SelectedSectorId"
                       Ships="_snap.ShipTokens"
                       Markers="_snap.Markers"
-                      LegalSectorIds="_flyChrome.LegalSectorIds"
+                      LegalSectorIds="_mapLegalSectorIds"
                       PathSectorIds="_flyChrome.PathSectorIds"
                       PathDestinationId="_flyChrome.PathDestinationId"
                       BoardArtAvailable="_boardArt"
@@ -136,6 +139,9 @@
     private PendingHost? _pendingHost;
     private string? _toast;
     private FlyUiMode _flyMode = FlyUiMode.None;
+    private IReadOnlyList<string> _mapLegalSectorIds = Array.Empty<string>();
+    private bool _npcMapPick;
+    private bool _mapPickPassThrough;
     private EconomyUiMode _economyMode = EconomyUiMode.None;
     private WorkUiMode _workMode = WorkUiMode.None;
     private string? _dealContact;
@@ -223,6 +229,11 @@
             _flyMode = FlyUiMode.None;
 
         _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
+        _npcMapPick = NpcSectorPick.IsActive(Session.Game);
+        _mapPickPassThrough = NpcSectorPick.UsesMapPassThrough(Session.Game.PendingChoice);
+        _mapLegalSectorIds = _npcMapPick
+            ? NpcSectorPick.LegalSectorIds(Session.Game)
+            : _flyChrome.LegalSectorIds;
 
         if (_economyMode is EconomyUiMode.DealPick or EconomyUiMode.DealConsider)
         {
@@ -298,6 +309,23 @@
 
     private void OnSectorSelected(string sectorId)
     {
+        if (_npcMapPick)
+        {
+            if (!_mapLegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
+            {
+                _toast = "Not a legal NPC ship destination.";
+                return;
+            }
+            if (Session.TryStageNpcDestination(sectorId, out var stageError))
+            {
+                _toast = $"Selected {sectorId} — confirm in the choice panel.";
+                return;
+            }
+            _toast = stageError;
+            _pendingHost?.SetError(stageError);
+            return;
+        }
+
         if (_flyMode == FlyUiMode.Mosey)
         {
             if (!_flyChrome.LegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))

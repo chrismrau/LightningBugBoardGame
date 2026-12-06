@@ -29,6 +29,7 @@ public sealed class HotseatGameSession : IGameSession
     private bool _useOperativesCorvette;
     private int _seatCount = 1;
     private string? _selectedSectorId;
+    private string? _stagedNpcDestinationSectorId;
     private MovementEngine _movement = null!;
     private FlyAction _fly = null!;
     private NavResolver _nav = null!;
@@ -102,6 +103,11 @@ public sealed class HotseatGameSession : IGameSession
     public string? SelectedSectorId
     {
         get { lock (_gate) return _selectedSectorId; }
+    }
+
+    public string? StagedNpcDestinationSectorId
+    {
+        get { lock (_gate) return _stagedNpcDestinationSectorId; }
     }
 
     public DrawnNav? NavFaceUp
@@ -178,6 +184,7 @@ public sealed class HotseatGameSession : IGameSession
             _useOperativesCorvette = useOperativesCorvette;
             _seatCount = seatCount;
             _selectedSectorId = null;
+            _stagedNpcDestinationSectorId = null;
             ClearDealStaging();
             CancelBuyConsiderUnlocked();
             _game = CreateGame(scenarioCardId, useBlueSun, useBountyDeck, useOperativesCorvette, seatCount);
@@ -196,6 +203,43 @@ public sealed class HotseatGameSession : IGameSession
         Changed?.Invoke();
     }
 
+    public bool TryStageNpcDestination(string sectorId, out string? error)
+    {
+        error = null;
+        lock (_gate)
+        {
+            if (!NpcSectorPick.IsActive(_game))
+            {
+                error = "No NPC sector destination choice is pending.";
+                return false;
+            }
+
+            var legal = NpcSectorPick.LegalSectorIds(_game);
+            if (legal.Count > 0
+                && !legal.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
+            {
+                error = "Not a legal destination for this NPC ship move.";
+                return false;
+            }
+
+            _stagedNpcDestinationSectorId = sectorId;
+            _selectedSectorId = sectorId;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void ClearStagedNpcDestination()
+    {
+        lock (_gate)
+        {
+            if (_stagedNpcDestinationSectorId == null)
+                return;
+            _stagedNpcDestinationSectorId = null;
+        }
+        Changed?.Invoke();
+    }
+
     public void EndTurn()
     {
         lock (_gate)
@@ -203,6 +247,7 @@ public sealed class HotseatGameSession : IGameSession
             CancelDealConsiderUnlocked();
             CancelBuyConsiderUnlocked();
             DiscardFaceUpNavIfAny();
+            _stagedNpcDestinationSectorId = null;
             _game.EndTurn();
             _nav = new NavResolver();
         }
@@ -246,6 +291,9 @@ public sealed class HotseatGameSession : IGameSession
                 ok = NavChoiceResume.TryResume(_game, _nav, submission, _rng, out error);
                 suspended = !ok && _game.PendingChoice != null;
             }
+
+            if (ok || !NpcSectorPick.IsActive(_game))
+                _stagedNpcDestinationSectorId = null;
         }
         if (ok || suspended)
             Changed?.Invoke();
