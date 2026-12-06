@@ -27,7 +27,7 @@
     </header>
 
     <StatusStrip Snapshot="_snap" ShipSheetRequested="OpenShipSheet" />
-    <ExpansionChrome Chrome="_snap.Expansions" />
+    <ExpansionChrome Chrome="_snap.Expansions" InspectRequested="OnCardInspect" />
     <PendingHost @ref="_pendingHost"
                  Pending="_snap.Pending"
                  ChoiceSubmitted="OnChoiceSubmitted"
@@ -50,14 +50,16 @@
                 BrowseDiscardRequested="OnDealBrowseDiscard"
                 AddFromDiscardRequested="OnDealAddFromDiscard"
                 DrawRequested="OnDealDraw"
-                RemoveConsiderRequested="OnDealRemoveConsider" />
+                RemoveConsiderRequested="OnDealRemoveConsider"
+                InspectJobRequested="OnDealInspectJob" />
     <BuyChrome Chrome="_buyChrome"
                CancelRequested="OnEconomyCancel"
                ConfirmRequested="OnBuyConfirm"
                BrowseDiscardRequested="OnBuyBrowseDiscard"
                AddFromDiscardRequested="OnBuyAddFromDiscard"
                DrawRequested="OnBuyDraw"
-               RemoveConsiderRequested="OnBuyRemoveConsider" />
+               RemoveConsiderRequested="OnBuyRemoveConsider"
+               InspectSupplyRequested="OnBuyInspectSupply" />
     <BetterOfferChrome Chrome="_betterOfferChrome"
                        CancelRequested="OnEconomyCancel"
                        PoachRequested="OnPoach" />
@@ -71,10 +73,12 @@
                        IsOpen="_shipSheetOpen"
                        IsOpenChanged="OnShipSheetOpenChanged"
                        ShowJobHand="true"
-                       Edge="ShipSheetEdge.Left" />
+                       Edge="ShipSheetEdge.Left"
+                       InspectRequested="OnCardInspect" />
             <RivalSheets Rivals="_snap.RivalSheets"
                          OpenPlayerId="_openRivalId"
-                         OpenPlayerIdChanged="OnRivalOpenChanged" />
+                         OpenPlayerIdChanged="OnRivalOpenChanged"
+                         InspectRequested="OnCardInspect" />
             <DiscardBrowser View="_snap.Discards"
                             IsOpen="_discardOpen"
                             IsOpenChanged="OnDiscardOpenChanged"
@@ -97,6 +101,8 @@
                TurnActionRequested="OnTurnAction"
                ShoreLeaveRequested="OnShoreLeave"
                BetterOfferRequested="OnBetterOffer" />
+
+    <CardInspectOverlay Face="_inspectedCard" Closed="OnCardInspectClosed" />
 
     @if (!string.IsNullOrEmpty(_toast))
     {
@@ -136,6 +142,7 @@
     private bool _discardOpen;
     private string? _discardFocus;
     private string? _openRivalId;
+    private CardFaceView? _inspectedCard;
 
     protected override void OnInitialized()
     {
@@ -804,6 +811,33 @@
     }
 
     private void OpenShipSheet() => _shipSheetOpen = true;
+
+    private void OnCardInspect(CardInspectRequest request)
+    {
+        var face = CardFaceBuilder.TryBuild(Session.Game, request);
+        if (face == null)
+        {
+            _toast = $"No card detail for {request.Kind} '{request.Id}'.";
+            return;
+        }
+        _inspectedCard = face;
+    }
+
+    private void OnBuyInspectSupply(string cardId)
+    {
+        var face = CardFaceBuilder.FromSupply(Session.Game, cardId);
+        if (face == null)
+        {
+            _toast = $"No Supply card detail for '{cardId}'.";
+            return;
+        }
+        _inspectedCard = face;
+    }
+
+    private void OnDealInspectJob(string jobId) =>
+        OnCardInspect(new CardInspectRequest(CardFaceKind.Job, jobId));
+
+    private void OnCardInspectClosed() => _inspectedCard = null;
 
     private void OnShipSheetOpenChanged(bool open) => _shipSheetOpen = open;
 

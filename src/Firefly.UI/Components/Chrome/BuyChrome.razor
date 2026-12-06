@@ -51,21 +51,31 @@
                         {
                             var buying = _buySelected.Contains(card.Id);
                             <div class="supply-card @(buying ? "is-on" : null) consider-slot">
-                                @if (!string.IsNullOrEmpty(card.PortraitUrl))
-                                {
-                                    <img src="@card.PortraitUrl" alt="" class="plate" />
-                                }
-                                <span class="name">@card.Name</span>
-                                <span class="meta">
-                                    @card.Kind · $@card.EffectiveCost
-                                    · @(card.FromDiscard ? "discard" : "draw")
-                                </span>
+                                <button type="button"
+                                        class="plate-hit"
+                                        title="Inspect @card.Name"
+                                        @onclick="() => InspectSupply(card.Id)">
+                                    @if (!string.IsNullOrEmpty(card.PortraitUrl))
+                                    {
+                                        <img src="@card.PortraitUrl" alt="" class="plate" />
+                                    }
+                                    <span class="name">@card.Name</span>
+                                    <span class="meta">
+                                        @card.Kind · $@card.EffectiveCost
+                                        · @(card.FromDiscard ? "discard" : "draw")
+                                    </span>
+                                </button>
                                 <div class="slot-actions">
                                     <button type="button"
                                             class="econ-btn tiny @(buying ? "primary" : null)"
                                             disabled="@(!buying && _buySelected.Count >= Chrome.MaxBuyCards)"
                                             @onclick="() => ToggleBuy(card.Id)">
                                         @(buying ? "Buying" : "Buy")
+                                    </button>
+                                    <button type="button"
+                                            class="econ-btn ghost tiny"
+                                            @onclick="() => InspectSupply(card.Id)">
+                                        Detail
                                     </button>
                                     @if (card.FromDiscard)
                                     {
@@ -104,18 +114,32 @@
                     <div class="supply-row">
                         @foreach (var card in Chrome.Discard)
                         {
-                            <button type="button"
-                                    class="supply-card"
-                                    disabled="@(Chrome.Considered.Count >= Chrome.MaxConsider)"
-                                    title="@card.Kind · $@card.EffectiveCost"
-                                    @onclick="() => AddFromDiscard(card.Id)">
-                                @if (!string.IsNullOrEmpty(card.PortraitUrl))
-                                {
-                                    <img src="@card.PortraitUrl" alt="" class="plate" />
-                                }
-                                <span class="name">@card.Name</span>
-                                <span class="meta">@card.Kind · $@card.EffectiveCost</span>
-                            </button>
+                            <div class="supply-card discard-slot">
+                                <button type="button"
+                                        class="plate-hit"
+                                        title="Inspect @card.Name"
+                                        @onclick="() => InspectSupply(card.Id)">
+                                    @if (!string.IsNullOrEmpty(card.PortraitUrl))
+                                    {
+                                        <img src="@card.PortraitUrl" alt="" class="plate" />
+                                    }
+                                    <span class="name">@card.Name</span>
+                                    <span class="meta">@card.Kind · $@card.EffectiveCost</span>
+                                </button>
+                                <div class="slot-actions">
+                                    <button type="button"
+                                            class="econ-btn tiny"
+                                            disabled="@(Chrome.Considered.Count >= Chrome.MaxConsider)"
+                                            @onclick="() => AddFromDiscard(card.Id)">
+                                        Consider
+                                    </button>
+                                    <button type="button"
+                                            class="econ-btn ghost tiny"
+                                            @onclick="() => InspectSupply(card.Id)">
+                                        Detail
+                                    </button>
+                                </div>
+                            </div>
                         }
                     </div>
                 }
@@ -146,6 +170,7 @@
     [Parameter] public EventCallback<string> AddFromDiscardRequested { get; set; }
     [Parameter] public EventCallback DrawRequested { get; set; }
     [Parameter] public EventCallback<string> RemoveConsiderRequested { get; set; }
+    [Parameter] public EventCallback<string> InspectSupplyRequested { get; set; }
 
     private int _fuel;
     private int _parts;
@@ -184,6 +209,8 @@
     }
 
     private Task AddFromDiscard(string id) => AddFromDiscardRequested.InvokeAsync(id);
+
+    private Task InspectSupply(string id) => InspectSupplyRequested.InvokeAsync(id);
 
     private Task RemoveConsider(string id)
     {

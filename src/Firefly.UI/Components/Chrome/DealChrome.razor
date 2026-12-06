@@ -46,22 +46,29 @@
                     {
                         var keeping = _keepIds.Contains(job.Id);
                         <div class="chip @(keeping ? "is-on" : null) consider-slot">
-                            <span>@job.Name</span>
-                            @if (job.PayLabel != null)
-                            {
-                                <span class="tag">@job.PayLabel</span>
-                            }
-                            <span class="tag">@(job.FromDiscard ? "discard" : "draw")</span>
-                            @if (job.Immoral)
-                            {
-                                <span class="tag">Immoral</span>
-                            }
+                            <button type="button" class="chip-label" @onclick="() => InspectJob(job.Id)">
+                                <span>@job.Name</span>
+                                @if (job.PayLabel != null)
+                                {
+                                    <span class="tag">@job.PayLabel</span>
+                                }
+                                <span class="tag">@(job.FromDiscard ? "discard" : "draw")</span>
+                                @if (job.Immoral)
+                                {
+                                    <span class="tag">Immoral</span>
+                                }
+                            </button>
                             <div class="slot-actions">
                                 <button type="button"
                                         class="econ-btn tiny @(keeping ? "primary" : null)"
                                         disabled="@(!keeping && _keepIds.Count >= Chrome.MaxKeep)"
                                         @onclick="() => ToggleKeep(job.Id)">
                                     @(keeping ? "Keeping" : "Keep")
+                                </button>
+                                <button type="button"
+                                        class="econ-btn ghost tiny"
+                                        @onclick="() => InspectJob(job.Id)">
+                                    Detail
                                 </button>
                                 @if (job.FromDiscard)
                                 {
@@ -100,17 +107,28 @@
                 <div class="chip-row">
                     @foreach (var job in Chrome.DiscardJobs)
                     {
-                        <button type="button"
-                                class="chip"
-                                disabled="@(Chrome.Considered.Count >= Chrome.ConsiderLimit)"
-                                title="@(job.PayLabel ?? job.Name)"
-                                @onclick="() => AddFromDiscard(job.Id)">
-                            @job.Name
-                            @if (job.Immoral)
-                            {
-                                <span class="tag">Immoral</span>
-                            }
-                        </button>
+                        <div class="chip discard-slot">
+                            <button type="button" class="chip-label" @onclick="() => InspectJob(job.Id)">
+                                @job.Name
+                                @if (job.Immoral)
+                                {
+                                    <span class="tag">Immoral</span>
+                                }
+                            </button>
+                            <div class="slot-actions">
+                                <button type="button"
+                                        class="econ-btn tiny"
+                                        disabled="@(Chrome.Considered.Count >= Chrome.ConsiderLimit)"
+                                        @onclick="() => AddFromDiscard(job.Id)">
+                                    Consider
+                                </button>
+                                <button type="button"
+                                        class="econ-btn ghost tiny"
+                                        @onclick="() => InspectJob(job.Id)">
+                                    Detail
+                                </button>
+                            </div>
+                        </div>
                     }
                 </div>
             }
@@ -174,6 +192,7 @@
     [Parameter] public EventCallback<string> AddFromDiscardRequested { get; set; }
     [Parameter] public EventCallback DrawRequested { get; set; }
     [Parameter] public EventCallback<string> RemoveConsiderRequested { get; set; }
+    [Parameter] public EventCallback<string> InspectJobRequested { get; set; }
 
     private int _sellContraband;
     private int _sellCargo;
@@ -216,6 +235,8 @@
     }
 
     private Task AddFromDiscard(string id) => AddFromDiscardRequested.InvokeAsync(id);
+
+    private Task InspectJob(string id) => InspectJobRequested.InvokeAsync(id);
 
     private Task RemoveConsider(string id)
     {

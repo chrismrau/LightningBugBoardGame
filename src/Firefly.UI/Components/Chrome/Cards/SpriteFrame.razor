@@ -1,0 +1,22 @@
+@using Firefly.UI.Services
+
+@if (Frame is null)
+{
+    <span class="sprite-frame missing @(CssClass)" aria-hidden="true"></span>
+}
+else
+{
+    <span class="sprite-frame @(CssClass)"
+          style="@Frame.ToBackgroundStyle(DisplayWidth, DisplayHeight)"
+          role="img"
+          aria-label="@(Alt ?? Frame.Label ?? Frame.FrameId)"
+          title="@(Alt ?? Frame.Label ?? Frame.FrameId)"></span>
+}
+
+@code {
+    [Parameter] public SpriteFrameView? Frame { get; set; }
+    [Parameter] public int DisplayWidth { get; set; } = 28;
+    [Parameter] public int DisplayHeight { get; set; } = 28;
+    [Parameter] public string? Alt { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+}

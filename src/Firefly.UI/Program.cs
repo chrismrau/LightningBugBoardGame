@@ -11,6 +11,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<RepoPaths>();
 builder.Services.AddSingleton<SectorLayoutService>();
+builder.Services.AddSingleton(sp => SpriteAtlas.LoadDefault(sp.GetRequiredService<RepoPaths>()));
 builder.Services.AddSingleton<IGameSession, HotseatGameSession>();
 
 var app = builder.Build();

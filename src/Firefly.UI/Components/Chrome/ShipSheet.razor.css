@@ -522,3 +522,78 @@
     font-size: 0.78rem;
     background: rgba(16, 22, 34, 0.85);
 }
+
+button.inspectable,
+.inspectable {
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+}
+
+button.slot-card,
+button.job-card,
+button.bounty-row,
+button.gear-chip,
+button.crew-hit {
+    border: 0;
+    background: transparent;
+    width: 100%;
+    padding: 0;
+}
+
+.crew-hit {
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    width: 100%;
+}
+
+button.slot-card {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.35rem;
+    border-radius: 4px;
+    border: 1px solid rgba(160, 185, 220, 0.28);
+    background: rgba(16, 22, 34, 0.85);
+}
+
+button.slot-card:hover:not(:disabled),
+button.job-card:hover,
+button.bounty-row:hover,
+button.gear-chip:hover,
+button.crew-hit:hover {
+    border-color: rgba(240, 195, 106, 0.55);
+}
+
+button.slot-card:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+button.job-card {
+    display: block;
+    width: 100%;
+    padding: 0.35rem 0.45rem;
+    border-radius: 4px;
+    border: 1px solid rgba(160, 185, 220, 0.28);
+    background: rgba(16, 22, 34, 0.85);
+}
+
+button.bounty-row {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    width: 100%;
+}
+
+button.gear-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.35rem;
+    border-radius: 3px;
+    border: 1px solid rgba(160, 185, 220, 0.25);
+    background: rgba(12, 18, 28, 0.9);
+}

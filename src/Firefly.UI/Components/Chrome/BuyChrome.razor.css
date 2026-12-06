@@ -171,6 +171,21 @@
     border: 1px solid rgba(140, 180, 220, 0.35);
     background: rgba(20, 32, 44, 0.92);
     color: #e8eef8;
+    cursor: default;
+    font: inherit;
+    text-align: left;
+}
+
+.supply-card .plate-hit {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
     cursor: pointer;
     font: inherit;
     text-align: left;

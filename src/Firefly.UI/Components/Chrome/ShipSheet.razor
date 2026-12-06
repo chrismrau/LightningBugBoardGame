@@ -121,7 +121,10 @@
             <section class="drive-upgrades" aria-label="Drive core and upgrades">
                 <div class="drive-slot">
                     <h3>Drive Core</h3>
-                    <div class="slot-card">
+                    <button type="button"
+                            class="slot-card inspectable"
+                            disabled="@(string.IsNullOrEmpty(Sheet.DriveCore.Id))"
+                            @onclick="() => Inspect(CardFaceKind.DriveCore, Sheet.DriveCore.Id!)">
                         <PortraitPlate Src="@Sheet.DriveCore.PortraitUrl" Alt="@Sheet.DriveCore.Name" />
                         <div>
                             <div class="slot-name">@Sheet.DriveCore.Name</div>
@@ -130,20 +133,23 @@
                                 · @(Sheet.DriveCore.RequiresFuel ? "Fuel to Full Burn" : "No fuel to initiate")
                             </div>
                         </div>
-                    </div>
+                    </button>
                 </div>
                 <div class="upgrade-slots">
                     <h3>Ship Upgrades <span class="count">@Sheet.UpgradeSlotsFilled.Count(u => !u.Empty)/@Sheet.UpgradeSlots</span></h3>
                     <div class="upgrade-list">
                         @foreach (var slot in Sheet.UpgradeSlotsFilled)
                         {
-                            <div class="slot-card @(slot.Empty ? "is-empty" : null)">
+                            <button type="button"
+                                    class="slot-card inspectable @(slot.Empty ? "is-empty" : null)"
+                                    disabled="@slot.Empty"
+                                    @onclick="() => Inspect(CardFaceKind.ShipUpgrade, slot.Id!)">
                                 @if (!slot.Empty)
                                 {
                                     <PortraitPlate Src="@slot.PortraitUrl" Alt="@slot.Name" />
                                 }
                                 <div class="slot-name">@slot.Name</div>
-                            </div>
+                            </button>
                         }
                     </div>
                 </div>
@@ -155,37 +161,41 @@
                     @foreach (var member in Sheet.Crew)
                     {
                         <li class="crew-card @(member.IsLeader ? "is-leader" : null) @(member.Disgruntled ? "is-disgruntled" : null)">
-                            <PortraitPlate Src="@member.PortraitUrl" Alt="@member.Name" />
-                            <div class="crew-body">
-                                <div class="crew-name">
-                                    @member.Name
-                                    @if (member.IsLeader)
-                                    {
-                                        <span class="badge leader">Leader</span>
-                                    }
-                                    @if (member.Disgruntled)
-                                    {
-                                        <span class="badge disg">Disgruntled</span>
-                                    }
-                                    @if (member.Wanted)
-                                    {
-                                        <span class="badge wanted">Wanted</span>
-                                    }
-                                </div>
-                                <div class="skills">F @member.Fight · T @member.Tech · N @member.Talk</div>
-                                @if (member.EquippedGear.Count > 0)
-                                {
-                                    <ul class="gear-list">
-                                        @foreach (var gear in member.EquippedGear)
+                            <button type="button" class="crew-hit inspectable" @onclick="() => Inspect(CardFaceKind.Crew, member.Id)">
+                                <PortraitPlate Src="@member.PortraitUrl" Alt="@member.Name" />
+                                <div class="crew-body">
+                                    <div class="crew-name">
+                                        @member.Name
+                                        @if (member.IsLeader)
                                         {
-                                            <li class="gear-chip">
+                                            <span class="badge leader">Leader</span>
+                                        }
+                                        @if (member.Disgruntled)
+                                        {
+                                            <span class="badge disg">Disgruntled</span>
+                                        }
+                                        @if (member.Wanted)
+                                        {
+                                            <span class="badge wanted">Wanted</span>
+                                        }
+                                    </div>
+                                    <div class="skills">F @member.Fight · T @member.Tech · N @member.Talk</div>
+                                </div>
+                            </button>
+                            @if (member.EquippedGear.Count > 0)
+                            {
+                                <ul class="gear-list">
+                                    @foreach (var gear in member.EquippedGear)
+                                    {
+                                        <li>
+                                            <button type="button" class="gear-chip inspectable" @onclick="() => Inspect(CardFaceKind.Gear, gear.Id)">
                                                 <PortraitPlate Src="@gear.PortraitUrl" Alt="@gear.Name" Compact="true" />
                                                 <span>@gear.Name</span>
-                                            </li>
-                                        }
-                                    </ul>
-                                }
-                            </div>
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                            }
                         </li>
                     }
                 </ul>
@@ -196,9 +206,11 @@
                         <ul class="gear-list">
                             @foreach (var gear in Sheet.OnboardGear)
                             {
-                                <li class="gear-chip">
-                                    <PortraitPlate Src="@gear.PortraitUrl" Alt="@gear.Name" Compact="true" />
-                                    <span>@gear.Name</span>
+                                <li>
+                                    <button type="button" class="gear-chip inspectable" @onclick="() => Inspect(CardFaceKind.Gear, gear.Id)">
+                                        <PortraitPlate Src="@gear.PortraitUrl" Alt="@gear.Name" Compact="true" />
+                                        <span>@gear.Name</span>
+                                    </button>
                                 </li>
                             }
                         </ul>
@@ -214,7 +226,7 @@
                         @foreach (var bounty in Sheet.BoundBounties)
                         {
                             <li class="job-card bounty-card">
-                                <div class="bounty-row">
+                                <button type="button" class="bounty-row inspectable" @onclick="() => Inspect(CardFaceKind.Bounty, bounty.BountyId)">
                                     <PortraitPlate Src="@bounty.PortraitUrl" Alt="@bounty.Name" Compact="true" />
                                     <div>
                                         <div class="job-name">@bounty.Name</div>
@@ -226,7 +238,7 @@
                                             }
                                         </div>
                                     </div>
-                                </div>
+                                </button>
                             </li>
                         }
                     </ul>
@@ -245,27 +257,29 @@
                         <ul class="job-list">
                             @foreach (var job in Sheet.ActiveJobs)
                             {
-                                <li class="job-card">
-                                    <div class="job-name">@job.Name</div>
-                                    <div class="job-meta">
-                                        @job.ContactName
-                                        @if (job.PayLabel != null)
-                                        {
-                                            <span>· @job.PayLabel</span>
-                                        }
-                                        @if (job.Immoral)
-                                        {
-                                            <span class="badge immoral">Immoral</span>
-                                        }
-                                        else if (!job.Legal)
-                                        {
-                                            <span class="badge illegal">Illegal</span>
-                                        }
-                                        @if (job.PickedUp)
-                                        {
-                                            <span class="badge">Picked up</span>
-                                        }
-                                    </div>
+                                <li>
+                                    <button type="button" class="job-card inspectable" @onclick="() => Inspect(CardFaceKind.Job, job.Id)">
+                                        <div class="job-name">@job.Name</div>
+                                        <div class="job-meta">
+                                            @job.ContactName
+                                            @if (job.PayLabel != null)
+                                            {
+                                                <span>· @job.PayLabel</span>
+                                            }
+                                            @if (job.Immoral)
+                                            {
+                                                <span class="badge immoral">Immoral</span>
+                                            }
+                                            else if (!job.Legal)
+                                            {
+                                                <span class="badge illegal">Illegal</span>
+                                            }
+                                            @if (job.PickedUp)
+                                            {
+                                                <span class="badge">Picked up</span>
+                                            }
+                                        </div>
+                                    </button>
                                 </li>
                             }
                         </ul>
@@ -284,15 +298,17 @@
                             <ul class="job-list">
                                 @foreach (var job in Sheet.JobHand)
                                 {
-                                    <li class="job-card inactive">
-                                        <div class="job-name">@job.Name</div>
-                                        <div class="job-meta">
-                                            @job.ContactName
-                                            @if (job.PayLabel != null)
-                                            {
-                                                <span>· @job.PayLabel</span>
-                                            }
-                                        </div>
+                                    <li>
+                                        <button type="button" class="job-card inactive inspectable" @onclick="() => Inspect(CardFaceKind.Job, job.Id)">
+                                            <div class="job-name">@job.Name</div>
+                                            <div class="job-meta">
+                                                @job.ContactName
+                                                @if (job.PayLabel != null)
+                                                {
+                                                    <span>· @job.PayLabel</span>
+                                                }
+                                            </div>
+                                        </button>
                                     </li>
                                 }
                             </ul>
@@ -336,11 +352,15 @@
     [Parameter] public int TabIndex { get; set; }
     [Parameter] public string? TabLabel { get; set; }
     [Parameter] public bool HideTab { get; set; }
+    [Parameter] public EventCallback<CardInspectRequest> InspectRequested { get; set; }
 
     private string EdgeCss => Edge == ShipSheetEdge.Right ? "right" : "left";
 
     private Task Toggle() => IsOpenChanged.InvokeAsync(!IsOpen);
     private Task Close() => IsOpenChanged.InvokeAsync(false);
+
+    private Task Inspect(CardFaceKind kind, string id) =>
+        InspectRequested.InvokeAsync(new CardInspectRequest(kind, id));
 
     private static string CssKind(HoldCellKind kind) => kind.ToString().ToLowerInvariant();
 
