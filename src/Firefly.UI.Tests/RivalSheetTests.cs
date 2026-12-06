@@ -113,4 +113,31 @@ public sealed class RivalSheetTests
         Assert.False(after.RivalSheets[0].IncludeJobHand);
         Assert.Empty(after.RivalSheets[0].JobHand);
     }
+
+    [Fact]
+    public void Rival_sheet_shows_Bound_CardFace_publicly()
+    {
+        // Bound is table-visible (FAQ 4.1 p.14 / prefs) — rival peeks get CardFace, not Job hand.
+        var session = new HotseatGameSession();
+        session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, seatCount: 2);
+        var rival = session.Game.GetPlayer("p2");
+
+        // Seed Bound directly — table-visible Bound is independent of Job hand privacy.
+        var bound = new BoundBounty("bounty_helen", "Helen");
+        bound.CrewIds.Add("crew_helen");
+        rival.BoundBounties.Add(bound);
+
+        var sheet = ShipSheetBuilder.FromRival(session.Game, rival);
+        Assert.False(sheet.IncludeJobHand);
+        var entry = Assert.Single(sheet.BoundBounties);
+        Assert.Equal("bounty_helen", entry.BountyId);
+        Assert.NotNull(entry.Face);
+        Assert.Equal(CardFaceKind.Bounty, entry.Face!.Kind);
+        Assert.Equal(CardArtUrls.Crew("crew_helen"), entry.Face.PortraitUrl);
+
+        var snap = PlayViewSnapshot.From(session, session.Game.Map);
+        Assert.Equal(
+            "bounty_helen",
+            Assert.Single(snap.RivalSheets[0].BoundBounties).BountyId);
+    }
 }

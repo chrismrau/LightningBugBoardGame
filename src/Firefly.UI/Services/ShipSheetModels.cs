@@ -45,16 +45,21 @@ public sealed class ShipSheetView
     /// <summary>False for rival peeks — Active Jobs stay visible; Job hand stays hidden.</summary>
     public required bool IncludeJobHand { get; init; }
     public required IReadOnlyList<SolidContactView> SolidWith { get; init; }
-    /// <summary>Bound-by-Law bounty stacks (PBH) — table-visible, not Fugitive Tokens.</summary>
+    /// <summary>
+    /// Bound-by-Law bounty cards (PBH) — table-visible on own and rival sheets.
+    /// One entry / CardFace per unique Bound bounty; not Fugitive Tokens (FAQ 4.1 p.14).
+    /// </summary>
     public required IReadOnlyList<BoundBountySheetEntry> BoundBounties { get; init; }
 }
 
+/// <summary>
+/// One Bound bounty card on a ship sheet. No stack count badge — each Bound is a distinct
+/// fugitive card (prefs Bound presentation lock). Face reuses Bounty CardFace / Crew portrait.
+/// </summary>
 public sealed record BoundBountySheetEntry(
     string BountyId,
     string Name,
-    int CrewCount,
-    string? DropoffPlanet,
-    string? PortraitUrl);
+    CardFaceView? Face);
 
 public enum HoldCellKind
 {
@@ -254,24 +259,12 @@ public static class ShipSheetBuilder
         var bound = new List<BoundBountySheetEntry>();
         foreach (var b in player.BoundBounties)
         {
-            string? dropoff = null;
-            string? portrait = null;
-            if (game.Bounties != null && game.Bounties.TryResolve(b.BountyId, out var bounty))
-            {
-                dropoff = bounty.DropoffPlanet;
-                if (game.Crew != null)
-                {
-                    var bountyCrew = ExpansionChromeBuilder.ResolveCrewForBounty(game.Crew, bounty);
-                    if (bountyCrew != null)
-                        portrait = CardArtUrls.Crew(bountyCrew.Id);
-                }
-            }
+            // One CardFace per unique Bound bounty id (prefs: no count badge / cuff token).
+            var face = CardFaceBuilder.FromBounty(game, b.BountyId);
             bound.Add(new BoundBountySheetEntry(
                 b.BountyId,
                 b.BountyName,
-                b.CrewIds.Count,
-                dropoff,
-                portrait));
+                face));
         }
 
         return new ShipSheetView
