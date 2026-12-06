@@ -81,6 +81,14 @@ public sealed class FullBurnHopUiTests
         Assert.NotNull(session.Game.PendingChoice?.Options);
         Assert.NotEmpty(session.Game.PendingChoice!.Options!);
 
+        // Without the PendingHost hide, SectorDestination Options render as SingleValue
+        // sector-id buttons — that is the hop-2+ regression Christopher hit after #109.
+        Assert.Equal(
+            ChoiceWidgetMode.SingleValue,
+            ChoiceWidgetRegistry.ModeFor(
+                PendingChoiceKinds.SectorDestination,
+                session.Game.PendingChoice.Options));
+
         // PendingHost must not expose sector-id option buttons / ContextId chrome.
         var pending = PendingHostBuilder.From(session.Game);
         Assert.False(pending.HasPending);
@@ -101,6 +109,53 @@ public sealed class FullBurnHopUiTests
         Assert.True(session.TryFullBurnHop(next, out var secondError), secondError);
         Assert.Equal(next, session.Game.CurrentPlayer.SectorId);
         Assert.NotEmpty(session.Game.PendingNavDraws);
+    }
+
+    [Fact]
+    public void KeepFlying_Nav_resolve_hides_hop2_from_PendingHost()
+    {
+        // Exact play path: hop 1 → reveal/resolve Keep Flying Nav → hop 2 PendingChoice.
+        // Must not route through PendingHost SingleValueWidget sector-id options.
+        var session = new HotseatGameSession();
+        session.Game.Decks!.Alliance.PlaceOnTop(
+            session.Game.Decks.Catalog.Get("nav_the-big-black"));
+
+        Assert.True(session.TryFullBurnHop(Pelorum, out var hopError), hopError);
+        Assert.Single(session.Game.PendingNavDraws);
+        Assert.True(session.TryDrawNav(out var drawError), drawError);
+        Assert.NotNull(session.NavFaceUp);
+        Assert.True(session.TryResolveNavOption(0, out var resolveError), resolveError);
+
+        Assert.Null(session.NavFaceUp);
+        Assert.True(FlyLegalBuilder.IsFullBurnHopPending(session.Game));
+        Assert.Equal(
+            SectorDestinationContexts.FullBurnHop,
+            session.Game.PendingChoice!.ContextId);
+        Assert.NotEmpty(session.Game.PendingChoice.Options!);
+
+        // Registry would still pick SingleValue (id buttons) if PendingHost surfaced Choice.
+        Assert.Equal(
+            ChoiceWidgetMode.SingleValue,
+            ChoiceWidgetRegistry.ModeFor(
+                session.Game.PendingChoice.Kind,
+                session.Game.PendingChoice.Options));
+
+        var pending = PendingHostBuilder.From(session.Game, session.NavFaceUp);
+        Assert.False(pending.HasPending);
+        Assert.Null(pending.Choice);
+        Assert.Equal(PendingQueueKind.None, pending.QueueKind);
+
+        var snap = PlayViewSnapshot.From(session, session.Game.Map);
+        Assert.Null(snap.Pending.Choice);
+        Assert.Null(snap.PendingChoiceKind);
+        Assert.False(snap.Pending.HasPending);
+
+        var chrome = FlyLegalBuilder.Build(
+            session.Game, session.Movement, FlyUiMode.None, null);
+        Assert.Equal(FlyUiMode.FullBurnHop, chrome.Mode);
+        Assert.True(chrome.CanStopFullBurn);
+        Assert.NotEmpty(chrome.LegalSectorIds);
+        Assert.Equal(session.Game.PendingChoice.Options!.Count, chrome.LegalSectorIds.Count);
     }
 
     [Fact]
