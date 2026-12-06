@@ -244,10 +244,24 @@
     display: flex;
     gap: 0.55rem;
     align-items: center;
+    width: 100%;
     padding: 0.4rem 0.45rem;
     border: 1px solid rgba(180, 200, 230, 0.14);
     border-radius: 4px;
     background: rgba(20, 28, 42, 0.65);
+    color: inherit;
+    text-align: left;
+    font: inherit;
+}
+
+.inspectable {
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
+}
+
+.inspectable:hover {
+    border-color: rgba(126, 214, 255, 0.45);
+    background: rgba(28, 40, 58, 0.9);
 }
 
 .supply-card .card-name,
@@ -272,10 +286,37 @@
 
 .job-discard-card,
 .nav-discard-card {
+    display: block;
+    width: 100%;
     padding: 0.45rem 0.55rem;
     border: 1px solid rgba(180, 200, 230, 0.14);
     border-radius: 4px;
     background: rgba(20, 28, 42, 0.65);
+    color: inherit;
+    text-align: left;
+    font: inherit;
+}
+
+.contact-inspect {
+    display: flex;
+    gap: 0.65rem;
+    align-items: flex-start;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+.contact-inspect:hover .contact-scan {
+    border-color: rgba(126, 214, 255, 0.5);
+}
+
+.contact-inspect:hover h3 {
+    color: #7ed6ff;
 }
 
 .badge {

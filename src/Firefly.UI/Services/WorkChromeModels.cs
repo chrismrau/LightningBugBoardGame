@@ -69,7 +69,8 @@ public sealed record MisbehaveRevealView(
     string? Ace,
     string? Keyword,
     string? Other,
-    IReadOnlyList<MisbehaveOptionView> Options)
+    IReadOnlyList<MisbehaveOptionView> Options,
+    CardFaceView? Face = null)
 {
     public bool NeedsReveal => !HasFaceUp;
     public bool NeedsResolve => HasFaceUp;
@@ -137,7 +138,8 @@ public static class WorkChromeBuilder
             face?.Ace,
             face?.Keyword,
             face?.Other,
-            options);
+            options,
+            face != null ? CardFaceBuilder.FromMisbehave(game, face.Id) : null);
     }
 
     public static IReadOnlyList<WorkAttemptOption> ListAttempts(GameState game)

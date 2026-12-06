@@ -114,6 +114,93 @@ public sealed class CardFaceTests
         }
     }
 
+    [Fact]
+    public void CardFaceBuilder_TryBuildFromContext_parses_nav_and_bounty_tokens()
+    {
+        var session = new HotseatGameSession();
+        Assert.NotNull(session.Game.Decks);
+        var navId = session.Game.Decks!.Catalog.Cards.Keys.First();
+        var navFace = CardFaceBuilder.TryBuildFromContext(
+            session.Game, "nav-pay-or-decline", $"{navId}:0");
+        Assert.NotNull(navFace);
+        Assert.Equal(CardFaceKind.Nav, navFace!.Kind);
+        Assert.Equal(navId, navFace.Id);
+
+        if (session.Game.Bounties != null)
+        {
+            var bountyId = session.Game.Bounties.Cards.Keys.First();
+            var bountyFace = CardFaceBuilder.TryBuildFromContext(
+                session.Game, "kill-victim", $"bounty-board:confront:{bountyId}");
+            Assert.NotNull(bountyFace);
+            Assert.Equal(CardFaceKind.Bounty, bountyFace!.Kind);
+            Assert.Equal(bountyId, bountyFace.Id);
+        }
+    }
+
+    [Fact]
+    public void Discard_supply_cards_resolve_via_CardFaceBuilder()
+    {
+        var session = new HotseatGameSession();
+        var discards = DiscardBrowserBuilder.From(session.Game);
+        var card = discards.SupplyPiles.SelectMany(p => p.Cards).First();
+        var face = CardFaceBuilder.FromSupply(session.Game, card.Id)
+            ?? CardFaceBuilder.TryBuild(session.Game, ToKind(card.Kind), card.Id);
+        Assert.NotNull(face);
+        Assert.Equal(card.Name, face!.Title);
+    }
+
+    [Fact]
+    public void PendingHost_Nav_attaches_CardFace_when_face_up()
+    {
+        var session = new HotseatGameSession();
+        // Persephone → Pelorum is a legal Full Burn in the smoke seat (FlyNavLoopTests).
+        const string pelorum = "alliance-lux-r1-02";
+        Assert.True(session.TryFullBurnTo(pelorum, out var burnError), burnError);
+        var queued = PendingHostBuilder.From(session.Game, session.NavFaceUp);
+        Assert.True(queued.Nav!.NeedsReveal);
+        Assert.Null(queued.Nav.Face);
+
+        Assert.True(session.TryDrawNav(out var drawError), drawError);
+        var revealed = PendingHostBuilder.From(session.Game, session.NavFaceUp);
+        Assert.True(revealed.Nav!.NeedsResolve);
+        Assert.NotNull(revealed.Nav.Face);
+        Assert.Equal(CardFaceKind.Nav, revealed.Nav.Face!.Kind);
+        Assert.Equal(revealed.Nav.CardId, revealed.Nav.Face.Id);
+    }
+
+    [Fact]
+    public void PendingHost_Misbehave_attaches_CardFace_when_face_up()
+    {
+        // Same Crime @ Santo seed as WorkMisbehaveTests.
+        const string santo = "alliance-qin-shi-huang-r1-01";
+        const string crime = "job_badger_badgers-11-casino-caper";
+        var session = new HotseatGameSession();
+        var player = session.Game.CurrentPlayer;
+        player.SectorId = santo;
+        player.JobHand.Clear();
+        player.JobHand.Add(crime);
+        player.ActiveJobs.Clear();
+
+        Assert.True(session.TryWork(crime, out var startErr), startErr);
+        Assert.True(session.TryDrawMisbehave(out var drawErr), drawErr);
+
+        var host = PendingHostBuilder.From(session.Game);
+        Assert.True(host.Misbehave!.HasFaceUp);
+        Assert.NotNull(host.Misbehave.Face);
+        Assert.Equal(CardFaceKind.Misbehave, host.Misbehave.Face!.Kind);
+        Assert.Equal(host.Misbehave.CardId, host.Misbehave.Face.Id);
+        Assert.NotEmpty(host.Misbehave.Face.Sections);
+    }
+
+    private static CardFaceKind ToKind(SupplyKind kind) => kind switch
+    {
+        SupplyKind.Crew => CardFaceKind.Crew,
+        SupplyKind.Gear => CardFaceKind.Gear,
+        SupplyKind.DriveCore => CardFaceKind.DriveCore,
+        SupplyKind.ShipUpgrade => CardFaceKind.ShipUpgrade,
+        _ => CardFaceKind.Gear
+    };
+
     private sealed class HostEnv : Microsoft.Extensions.Hosting.IHostEnvironment
     {
         public string EnvironmentName { get; set; } = "Development";
