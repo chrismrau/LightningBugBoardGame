@@ -298,7 +298,7 @@ public static class PendingHostBuilder
                     "Alliance Cruiser Contact",
                     options);
             case Firefly.Core.Movement.TokenKind.ReaverCutter:
-                // ReaverContact.TryResolve requires evadeToSectorId — exotic gap (document in P9 status).
+                // Reaver Contact: unset evade suspends SectorDestination (Slice A); map chrome is Slice B.
                 return new EncounterView(
                     kind.ToString(),
                     sector,

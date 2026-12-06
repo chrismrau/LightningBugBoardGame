@@ -247,7 +247,7 @@ public static class NavChoiceResume
 
         if (nav.FaceUp == null)
         {
-            // Non-Nav SectorDestination resumes (Cry Baby / Flak / Dobson Safe Harbor).
+            // Non-Nav SectorDestination resumes (Cry Baby / Flak / Dobson Safe Harbor / Evade).
             if (string.Equals(kind, PendingChoiceKinds.SectorDestination, StringComparison.Ordinal))
             {
                 var contextId = game.PendingChoice?.ContextId ?? "";
@@ -260,6 +260,10 @@ public static class NavChoiceResume
                     var fly = new FlyAction(new MovementEngine(game.Map));
                     return fly.TryResumeDobsonSafeHarbor(game, submission, out error);
                 }
+                if (string.Equals(contextId, SectorDestinationContexts.EvadeEds, StringComparison.Ordinal))
+                    return ElectronicDefenseSuiteAction.TryResumeEvadeContact(game, submission, out error);
+                if (string.Equals(contextId, SectorDestinationContexts.Evade, StringComparison.Ordinal))
+                    return ReaverContact.TryResumeEvade(game, submission, rng, out _, out error);
             }
 
             // Non-Nav PendingChoice (P2 smoke / other actions) — clear via kernel only.

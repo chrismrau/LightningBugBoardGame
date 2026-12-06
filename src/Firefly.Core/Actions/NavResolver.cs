@@ -229,7 +229,7 @@ namespace Firefly.Core.Actions
     /// (Kill / Warrant / Evade / Full Stop / Discard Ship Upgrade / Lose|Discard Goods).
     /// Marked Negotiate Bribes suspend via <see cref="PendingChoiceKinds.BribeAmount"/>;
     /// optional Med Foam discard via <see cref="PendingChoiceKinds.MedFoamDiscard"/>.
-    /// Cruiser / Reaver / Corvette / ship-nudge / Safe Harbor destinations suspend via
+    /// Cruiser / Reaver / Corvette / ship-nudge / Safe Harbor / Evade destinations suspend via
     /// <see cref="PendingChoiceKinds.SectorDestination"/> when the thin hook is unset.
     /// Named "Alliance Cruiser" Nav snaps the Cruiser onto the ship and queues Contact.
     /// Cruiser Patrol / Alliance Entanglements move the Cruiser per card text without that snap/Contact.
@@ -420,7 +420,26 @@ namespace Firefly.Core.Actions
                 }
                 if (string.IsNullOrWhiteSpace(choice.EvadeToSectorId))
                 {
-                    error = "Electronic Defense Suite Evade requires an adjacent destination sector.";
+                    var fromForOptions = edsPlayer.SectorId;
+                    edsPlayer.SectorId = drawnEarly.SectorId;
+                    var edsOptions = FlightEvade.LegalDestinations(game, edsPlayer);
+                    edsPlayer.SectorId = fromForOptions;
+                    if (edsOptions.Count == 0)
+                    {
+                        error = "No legal Evade destinations.";
+                        return false;
+                    }
+                    if (!TrySuspendSectorDestination(
+                            game,
+                            edsPlayer.Id,
+                            SectorDestinationContexts.Evade,
+                            optionIndex,
+                            choice,
+                            edsOptions,
+                            "Choose an adjacent sector to Evade.",
+                            out error))
+                        return false;
+                    error = "Choose an adjacent sector to Evade.";
                     return false;
                 }
 
@@ -715,9 +734,26 @@ namespace Firefly.Core.Actions
                 if (choice == null || string.IsNullOrWhiteSpace(choice.EvadeToSectorId))
                 {
                     RollbackTokens();
-                    error = triggersReaverContact
-                        ? "Reaver Contact requires an Evade destination."
-                        : "Evade requires an adjacent destination sector.";
+                    var fromForOptions = game.CurrentPlayer.SectorId;
+                    game.CurrentPlayer.SectorId = drawn.SectorId;
+                    var evadeOptions = FlightEvade.LegalDestinations(game, game.CurrentPlayer);
+                    game.CurrentPlayer.SectorId = fromForOptions;
+                    if (evadeOptions.Count == 0)
+                    {
+                        error = "No legal Evade destinations.";
+                        return false;
+                    }
+                    if (!TrySuspendSectorDestination(
+                            game,
+                            game.CurrentPlayer.Id,
+                            SectorDestinationContexts.Evade,
+                            optionIndex,
+                            choice,
+                            evadeOptions,
+                            "Choose an adjacent sector to Evade.",
+                            out error))
+                        return false;
+                    error = "Choose an adjacent sector to Evade.";
                     return false;
                 }
                 var fromSector = game.CurrentPlayer.SectorId;
@@ -2103,6 +2139,12 @@ namespace Firefly.Core.Actions
             if (string.Equals(contextId, SectorDestinationContexts.OperativeCorvette, StringComparison.Ordinal))
             {
                 choice.OperativeCorvetteToSectorId = sectorId;
+                return true;
+            }
+
+            if (SectorDestinationContexts.IsEvade(contextId))
+            {
+                choice.EvadeToSectorId = sectorId;
                 return true;
             }
 

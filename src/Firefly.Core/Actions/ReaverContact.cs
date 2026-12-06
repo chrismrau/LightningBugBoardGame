@@ -51,7 +51,7 @@ namespace Firefly.Core.Actions
         public static bool TryResolve(
             GameState game,
             IRng rng,
-            string evadeToSectorId,
+            string? evadeToSectorId,
             out ReaverContactResult? result,
             out string? error,
             KillChoice? killChoice = null)
@@ -73,11 +73,19 @@ namespace Firefly.Core.Actions
             var sector = game.PendingEncounterSectorId ?? player.SectorId;
             player.SectorId = sector;
 
+            if (string.IsNullOrWhiteSpace(evadeToSectorId))
+            {
+                if (!TrySuspendEvade(game, player, out error))
+                    return false;
+                error = "Choose an adjacent sector to Evade.";
+                return false;
+            }
+
             if (!TryApply(
                     game,
                     player,
                     rng,
-                    evadeToSectorId,
+                    evadeToSectorId!,
                     out result,
                     out error,
                     killChoice,
@@ -89,6 +97,65 @@ namespace Firefly.Core.Actions
             game.PendingEncounterSectorId = null;
             game.PendingNavDraws.Clear();
             return true;
+        }
+
+        /// <summary>
+        /// Resume after <see cref="SectorDestinationContexts.Evade"/> during pending Reaver Contact.
+        /// </summary>
+        public static bool TryResumeEvade(
+            GameState game,
+            ChoiceSubmission submission,
+            IRng rng,
+            out ReaverContactResult? result,
+            out string? error,
+            KillChoice? killChoice = null)
+        {
+            result = null;
+            error = null;
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.SectorDestination,
+                    System.StringComparison.Ordinal)
+                || !string.Equals(
+                    game.PendingChoice.ContextId,
+                    SectorDestinationContexts.Evade,
+                    System.StringComparison.Ordinal))
+            {
+                error = "No Evade choice is pending for Reaver Contact.";
+                return false;
+            }
+
+            var dest = submission.SelectedOptionId ?? submission.Value;
+            if (string.IsNullOrWhiteSpace(dest))
+            {
+                error = "Evade requires an adjacent destination sector.";
+                return false;
+            }
+
+            var chooserId = game.PendingChoice.PlayerId;
+            if (!game.TrySubmitChoice(chooserId, submission, out _, out error))
+                return false;
+
+            return TryResolve(game, rng, dest, out result, out error, killChoice);
+        }
+
+        private static bool TrySuspendEvade(GameState game, PlayerState player, out string? error)
+        {
+            var options = FlightEvade.LegalDestinations(game, player);
+            if (options.Count == 0)
+            {
+                error = "No legal Evade destinations.";
+                return false;
+            }
+
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.SectorDestination,
+                contextId: SectorDestinationContexts.Evade,
+                options: options,
+                prompt: "Choose an adjacent sector to Evade.");
+            return game.TrySetPendingChoice(pending, out error);
         }
 
         /// <summary>
@@ -409,6 +476,23 @@ namespace Firefly.Core.Actions
     /// </summary>
     public static class FlightEvade
     {
+        /// <summary>
+        /// Adjacent sectors the ship may Evade into from its current Sector
+        /// (GF9: "Move your ship to an adjacent Sector.").
+        /// </summary>
+        public static IReadOnlyList<string> LegalDestinations(GameState game, PlayerState player)
+        {
+            var list = new List<string>();
+            foreach (var neighbor in game.Map.Neighbors(player.SectorId))
+            {
+                if (CanMove(game, player, neighbor, out _))
+                    list.Add(neighbor);
+            }
+
+            list.Sort(System.StringComparer.Ordinal);
+            return list;
+        }
+
         public static bool CanMove(GameState game, PlayerState player, string toSectorId, out string? error)
         {
             error = null;
