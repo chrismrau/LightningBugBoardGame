@@ -34,7 +34,8 @@ public sealed record EncounterOptionView(string Id, string Label, string? Detail
 public sealed record AlertTokensPendingView(
     int SectorCount,
     string? FirstSectorId,
-    string Prompt);
+    string Prompt,
+    CardFaceView? ActiveAlertFace = null);
 
 public sealed record PendingHostView(
     bool HasPending,
@@ -65,7 +66,8 @@ public sealed record PendingChoiceView(
     string? ContextId,
     string? Prompt,
     IReadOnlyList<string>? Options,
-    ChoiceWidgetMode WidgetMode);
+    ChoiceWidgetMode WidgetMode,
+    CardFaceView? ContextFace = null);
 
 /// <summary>
 /// Pending banner priority per playspace plan: Alerts → Encounter → Nav → Misbehave/Goal → Choice.
@@ -88,7 +90,10 @@ public static class PendingHostBuilder
             ? new AlertTokensPendingView(
                 game.PendingAlertSectors.Count,
                 game.PendingAlertSectors[0],
-                $"Resolve Alert Tokens in {game.PendingAlertSectors.Count} sector(s) before Nav (Blue Sun).")
+                $"Resolve Alert Tokens in {game.PendingAlertSectors.Count} sector(s) before Nav (Blue Sun).",
+                game.AllianceAlertDeck?.Active != null
+                    ? CardFaceBuilder.FromAlert(game, game.AllianceAlertDeck.Active.Id)
+                    : null)
             : null;
 
         if (!game.HasPendingEvents && navFaceUp == null)
@@ -109,13 +114,18 @@ public static class PendingHostBuilder
         if (game.PendingChoice != null)
         {
             var pc = game.PendingChoice;
+            // Prefer the live face-up Nav / Misbehave when a mid-resolve choice is open.
+            var contextFace = navView.Face
+                ?? misbehaveView.Face
+                ?? CardFaceBuilder.TryBuildFromContext(game, pc.Kind, pc.ContextId);
             choice = new PendingChoiceView(
                 pc.PlayerId,
                 pc.Kind,
                 pc.ContextId,
                 pc.Prompt,
                 pc.Options,
-                ChoiceWidgetRegistry.ModeFor(pc.Kind, pc.Options));
+                ChoiceWidgetRegistry.ModeFor(pc.Kind, pc.Options),
+                contextFace);
         }
 
         // Interactive choice always surfaces in the host when present.

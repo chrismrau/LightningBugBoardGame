@@ -46,7 +46,8 @@ public sealed record NavRevealView(
     string? CardType,
     string? Region,
     string? SectorId,
-    IReadOnlyList<NavOptionView> Options)
+    IReadOnlyList<NavOptionView> Options,
+    CardFaceView? Face = null)
 {
     public bool NeedsReveal => QueuedCount > 0 && !HasFaceUp;
     public bool NeedsResolve => HasFaceUp;
@@ -159,7 +160,8 @@ public static class FlyLegalBuilder
             faceUp.Card.Type,
             faceUp.Region.ToString(),
             faceUp.SectorId,
-            options);
+            options,
+            CardFaceBuilder.FromNav(game, faceUp.Card.Id));
     }
 }
 

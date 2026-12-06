@@ -83,7 +83,8 @@
                             IsOpen="_discardOpen"
                             IsOpenChanged="OnDiscardOpenChanged"
                             FocusTarget="_discardFocus"
-                            FocusTargetConsumed="OnDiscardFocusConsumed" />
+                            FocusTargetConsumed="OnDiscardFocusConsumed"
+                            InspectRequested="OnDiscardInspect" />
             <VerseMap SelectedSectorId="_snap.SelectedSectorId"
                       Ships="_snap.ShipTokens"
                       Markers="_snap.Markers"
@@ -836,6 +837,26 @@
 
     private void OnDealInspectJob(string jobId) =>
         OnCardInspect(new CardInspectRequest(CardFaceKind.Job, jobId));
+
+    /// <summary>
+    /// Discard browser inspect: Supply uses market cost via <see cref="CardFaceBuilder.FromSupply"/>;
+    /// Contact / Job / Nav use catalog builders. Never consumes an action.
+    /// </summary>
+    private void OnDiscardInspect(CardInspectRequest request)
+    {
+        CardFaceView? face = request.Kind is CardFaceKind.Crew or CardFaceKind.Gear
+            or CardFaceKind.DriveCore or CardFaceKind.ShipUpgrade
+            ? CardFaceBuilder.FromSupply(Session.Game, request.Id)
+                ?? CardFaceBuilder.TryBuild(Session.Game, request)
+            : CardFaceBuilder.TryBuild(Session.Game, request);
+
+        if (face == null)
+        {
+            _toast = $"No card detail for {request.Kind} '{request.Id}'.";
+            return;
+        }
+        _inspectedCard = face;
+    }
 
     private void OnCardInspectClosed() => _inspectedCard = null;
 

@@ -90,8 +90,22 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
-.nav-modal {
-    width: min(36rem, 100%);
+.nav-modal,
+.pending-modal.with-face {
+    width: min(40rem, 100%);
+}
+
+.pending-face {
+    margin: 0 0 0.85rem;
+}
+
+.pending-face .card-face {
+    max-width: none;
+    width: 100%;
+}
+
+.face-meta {
+    margin: -0.35rem 0 0.85rem;
 }
 
 .nav-card {

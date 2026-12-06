@@ -98,15 +98,20 @@
                             <ul class="card-grid">
                                 @foreach (var card in pile.Cards)
                                 {
-                                    <li class="supply-card">
-                                        <PortraitPlate Src="@card.PortraitUrl" Alt="@card.Name" />
-                                        <div class="card-body">
-                                            <div class="card-name">@card.Name</div>
-                                            <div class="card-meta">
-                                                <span class="kind">@KindLabel(card.Kind)</span>
-                                                <span>· $@card.Cost.ToString("N0")</span>
+                                    <li>
+                                        <button type="button"
+                                                class="supply-card inspectable"
+                                                title="Inspect @card.Name"
+                                                @onclick="() => InspectSupply(card)">
+                                            <PortraitPlate Src="@card.PortraitUrl" Alt="@card.Name" />
+                                            <div class="card-body">
+                                                <div class="card-name">@card.Name</div>
+                                                <div class="card-meta">
+                                                    <span class="kind">@KindLabel(card.Kind)</span>
+                                                    <span>· $@card.Cost.ToString("N0")</span>
+                                                </div>
                                             </div>
-                                        </div>
+                                        </button>
                                     </li>
                                 }
                             </ul>
@@ -123,18 +128,23 @@
                     else
                     {
                         <div class="contact-banner">
-                            @if (!string.IsNullOrEmpty(pile.ContactArtUrl) && !_contactArtMissing)
-                            {
-                                <img class="contact-scan"
-                                     src="@pile.ContactArtUrl"
-                                     alt="@pile.ContactName contact card"
-                                     loading="lazy"
-                                     @onerror="OnContactArtError" />
-                            }
-                            <div>
-                                <h3>@pile.ContactName Jobs discard <span class="count">@pile.Count</span></h3>
-                                <p class="hint">Job cards · text from JSON (no unique job art)</p>
-                            </div>
+                            <button type="button"
+                                    class="contact-inspect"
+                                    title="Inspect @pile.ContactName contact card"
+                                    @onclick="() => Inspect(CardFaceKind.Contact, pile.ContactId)">
+                                @if (!string.IsNullOrEmpty(pile.ContactArtUrl) && !_contactArtMissing)
+                                {
+                                    <img class="contact-scan"
+                                         src="@pile.ContactArtUrl"
+                                         alt="@pile.ContactName contact card"
+                                         loading="lazy"
+                                         @onerror="OnContactArtError" />
+                                }
+                                <div>
+                                    <h3>@pile.ContactName Jobs discard <span class="count">@pile.Count</span></h3>
+                                    <p class="hint">Job cards · text from JSON (no unique job art)</p>
+                                </div>
+                            </button>
                         </div>
                         @if (pile.Count == 0)
                         {
@@ -145,26 +155,31 @@
                             <ul class="job-discard-list">
                                 @foreach (var job in pile.Jobs)
                                 {
-                                    <li class="job-discard-card">
-                                        <div class="card-name">@job.Name</div>
-                                        <div class="card-meta">
-                                            @if (!string.IsNullOrEmpty(job.JobType))
-                                            {
-                                                <span>@job.JobType</span>
-                                            }
-                                            @if (job.PayLabel != null)
-                                            {
-                                                <span>· @job.PayLabel</span>
-                                            }
-                                            @if (job.Immoral)
-                                            {
-                                                <span class="badge immoral">Immoral</span>
-                                            }
-                                            else if (!job.Legal)
-                                            {
-                                                <span class="badge illegal">Illegal</span>
-                                            }
-                                        </div>
+                                    <li>
+                                        <button type="button"
+                                                class="job-discard-card inspectable"
+                                                title="Inspect @job.Name"
+                                                @onclick="() => Inspect(CardFaceKind.Job, job.Id)">
+                                            <div class="card-name">@job.Name</div>
+                                            <div class="card-meta">
+                                                @if (!string.IsNullOrEmpty(job.JobType))
+                                                {
+                                                    <span>@job.JobType</span>
+                                                }
+                                                @if (job.PayLabel != null)
+                                                {
+                                                    <span>· @job.PayLabel</span>
+                                                }
+                                                @if (job.Immoral)
+                                                {
+                                                    <span class="badge immoral">Immoral</span>
+                                                }
+                                                else if (!job.Legal)
+                                                {
+                                                    <span class="badge illegal">Illegal</span>
+                                                }
+                                            </div>
+                                        </button>
                                     </li>
                                 }
                             </ul>
@@ -190,15 +205,20 @@
                             <ul class="nav-discard-list">
                                 @foreach (var card in pile.Cards)
                                 {
-                                    <li class="nav-discard-card">
-                                        <div class="card-name">@card.Name</div>
-                                        <div class="card-meta">
-                                            <span>@card.Type</span>
-                                            @if (card.IsReshuffle)
-                                            {
-                                                <span class="badge reshuffle">Reshuffle</span>
-                                            }
-                                        </div>
+                                    <li>
+                                        <button type="button"
+                                                class="nav-discard-card inspectable"
+                                                title="Inspect @card.Name"
+                                                @onclick="() => Inspect(CardFaceKind.Nav, card.Id)">
+                                            <div class="card-name">@card.Name</div>
+                                            <div class="card-meta">
+                                                <span>@card.Type</span>
+                                                @if (card.IsReshuffle)
+                                                {
+                                                    <span class="badge reshuffle">Reshuffle</span>
+                                                }
+                                            </div>
+                                        </button>
                                     </li>
                                 }
                             </ul>
@@ -220,6 +240,8 @@
     /// </summary>
     [Parameter] public string? FocusTarget { get; set; }
     [Parameter] public EventCallback FocusTargetConsumed { get; set; }
+    /// <summary>Inspect-only — opens shared CardFace overlay; never consumes a turn action.</summary>
+    [Parameter] public EventCallback<CardInspectRequest> InspectRequested { get; set; }
 
     private DiscardBrowseSection _section = DiscardBrowseSection.Supply;
     private string? _selectedKey;
@@ -321,6 +343,21 @@
     private Task Close() => IsOpenChanged.InvokeAsync(false);
 
     private void OnContactArtError() => _contactArtMissing = true;
+
+    private Task InspectSupply(SupplyDiscardCardView card) =>
+        Inspect(ToFaceKind(card.Kind), card.Id);
+
+    private Task Inspect(CardFaceKind kind, string id) =>
+        InspectRequested.InvokeAsync(new CardInspectRequest(kind, id));
+
+    private static CardFaceKind ToFaceKind(SupplyKind kind) => kind switch
+    {
+        SupplyKind.Crew => CardFaceKind.Crew,
+        SupplyKind.Gear => CardFaceKind.Gear,
+        SupplyKind.DriveCore => CardFaceKind.DriveCore,
+        SupplyKind.ShipUpgrade => CardFaceKind.ShipUpgrade,
+        _ => CardFaceKind.Gear
+    };
 
     private static string KindLabel(SupplyKind kind) => kind switch
     {

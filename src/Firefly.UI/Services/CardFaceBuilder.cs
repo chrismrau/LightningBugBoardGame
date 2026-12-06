@@ -332,6 +332,62 @@ public static class CardFaceBuilder
         };
     }
 
+    /// <summary>
+    /// Best-effort face for a PendingChoice context token (card id, <c>id:option</c>,
+    /// <c>bounty-board:…:id</c>, etc.). Returns null when no catalog entry matches.
+    /// </summary>
+    public static CardFaceView? TryBuildFromContext(GameState game, string? kind, string? contextId)
+    {
+        if (string.IsNullOrWhiteSpace(contextId))
+            return null;
+
+        foreach (var candidate in ContextIdCandidates(contextId))
+        {
+            var face =
+                FromMisbehave(game, candidate)
+                ?? FromNav(game, candidate)
+                ?? FromJob(game, candidate)
+                ?? FromBounty(game, candidate)
+                ?? FromAlert(game, candidate)
+                ?? FromCrew(game, candidate)
+                ?? FromGear(game, candidate)
+                ?? FromDriveCore(game, candidate)
+                ?? FromShipUpgrade(game, candidate)
+                ?? FromContact(game, candidate)
+                ?? FromSupply(game, candidate);
+            if (face != null)
+                return face;
+        }
+
+        // Kind hint when ContextId alone is ambiguous / opaque.
+        if (!string.IsNullOrWhiteSpace(kind))
+        {
+            if (kind.Contains("alert", StringComparison.OrdinalIgnoreCase)
+                && game.AllianceAlertDeck?.Active != null)
+                return FromAlert(game, game.AllianceAlertDeck.Active.Id);
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> ContextIdCandidates(string contextId)
+    {
+        yield return contextId;
+
+        // Nav pay / bribe: "cardId:optionIndex"
+        var lastColon = contextId.LastIndexOf(':');
+        if (lastColon > 0)
+            yield return contextId[..lastColon];
+
+        // Bounty board: "bounty-board:confront:id" / "bounty-board:jump:id"
+        if (contextId.StartsWith("bounty-board:", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = contextId.Split(':');
+            if (parts.Length >= 3)
+                yield return parts[^1];
+        }
+    }
+
     private static int? SupplyCost(GameState game, string id)
     {
         if (game.Supply != null && game.Supply.TryGet(id, out var card))

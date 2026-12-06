@@ -1,5 +1,6 @@
 @using Firefly.Core.Actions
 @using Firefly.Core.State
+@using Firefly.UI.Components.Chrome.Cards
 @using Firefly.UI.Components.Chrome.Choices
 @using Firefly.UI.Services
 
@@ -25,13 +26,19 @@
     @if (Pending.Choice is { } choice)
     {
         <div class="pending-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pending-choice-title">
-            <div class="pending-modal">
+            <div class="pending-modal @(choice.ContextFace is not null ? "with-face" : null)">
                 <header class="pending-modal-header">
                     <h2 id="pending-choice-title">Pending choice</h2>
                     <span class="kind-chip">@choice.Kind</span>
                 </header>
                 <p class="prompt">@(choice.Prompt ?? "Choose an option to continue.")</p>
-                @if (!string.IsNullOrEmpty(choice.ContextId))
+                @if (choice.ContextFace is { } contextFace)
+                {
+                    <div class="pending-face">
+                        <CardFace Face="contextFace" />
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(choice.ContextId))
                 {
                     <p class="context">Context: <code>@choice.ContextId</code></p>
                 }
@@ -89,10 +96,12 @@
                 }
                 else if (nav.NeedsResolve)
                 {
-                    <div class="nav-card">
-                        <p class="nav-type">@nav.CardType</p>
-                        <h3 class="nav-name">@nav.CardName</h3>
-                        <p class="nav-meta">
+                    @if (nav.Face is { } navFace)
+                    {
+                        <div class="pending-face">
+                            <CardFace Face="navFace" />
+                        </div>
+                        <p class="nav-meta face-meta">
                             <code>@nav.CardId</code>
                             · @nav.SectorId
                             @if (nav.QueuedCount > 0)
@@ -100,7 +109,22 @@
                                 <span>· @nav.QueuedCount more queued</span>
                             }
                         </p>
-                    </div>
+                    }
+                    else
+                    {
+                        <div class="nav-card">
+                            <p class="nav-type">@nav.CardType</p>
+                            <h3 class="nav-name">@nav.CardName</h3>
+                            <p class="nav-meta">
+                                <code>@nav.CardId</code>
+                                · @nav.SectorId
+                                @if (nav.QueuedCount > 0)
+                                {
+                                    <span>· @nav.QueuedCount more queued</span>
+                                }
+                            </p>
+                        </div>
+                    }
 
                     <div class="nav-options" role="list">
                         @foreach (var opt in nav.Options)
@@ -150,25 +174,38 @@
                 }
                 else if (mb.NeedsResolve)
                 {
-                    <div class="nav-card misbehave-card">
-                        <p class="nav-type">Misbehave@(string.IsNullOrEmpty(mb.Suit) ? "" : $" · {mb.Suit}")</p>
-                        <h3 class="nav-name">@mb.CardName</h3>
-                        <p class="nav-meta">
-                            <code>@mb.CardId</code>
-                            @if (!string.IsNullOrEmpty(mb.Keyword))
-                            {
-                                <span>· @mb.Keyword</span>
-                            }
-                            @if (!string.IsNullOrEmpty(mb.Other))
-                            {
-                                <span>· @mb.Other</span>
-                            }
-                        </p>
+                    @if (mb.Face is { } mbFace)
+                    {
+                        <div class="pending-face">
+                            <CardFace Face="mbFace" />
+                        </div>
                         @if (!string.IsNullOrEmpty(mb.Ace))
                         {
                             <p class="ace-hint">Ace: @mb.Ace — auto-succeed when you have this keyword (GF9 p.14).</p>
                         }
-                    </div>
+                    }
+                    else
+                    {
+                        <div class="nav-card misbehave-card">
+                            <p class="nav-type">Misbehave@(string.IsNullOrEmpty(mb.Suit) ? "" : $" · {mb.Suit}")</p>
+                            <h3 class="nav-name">@mb.CardName</h3>
+                            <p class="nav-meta">
+                                <code>@mb.CardId</code>
+                                @if (!string.IsNullOrEmpty(mb.Keyword))
+                                {
+                                    <span>· @mb.Keyword</span>
+                                }
+                                @if (!string.IsNullOrEmpty(mb.Other))
+                                {
+                                    <span>· @mb.Other</span>
+                                }
+                            </p>
+                            @if (!string.IsNullOrEmpty(mb.Ace))
+                            {
+                                <p class="ace-hint">Ace: @mb.Ace — auto-succeed when you have this keyword (GF9 p.14).</p>
+                            }
+                        </div>
+                    }
 
                     <div class="nav-options" role="list">
                         @foreach (var opt in mb.Options)
@@ -218,12 +255,18 @@
     else if (Pending.QueueKind == PendingQueueKind.Alerts && Pending.AlertTokens is { } alerts)
     {
         <div class="pending-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="alert-tokens-title">
-            <div class="pending-modal nav-modal">
+            <div class="pending-modal nav-modal @(alerts.ActiveAlertFace is not null ? "with-face" : null)">
                 <header class="pending-modal-header">
                     <h2 id="alert-tokens-title">Alert Tokens</h2>
                     <span class="kind-chip">@alerts.SectorCount sector(s)</span>
                 </header>
                 <p class="prompt">@alerts.Prompt</p>
+                @if (alerts.ActiveAlertFace is { } alertFace)
+                {
+                    <div class="pending-face">
+                        <CardFace Face="alertFace" />
+                    </div>
+                }
                 @if (!string.IsNullOrEmpty(alerts.FirstSectorId))
                 {
                     <p class="context">Next: <code>@alerts.FirstSectorId</code></p>
