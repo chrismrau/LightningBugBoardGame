@@ -311,7 +311,8 @@ namespace Firefly.Core.Actions
                 PendingChoiceKinds.SectorDestination,
                 contextId: SectorDestinationContexts.FullBurnHop,
                 options: options,
-                prompt: $"Full Burn: pick an adjacent Sector ({game.FullBurnRangeRemaining} range left), or stop early.");
+                // Prompt is kernel-facing; UI uses FlyChrome map pick (no sector-id widgets).
+                prompt: $"Full Burn: choose an adjacent sector on the map ({game.FullBurnRangeRemaining} range left), or stop early.");
             return game.TrySetPendingChoice(pending, out error);
         }
 

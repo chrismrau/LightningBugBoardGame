@@ -1,3 +1,4 @@
+using Firefly.Core.Actions;
 using Firefly.Core.State;
 using Firefly.UI.Services;
 using Xunit;
@@ -6,6 +7,7 @@ namespace Firefly.UI.Tests;
 
 /// <summary>
 /// Hotseat Full Burn hop-by-hop: adjacent pick, fuel at start, early stop, no auto-path.
+/// Every hop (including Keep Flying) uses FlyChrome map targets — no PendingHost id widgets.
 /// </summary>
 public sealed class FullBurnHopUiTests
 {
@@ -68,8 +70,59 @@ public sealed class FullBurnHopUiTests
         Assert.True(chrome.FullBurnRangeRemaining > 0);
     }
 
+    [Fact]
+    public void Subsequent_hop_uses_map_chrome_not_PendingHost_id_widgets()
+    {
+        var session = new HotseatGameSession();
+        Assert.True(session.TryFullBurnHop(Pelorum, out var hopError), hopError);
+        session.Game.PendingNavDraws.Clear();
+        Assert.True(FlyActionOfferHop(session));
+        Assert.True(FlyLegalBuilder.IsFullBurnHopPending(session.Game));
+        Assert.NotNull(session.Game.PendingChoice?.Options);
+        Assert.NotEmpty(session.Game.PendingChoice!.Options!);
+
+        // PendingHost must not expose sector-id option buttons / ContextId chrome.
+        var pending = PendingHostBuilder.From(session.Game);
+        Assert.False(pending.HasPending);
+        Assert.Null(pending.Choice);
+        Assert.Equal(PendingQueueKind.None, pending.QueueKind);
+
+        // Same FlyChrome + adjacent map targets as the first hop; Full Stop available.
+        var chrome = FlyLegalBuilder.Build(
+            session.Game, session.Movement, FlyUiMode.None, null);
+        Assert.Equal(FlyUiMode.FullBurnHop, chrome.Mode);
+        Assert.True(chrome.CanStopFullBurn);
+        Assert.NotEmpty(chrome.LegalSectorIds);
+        Assert.Equal(session.Game.PendingChoice.Options!.Count, chrome.LegalSectorIds.Count);
+        foreach (var id in chrome.LegalSectorIds)
+            Assert.Contains(id, session.Game.PendingChoice.Options);
+
+        var next = chrome.LegalSectorIds[0];
+        Assert.True(session.TryFullBurnHop(next, out var secondError), secondError);
+        Assert.Equal(next, session.Game.CurrentPlayer.SectorId);
+        Assert.NotEmpty(session.Game.PendingNavDraws);
+    }
+
+    [Fact]
+    public void StartFullBurn_PendingChoice_also_hidden_from_PendingHost()
+    {
+        var session = new HotseatGameSession();
+        Assert.True(session.TryStartFullBurn(out var error), error);
+        Assert.True(FlyLegalBuilder.IsFullBurnHopPending(session.Game));
+
+        var pending = PendingHostBuilder.From(session.Game);
+        Assert.False(pending.HasPending);
+        Assert.Null(pending.Choice);
+
+        var chrome = FlyLegalBuilder.Build(
+            session.Game, session.Movement, FlyUiMode.FullBurnHop, null);
+        Assert.Equal(FlyUiMode.FullBurnHop, chrome.Mode);
+        Assert.NotEmpty(chrome.LegalSectorIds);
+        Assert.False(chrome.CanStopFullBurn);
+    }
+
     private static bool FlyActionOfferHop(HotseatGameSession session)
     {
-        return Firefly.Core.Actions.FlyAction.TryOfferFullBurnHopChoice(session.Game, out _);
+        return FlyAction.TryOfferFullBurnHopChoice(session.Game, out _);
     }
 }
