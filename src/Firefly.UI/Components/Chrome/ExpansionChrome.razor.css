@@ -177,3 +177,21 @@
     color: #8fa0b8;
     font-size: 0.78rem;
 }
+
+button.wanted-card,
+button.alert-card {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.wanted-card:hover,
+button.alert-card:hover:not(:disabled) {
+    border-color: rgba(240, 195, 106, 0.55);
+}
+
+button.alert-card:disabled {
+    cursor: default;
+    opacity: 0.85;
+}

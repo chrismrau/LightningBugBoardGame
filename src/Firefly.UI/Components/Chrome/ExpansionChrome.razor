@@ -20,7 +20,11 @@
                 <div class="wanted-row" role="list">
                     @foreach (var card in Chrome.MostWanted)
                     {
-                        <article class="wanted-card @(card.IsCortex ? "cortex" : null)" role="listitem" title="@(card.Description ?? card.Name)">
+                        <button type="button"
+                                class="wanted-card @(card.IsCortex ? "cortex" : null)"
+                                role="listitem"
+                                title="Inspect @(card.Description ?? card.Name)"
+                                @onclick="() => Inspect(CardFaceKind.Bounty, card.Id)">
                             <PortraitPlate Src="@card.PortraitUrl" Alt="@card.Name" Compact="true" />
                             <div class="wanted-body">
                                 <div class="wanted-name">@card.Name</div>
@@ -43,7 +47,7 @@
                                     @(card.PickupPlanet ?? "—") → @(card.DropoffPlanet ?? "—")
                                 </div>
                             </div>
-                        </article>
+                        </button>
                     }
                     @if (Chrome.MostWanted.Count == 0)
                     {
@@ -67,7 +71,11 @@
                         · Misbehave “Alliance Alert!” / Cruiser Nav cycle the deck
                     </span>
                 </div>
-                <article class="alert-card text-only" aria-label="@alert.Name">
+                <button type="button"
+                        class="alert-card text-only"
+                        aria-label="Inspect @alert.Name"
+                        disabled="@(string.IsNullOrEmpty(alert.Id))"
+                        @onclick="() => Inspect(CardFaceKind.Alert, alert.Id)">
                     <h3 class="alert-name">@(string.IsNullOrEmpty(alert.Name) ? "—" : alert.Name)</h3>
                     @if (!string.IsNullOrEmpty(alert.ParkedLabel))
                     {
@@ -81,7 +89,7 @@
                     {
                         <p class="alert-system">@alert.SystemWideText.Replace("\\n", " ")</p>
                     }
-                </article>
+                </button>
             </div>
         }
 
@@ -107,4 +115,8 @@
 
 @code {
     [Parameter, EditorRequired] public ExpansionChromeView Chrome { get; set; } = default!;
+    [Parameter] public EventCallback<CardInspectRequest> InspectRequested { get; set; }
+
+    private Task Inspect(CardFaceKind kind, string id) =>
+        InspectRequested.InvokeAsync(new CardInspectRequest(kind, id));
 }

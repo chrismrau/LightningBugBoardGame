@@ -1,0 +1,21 @@
+.sprite-frame {
+    display: inline-block;
+    flex-shrink: 0;
+    vertical-align: middle;
+    image-rendering: auto;
+}
+
+.sprite-frame.missing {
+    width: 1.5rem;
+    height: 1.5rem;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px dashed rgba(160, 180, 200, 0.35);
+}
+
+.sprite-frame.skill {
+    border-radius: 3px;
+}
+
+.sprite-frame.emblem {
+    border-radius: 4px;
+}

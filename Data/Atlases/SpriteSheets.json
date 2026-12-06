@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "description": "FF-4 sprite atlas frames for IconSpriteSheet + PlanetsCardsSpriteSheet. Approx rects from store atlas notes (2026-11-01); refine crops if off.",
+    "schemaVersion": "1.0",
+    "sourceDoc": "docs/sprite-sheet-atlas.md"
+  },
+  "sheets": {
+    "icons": {
+      "id": "icons",
+      "file": "IconSpriteSheet.webp",
+      "url": "/tokens/IconSpriteSheet.webp",
+      "width": 2550,
+      "height": 2316,
+      "frames": {
+        "I-ALLIANCE-COLOR": { "x": 1812, "y": 172, "w": 300, "h": 368, "label": "Alliance logo (color)" },
+        "I-REAVER": { "x": 2176, "y": 180, "w": 356, "h": 360, "label": "Reaver logo" },
+        "I-ALLIANCE-KO": { "x": 1816, "y": 632, "w": 284, "h": 352, "label": "Alliance logo KO" },
+        "I-ALLIANCE-GEO": { "x": 2244, "y": 648, "w": 228, "h": 204, "label": "Alliance geometric (catalog only)" },
+        "I-DIE": { "x": 2272, "y": 936, "w": 120, "h": 128, "label": "d6" },
+        "I-FIGHT": { "x": 1836, "y": 1144, "w": 236, "h": 240, "label": "Fight" },
+        "I-FIGHT-DIE": { "x": 2216, "y": 1156, "w": 288, "h": 208, "label": "Fight + die" },
+        "I-TECH": { "x": 1820, "y": 1436, "w": 276, "h": 260, "label": "Tech" },
+        "I-TECH-DIE": { "x": 2204, "y": 1448, "w": 300, "h": 220, "label": "Tech + die" },
+        "I-NEGOTIATE": { "x": 1832, "y": 1728, "w": 248, "h": 232, "label": "Negotiate" },
+        "I-NEGOTIATE-DIE": { "x": 2204, "y": 1752, "w": 296, "h": 176, "label": "Negotiate + die" },
+        "I-SHOWDOWN": { "x": 1304, "y": 1796, "w": 440, "h": 76, "label": "SHOWDOWN" }
+      }
+    },
+    "planetsCards": {
+      "id": "planetsCards",
+      "file": "PlanetsCardsSpriteSheet.webp",
+      "url": "/tokens/PlanetsCardsSpriteSheet.webp",
+      "width": 5081,
+      "height": 4715,
+      "notes": "Job chrome / location icons are not a uniform grid. Badge frames below are draft crops for LEGAL/ILLEGAL/IMMORAL-style tags near the center column of the sheet; refine by hand if misaligned. Templates also use CSS badges matching GF9 color language.",
+      "frames": {
+        "PC-LEGAL": { "x": 2480, "y": 1680, "w": 220, "h": 70, "label": "LEGAL badge (draft)" },
+        "PC-ILLEGAL": { "x": 2720, "y": 1680, "w": 240, "h": 70, "label": "ILLEGAL badge (draft)" },
+        "PC-IMMORAL": { "x": 2480, "y": 1770, "w": 240, "h": 70, "label": "IMMORAL badge (draft)" },
+        "PC-SUBJECTIVE": { "x": 2740, "y": 1770, "w": 260, "h": 70, "label": "SUBJECTIVE badge (draft)" },
+        "PC-PICK-UP": { "x": 420, "y": 520, "w": 360, "h": 70, "label": "PICK-UP tab (draft)" },
+        "PC-DROP-OFF": { "x": 420, "y": 1100, "w": 360, "h": 70, "label": "DROP-OFF tab (draft)" },
+        "PC-DESTINATION": { "x": 3180, "y": 420, "w": 420, "h": 70, "label": "DESTINATION tab (draft)" },
+        "PC-TARGET": { "x": 3180, "y": 1280, "w": 280, "h": 70, "label": "TARGET tab (draft)" },
+        "PC-TARGET-PIRACY": { "x": 3180, "y": 1360, "w": 320, "h": 70, "label": "TARGET—PIRACY (draft)" },
+        "PC-BONUS-DROP-OFF": { "x": 3180, "y": 3200, "w": 420, "h": 80, "label": "BONUS DROP-OFF (draft)" }
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+@using Firefly.UI.Services
+@inject SpriteAtlas Atlas
+
+<article class="card-face kind-@CssKind" aria-label="@Face.KindLabel — @Face.Title">
+    <header class="face-header">
+        <div class="face-kicker">
+            <span class="kind">@Face.KindLabel</span>
+            @if (Face.Cost is int cost)
+            {
+                <span class="cost">$@cost.ToString("N0")</span>
+            }
+            else if (!string.IsNullOrEmpty(Face.PayLabel))
+            {
+                <span class="cost pay">@Face.PayLabel</span>
+            }
+        </div>
+        <h3 class="face-title">@Face.Title</h3>
+        @if (!string.IsNullOrEmpty(Face.Subtitle))
+        {
+            <p class="face-sub">@Face.Subtitle</p>
+        }
+    </header>
+
+    <div class="face-body">
+        @if (!string.IsNullOrEmpty(Face.PortraitUrl) || Emblem is not null)
+        {
+            <div class="art-col">
+                @if (!string.IsNullOrEmpty(Face.PortraitUrl))
+                {
+                    <PortraitPlate Src="@Face.PortraitUrl" Alt="@Face.Title" />
+                }
+                else if (Emblem is not null)
+                {
+                    <div class="emblem-wrap">
+                        <SpriteFrame Frame="Emblem" DisplayWidth="72" DisplayHeight="88" CssClass="emblem" Alt="@Face.KindLabel" />
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="text-col">
+            @if (Face.Badges.Count > 0)
+            {
+                <div class="badge-row" aria-label="Tags">
+                    @foreach (var badge in Face.Badges)
+                    {
+                        <span class="badge @BadgeClass(badge)">@badge</span>
+                    }
+                </div>
+            }
+
+            @if (Face.ShowSkills)
+            {
+                <div class="skills" aria-label="Skills">
+                    <span class="skill">
+                        <SpriteFrame Frame="Atlas.Fight" DisplayWidth="22" DisplayHeight="22" CssClass="skill" Alt="Fight" />
+                        <span class="skill-label">F</span>
+                        <strong>@Face.Fight</strong>
+                    </span>
+                    <span class="skill">
+                        <SpriteFrame Frame="Atlas.Tech" DisplayWidth="22" DisplayHeight="22" CssClass="skill" Alt="Tech" />
+                        <span class="skill-label">T</span>
+                        <strong>@Face.Tech</strong>
+                    </span>
+                    <span class="skill">
+                        <SpriteFrame Frame="Atlas.Negotiate" DisplayWidth="22" DisplayHeight="22" CssClass="skill" Alt="Negotiate" />
+                        <span class="skill-label">N</span>
+                        <strong>@Face.Talk</strong>
+                    </span>
+                </div>
+            }
+
+            @if (Face.Professions.Count > 0)
+            {
+                <div class="chip-row">
+                    @foreach (var p in Face.Professions)
+                    {
+                        <span class="chip profession">@p</span>
+                    }
+                </div>
+            }
+
+            @if (Face.Keywords.Count > 0)
+            {
+                <div class="chip-row">
+                    @foreach (var k in Face.Keywords)
+                    {
+                        <span class="chip keyword">@k</span>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(Face.PickupLabel) || !string.IsNullOrEmpty(Face.DropoffLabel))
+            {
+                <div class="route">
+                    @if (!string.IsNullOrEmpty(Face.PickupLabel))
+                    {
+                        <div class="route-line pickup">@Face.PickupLabel</div>
+                    }
+                    @if (!string.IsNullOrEmpty(Face.DropoffLabel))
+                    {
+                        <div class="route-line dropoff">@Face.DropoffLabel</div>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(Face.BodyText))
+            {
+                <p class="ability">@Face.BodyText</p>
+            }
+
+            @if (!string.IsNullOrEmpty(Face.SecondaryText))
+            {
+                <p class="secondary">@Face.SecondaryText</p>
+            }
+
+            @foreach (var section in Face.Sections)
+            {
+                <div class="section">
+                    <div class="section-title">
+                        @section.Title
+                        @if (!string.IsNullOrEmpty(section.Outcome))
+                        {
+                            <span class="outcome">@section.Outcome</span>
+                        }
+                    </div>
+                    <p class="section-body">@section.Body</p>
+                </div>
+            }
+        </div>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public CardFaceView Face { get; set; } = default!;
+
+    private SpriteFrameView? Emblem =>
+        string.IsNullOrEmpty(Face.EmblemFrameId) ? null : Atlas.Frame("icons", Face.EmblemFrameId);
+
+    private string CssKind => Face.Kind.ToString().ToLowerInvariant();
+
+    private static string BadgeClass(string badge)
+    {
+        var key = badge.Trim().ToLowerInvariant();
+        if (key is "legal") return "legal";
+        if (key is "illegal") return "illegal";
+        if (key is "immoral") return "immoral";
+        if (key is "wanted" or "cortex alert") return "wanted";
+        if (key is "leader" or "moral") return "leader";
+        if (key.Contains("system", StringComparison.Ordinal)) return "system";
+        return "";
+    }
+}

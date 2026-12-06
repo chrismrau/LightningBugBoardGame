@@ -17,7 +17,8 @@
                        ShowJobHand="false"
                        Edge="ShipSheetEdge.Right"
                        TabIndex="index"
-                       TabLabel="@rival.SeatName" />
+                       TabLabel="@rival.SeatName"
+                       InspectRequested="InspectRequested" />
         }
     </div>
 }
@@ -26,6 +27,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<ShipSheetView> Rivals { get; set; } = Array.Empty<ShipSheetView>();
     [Parameter] public string? OpenPlayerId { get; set; }
     [Parameter] public EventCallback<string?> OpenPlayerIdChanged { get; set; }
+    [Parameter] public EventCallback<CardInspectRequest> InspectRequested { get; set; }
 
     private Task OnRivalOpenChanged(string playerId, bool open)
     {

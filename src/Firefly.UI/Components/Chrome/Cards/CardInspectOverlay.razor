@@ -1,0 +1,19 @@
+@using Firefly.UI.Services
+
+@if (Face is not null)
+{
+    <div class="card-inspect-overlay" role="dialog" aria-modal="true" aria-label="Card detail — @Face.Title">
+        <button type="button" class="backdrop" @onclick="Close" aria-label="Close card detail"></button>
+        <div class="inspect-panel">
+            <button type="button" class="close-btn" @onclick="Close" title="Close">✕</button>
+            <CardFace Face="Face" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public CardFaceView? Face { get; set; }
+    [Parameter] public EventCallback Closed { get; set; }
+
+    private Task Close() => Closed.InvokeAsync();
+}
