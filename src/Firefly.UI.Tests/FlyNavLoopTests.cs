@@ -79,10 +79,19 @@ public sealed class FlyNavLoopTests
 
         if (session.Game.PendingChoice != null)
         {
-            // Happy-path fallback: choice host takes over; FaceUp may still be set mid-resume.
             var choicePending = PendingHostBuilder.From(session.Game, session.NavFaceUp);
-            Assert.Equal(PendingQueueKind.Choice, choicePending.QueueKind);
-            Assert.NotNull(choicePending.Choice);
+            // Evade / Full Burn hop: FlyChrome owns the pick — no sector-id PendingHost.
+            if (FlyLegalBuilder.IsMapChromeSectorPickPending(session.Game))
+            {
+                Assert.False(choicePending.HasPending);
+                Assert.Null(choicePending.Choice);
+            }
+            else
+            {
+                // Other mid-resolve choices still surface in PendingHost.
+                Assert.Equal(PendingQueueKind.Choice, choicePending.QueueKind);
+                Assert.NotNull(choicePending.Choice);
+            }
         }
         else
         {
