@@ -442,6 +442,41 @@ namespace Firefly.Core.State
         /// <see cref="ChoiceSubmission.Value"/> or SelectedOptionId = sector id.
         /// </summary>
         public const string FullBurnHop = "full-burn-hop";
+        /// <summary>
+        /// Nav / Reaver Contact Evade: pick an adjacent Sector
+        /// (GF9: "Move your ship to an adjacent Sector. Do not draw an additional Nav Card.").
+        /// <see cref="ChoiceSubmission.Value"/> or SelectedOptionId = sector id.
+        /// </summary>
+        public const string Evade = "evade";
+        /// <summary>Electronic Defense Suite Contact Evade (same Options shape; distinct resume).</summary>
+        public const string EvadeEds = "evade:eds";
+        /// <summary>Goal Work Evade: <c>evade:goal-{n}</c> (unified with Nav Evade).</summary>
+        public const string EvadeGoalPrefix = "evade:goal-";
+
+        public static string EvadeGoal(int goalNumber) => EvadeGoalPrefix + goalNumber;
+
+        public static bool IsEvade(string? contextId)
+        {
+            if (string.IsNullOrWhiteSpace(contextId))
+                return false;
+            if (string.Equals(contextId, Evade, StringComparison.Ordinal)
+                || string.Equals(contextId, EvadeEds, StringComparison.Ordinal))
+                return true;
+            return contextId.StartsWith(EvadeGoalPrefix, StringComparison.Ordinal);
+        }
+
+        public static bool TryParseEvadeGoal(string? contextId, out int goalNumber)
+        {
+            goalNumber = 0;
+            if (string.IsNullOrWhiteSpace(contextId)
+                || !contextId.StartsWith(EvadeGoalPrefix, StringComparison.Ordinal))
+                return false;
+            return int.TryParse(
+                contextId.Substring(EvadeGoalPrefix.Length),
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out goalNumber);
+        }
 
         public static string SafeHarbor(string intendedSectorId) =>
             SafeHarborPrefix + intendedSectorId;

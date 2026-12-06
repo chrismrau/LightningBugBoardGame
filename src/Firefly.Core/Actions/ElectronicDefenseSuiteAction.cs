@@ -49,11 +49,13 @@ namespace Firefly.Core.Actions
         /// <summary>
         /// Spend 1 Fuel to ignore a pending Reaver Contact Event and Evade to an adjacent Sector.
         /// Does not discard the upgrade. Passengers / Fight / Crew kills are skipped.
+        /// When <paramref name="evadeToSectorId"/> is unset, suspends
+        /// <see cref="PendingChoiceKinds.SectorDestination"/> with Context <see cref="SectorDestinationContexts.Evade"/>.
         /// </summary>
         public static bool TryEvadeContact(
             GameState game,
             string playerId,
-            string evadeToSectorId,
+            string? evadeToSectorId,
             out string? error)
         {
             error = null;
@@ -106,11 +108,32 @@ namespace Firefly.Core.Actions
             var sector = game.PendingEncounterSectorId ?? player.SectorId;
             player.SectorId = sector;
 
-            if (!FlightEvade.CanMove(game, player, evadeToSectorId, out error))
+            if (string.IsNullOrWhiteSpace(evadeToSectorId))
+            {
+                var options = FlightEvade.LegalDestinations(game, player);
+                if (options.Count == 0)
+                {
+                    error = "No legal Evade destinations.";
+                    return false;
+                }
+
+                var pending = new PendingChoice(
+                    player.Id,
+                    PendingChoiceKinds.SectorDestination,
+                    contextId: SectorDestinationContexts.EvadeEds,
+                    options: options,
+                    prompt: "Choose an adjacent sector to Evade.");
+                if (!game.TrySetPendingChoice(pending, out error))
+                    return false;
+                error = "Choose an adjacent sector to Evade.";
+                return false;
+            }
+
+            if (!FlightEvade.CanMove(game, player, evadeToSectorId!, out error))
                 return false;
 
             player.Fuel -= 1;
-            if (!FlightEvade.TryMove(game, player, evadeToSectorId, out error))
+            if (!FlightEvade.TryMove(game, player, evadeToSectorId!, out error))
             {
                 player.Fuel += 1;
                 return false;
@@ -121,6 +144,43 @@ namespace Firefly.Core.Actions
             game.PendingEncounterPlayerId = null;
             game.PendingNavDraws.Clear();
             return true;
+        }
+
+        /// <summary>
+        /// Resume after EDS Contact Evade <see cref="SectorDestinationContexts.EvadeEds"/>.
+        /// </summary>
+        public static bool TryResumeEvadeContact(
+            GameState game,
+            ChoiceSubmission submission,
+            out string? error)
+        {
+            error = null;
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.SectorDestination,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    game.PendingChoice.ContextId,
+                    SectorDestinationContexts.EvadeEds,
+                    StringComparison.Ordinal))
+            {
+                error = "No EDS Evade choice is pending.";
+                return false;
+            }
+
+            var dest = submission.SelectedOptionId ?? submission.Value;
+            if (string.IsNullOrWhiteSpace(dest))
+            {
+                error = "Evade requires an adjacent destination sector.";
+                return false;
+            }
+
+            var playerId = game.PendingChoice.PlayerId;
+            if (!game.TrySubmitChoice(playerId, submission, out _, out error))
+                return false;
+
+            return TryEvadeContact(game, playerId, dest, out error);
         }
     }
 }

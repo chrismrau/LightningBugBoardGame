@@ -248,8 +248,7 @@ namespace Firefly.Core.Actions
             result = null;
             if (game.PendingChoice == null
                 || !string.Equals(game.PendingChoice.Kind, PendingChoiceKinds.SectorDestination, StringComparison.Ordinal)
-                || game.PendingChoice.ContextId == null
-                || !game.PendingChoice.ContextId.StartsWith("goal-evade", StringComparison.Ordinal))
+                || !SectorDestinationContexts.TryParseEvadeGoal(game.PendingChoice.ContextId, out _))
             {
                 error = "No Goal Evade choice is pending.";
                 return false;
@@ -888,12 +887,7 @@ namespace Firefly.Core.Actions
 
         private static bool TrySuspendEvade(GameState game, PlayerState player, int goalNumber, out string? error)
         {
-            var options = new List<string>();
-            foreach (var neighbor in game.Map.Neighbors(player.SectorId))
-            {
-                if (FlightEvade.CanMove(game, player, neighbor, out _))
-                    options.Add(neighbor);
-            }
+            var options = FlightEvade.LegalDestinations(game, player);
             if (options.Count == 0)
             {
                 error = "No legal Evade destinations.";
@@ -902,7 +896,7 @@ namespace Firefly.Core.Actions
             var pending = new PendingChoice(
                 player.Id,
                 PendingChoiceKinds.SectorDestination,
-                contextId: $"goal-evade:{goalNumber}",
+                contextId: SectorDestinationContexts.EvadeGoal(goalNumber),
                 options: options,
                 prompt: "Choose an adjacent sector to Evade.");
             return game.TrySetPendingChoice(pending, out error);

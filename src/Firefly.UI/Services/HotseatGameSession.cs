@@ -1075,9 +1075,15 @@ public sealed class HotseatGameSession : IGameSession
                 return CruiserBoarding.TryResolve(_game, _rng, out _, out error, choice);
             }
             case TokenKind.ReaverCutter:
-                error =
-                    "Reaver Contact requires an evade sector (ReaverContact.TryResolve); UI picker is a documented P9 gap.";
-                return false;
+                // Thin hook: optionId may be a pre-chosen Evade sector; otherwise suspend Evade pick.
+                return ReaverContact.TryResolve(
+                    _game,
+                    _rng,
+                    string.IsNullOrWhiteSpace(optionId) || optionId == "resolve"
+                        ? null
+                        : optionId,
+                    out _,
+                    out error);
             default:
                 error = $"Encounter '{_game.PendingEncounter}' has no hotseat resolve wired.";
                 return false;

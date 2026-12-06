@@ -24,7 +24,8 @@ public static class NpcSectorPick
             return false;
         if (string.Equals(contextId, SectorDestinationContexts.ShipNudge, StringComparison.Ordinal))
             return false;
-        if (contextId.StartsWith("goal-evade", StringComparison.Ordinal))
+        // Evade (Nav / Goal / EDS / Contact) is click-to-enter like Full Burn — not NPC confirm.
+        if (SectorDestinationContexts.IsEvade(contextId))
             return false;
 
         return true;
@@ -48,7 +49,7 @@ public static class NpcSectorPick
         var contextId = choice.ContextId ?? "";
         if (string.Equals(contextId, SectorDestinationContexts.ShipNudge, StringComparison.Ordinal))
             return false;
-        if (contextId.StartsWith("goal-evade", StringComparison.Ordinal))
+        if (SectorDestinationContexts.IsEvade(contextId))
             return false;
 
         // NPC destinations: map must stay clickable under the choice chrome.
