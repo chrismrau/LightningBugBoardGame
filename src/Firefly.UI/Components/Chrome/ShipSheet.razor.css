@@ -465,14 +465,46 @@
     margin-bottom: 0.75rem;
 }
 
-.bound-bounties .bounty-row {
+.bound-face-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
-    gap: 0.4rem;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.55rem;
 }
 
-.job-card.bounty-card {
-    border-color: rgba(220, 180, 100, 0.35);
+button.bound-face {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.bound-face:hover .card-face,
+button.bound-face:focus-visible .card-face {
+    border-color: rgba(240, 195, 106, 0.7);
+}
+
+.bound-bounties .card-face {
+    max-width: none;
+    width: 100%;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.bound-face-fallback {
+    display: block;
+    padding: 0.45rem 0.55rem;
+    border-radius: 4px;
+    border: 1px solid rgba(220, 180, 100, 0.35);
+    background: rgba(16, 22, 34, 0.85);
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
 .job-card {
@@ -533,7 +565,6 @@ button.inspectable,
 
 button.slot-card,
 button.job-card,
-button.bounty-row,
 button.gear-chip,
 button.crew-hit {
     border: 0;
@@ -561,7 +592,6 @@ button.slot-card {
 
 button.slot-card:hover:not(:disabled),
 button.job-card:hover,
-button.bounty-row:hover,
 button.gear-chip:hover,
 button.crew-hit:hover {
     border-color: rgba(240, 195, 106, 0.55);
@@ -579,13 +609,6 @@ button.job-card {
     border-radius: 4px;
     border: 1px solid rgba(160, 185, 220, 0.28);
     background: rgba(16, 22, 34, 0.85);
-}
-
-button.bounty-row {
-    display: flex;
-    gap: 0.45rem;
-    align-items: center;
-    width: 100%;
 }
 
 button.gear-chip {

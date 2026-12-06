@@ -118,4 +118,45 @@ public sealed class ShipSheetTests
         Assert.True(sheet.Crew[0].Disgruntled);
         Assert.True(sheet.Crew[0].IsLeader);
     }
+
+    [Fact]
+    public void Bound_bounties_expose_one_CardFace_per_unique_bounty_no_count_fields()
+    {
+        // Prefs Bound presentation: CardFace / Crew portrait; no ×N badge (PBH Bound by Law).
+        var session = new HotseatGameSession();
+        session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, seatCount: 1);
+        var game = session.Game;
+        var player = game.CurrentPlayer;
+
+        // Seed two distinct Bound cards (sheet VM only — not a Work-action path).
+        SeedBound(player, "bounty_helen", "Helen", "crew_helen");
+        SeedBound(player, "bounty_billy", "Billy", "crew_billy");
+        Assert.Equal(2, player.BoundBounties.Count);
+
+        var sheet = ShipSheetBuilder.From(game, player);
+        Assert.Equal(2, sheet.BoundBounties.Count);
+        Assert.All(sheet.BoundBounties, b =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(b.BountyId));
+            Assert.False(string.IsNullOrWhiteSpace(b.Name));
+            Assert.NotNull(b.Face);
+            Assert.Equal(CardFaceKind.Bounty, b.Face!.Kind);
+            Assert.Equal(b.BountyId, b.Face.Id);
+            Assert.Equal(b.Name, b.Face.Title);
+            Assert.False(string.IsNullOrWhiteSpace(b.Face.PortraitUrl));
+        });
+
+        Assert.Contains(sheet.BoundBounties, b => b.BountyId == "bounty_helen");
+        Assert.Contains(sheet.BoundBounties, b => b.BountyId == "bounty_billy");
+        Assert.Equal(
+            CardArtUrls.Crew("crew_helen"),
+            sheet.BoundBounties.Single(b => b.BountyId == "bounty_helen").Face!.PortraitUrl);
+    }
+
+    private static void SeedBound(PlayerState player, string bountyId, string name, string crewId)
+    {
+        var bound = new BoundBounty(bountyId, name);
+        bound.CrewIds.Add(crewId);
+        player.BoundBounties.Add(bound);
+    }
 }

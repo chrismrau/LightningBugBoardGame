@@ -221,23 +221,24 @@
             @if (Sheet.BoundBounties.Count > 0)
             {
                 <section class="bound-bounties" aria-label="Bound bounties">
-                    <h3>Bound Bounties <span class="count">@Sheet.BoundBounties.Count</span></h3>
-                    <ul class="job-list">
+                    <h3>Bound Bounties</h3>
+                    <ul class="bound-face-list">
                         @foreach (var bounty in Sheet.BoundBounties)
                         {
-                            <li class="job-card bounty-card">
-                                <button type="button" class="bounty-row inspectable" @onclick="() => Inspect(CardFaceKind.Bounty, bounty.BountyId)">
-                                    <PortraitPlate Src="@bounty.PortraitUrl" Alt="@bounty.Name" Compact="true" />
-                                    <div>
-                                        <div class="job-name">@bounty.Name</div>
-                                        <div class="job-meta">
-                                            ×@bounty.CrewCount bound
-                                            @if (!string.IsNullOrEmpty(bounty.DropoffPlanet))
-                                            {
-                                                <span>· Deliver @bounty.DropoffPlanet</span>
-                                            }
-                                        </div>
-                                    </div>
+                            <li>
+                                <button type="button"
+                                        class="bound-face inspectable"
+                                        title="Inspect @bounty.Name"
+                                        aria-label="Inspect Bound bounty @bounty.Name"
+                                        @onclick="() => Inspect(CardFaceKind.Bounty, bounty.BountyId)">
+                                    @if (bounty.Face is { } face)
+                                    {
+                                        <CardFace Face="face" />
+                                    }
+                                    else
+                                    {
+                                        <span class="bound-face-fallback">@bounty.Name</span>
+                                    }
                                 </button>
                             </li>
                         }
