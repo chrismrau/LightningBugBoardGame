@@ -31,8 +31,10 @@ namespace Firefly.Core.Actions
 
     /// <summary>
     /// Official Fly action: Mosey or Full Burn. Consumes the player's one action for the turn.
-    /// Full Burn spends 1 fuel (unless the drive does not require it) and queues a Nav draw
-    /// for each sector actually entered. Movement stops on the first Cruiser or Cutter entered.
+    /// Full Burn spends 1 fuel at initiate (unless the drive does not require it), then the player
+    /// picks an adjacent Sector per hop (GF9 / Director's Cut): enter → Nav → remaining range −1.
+    /// Player may stop early without using the full allotment. Keep Flying / Full Stop / Evade
+    /// from Nav still apply. Movement stops on the first Cruiser or Cutter Contact entered.
     /// Also: Dobson Mole Cruiser move; Full Mess Deck / Long-Range Scanner mid-Fly mays.
     /// </summary>
     public sealed class FlyAction
@@ -72,10 +74,271 @@ namespace Firefly.Core.Actions
                 && !DecoyNavSatAction.TryDiscardAtMoveStart(game, player, out error))
                 return false;
 
-            Apply(game, player, plan, truncateOnEncounter: true, out result, useDecoyNavSat);
+            ApplyMosey(game, player, plan, truncateOnEncounter: true, out result, useDecoyNavSat);
             return true;
         }
 
+        /// <summary>
+        /// Initiate Full Burn only: spend initiate Fuel, consume Fly, set
+        /// <see cref="GameState.FullBurnRangeRemaining"/> to Drive Range, and suspend with a
+        /// hop <see cref="PendingChoice"/>. First sector is chosen via
+        /// <see cref="TryFullBurnHop"/> / <see cref="TryResumeFullBurnHop"/>.
+        /// </summary>
+        public bool TryStartFullBurn(
+            GameState game,
+            string playerId,
+            out string? error,
+            bool useDecoyNavSat = false,
+            bool useFuelCatalyzer = false)
+        {
+            if (!TryBeginFullBurn(
+                    game,
+                    playerId,
+                    useDecoyNavSat,
+                    useFuelCatalyzer,
+                    requirePath: null,
+                    out _,
+                    out error))
+                return false;
+
+            if (!TryOfferFullBurnHopChoice(game, out error))
+                return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Enter one adjacent Full Burn sector: Nav draw queued, remaining range −1.
+        /// When no Full Burn is active, initiates (Fuel + Fly action) then hops.
+        /// </summary>
+        public bool TryFullBurnHop(
+            GameState game,
+            string playerId,
+            string toSectorId,
+            out FlyResult? result,
+            out string? error,
+            bool useDecoyNavSat = false,
+            bool useFuelCatalyzer = false)
+        {
+            result = null;
+            var player = game.GetPlayer(playerId);
+            if (!ReferenceEquals(player, game.CurrentPlayer))
+            {
+                error = $"It is not {player.Name}'s turn.";
+                return false;
+            }
+
+            // Resume / clear a pending hop choice when present.
+            if (game.PendingChoice != null
+                && string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.SectorDestination,
+                    StringComparison.Ordinal)
+                && string.Equals(
+                    game.PendingChoice.ContextId,
+                    SectorDestinationContexts.FullBurnHop,
+                    StringComparison.Ordinal))
+            {
+                if (!string.Equals(game.PendingChoice.PlayerId, playerId, StringComparison.Ordinal))
+                {
+                    error = "Full Burn hop choice belongs to another player.";
+                    return false;
+                }
+
+                var submission = new ChoiceSubmission
+                {
+                    Value = toSectorId,
+                    SelectedOptionId = toSectorId
+                };
+                if (!game.TrySubmitChoice(playerId, submission, out _, out error))
+                    return false;
+            }
+            else if (game.PendingChoice != null)
+            {
+                error = "Resolve the pending choice before Full Burn hopping.";
+                return false;
+            }
+
+            if (game.FullBurnRangeRemaining < 1)
+            {
+                // Fresh initiate + first hop.
+                if (!TryBeginFullBurn(
+                        game,
+                        playerId,
+                        useDecoyNavSat,
+                        useFuelCatalyzer,
+                        requirePath: null,
+                        out _,
+                        out error))
+                    return false;
+            }
+            else
+            {
+                // Mid-burn hop: Nav / alerts / encounter must be clear.
+                if (game.PendingNavDraws.Count > 0
+                    || game.PendingAlertSectors.Count > 0
+                    || game.PendingEncounter.HasValue)
+                {
+                    error = "Resolve pending Nav / Alert / encounter before the next Full Burn hop.";
+                    return false;
+                }
+            }
+
+            return TryEnterFullBurnHop(game, player, toSectorId, out result, out error);
+        }
+
+        /// <summary>
+        /// Resume after <see cref="SectorDestinationContexts.FullBurnHop"/> PendingChoice.
+        /// </summary>
+        public bool TryResumeFullBurnHop(
+            GameState game,
+            ChoiceSubmission submission,
+            out FlyResult? result,
+            out string? error)
+        {
+            result = null;
+            if (game.PendingChoice == null
+                || game.PendingChoice.Kind != PendingChoiceKinds.SectorDestination
+                || !string.Equals(
+                    game.PendingChoice.ContextId,
+                    SectorDestinationContexts.FullBurnHop,
+                    StringComparison.Ordinal))
+            {
+                error = "No Full Burn hop choice is pending.";
+                return false;
+            }
+
+            var sectorId = submission.SelectedOptionId ?? submission.Value;
+            if (string.IsNullOrWhiteSpace(sectorId))
+            {
+                error = "Full Burn hop requires a sector id.";
+                return false;
+            }
+
+            return TryFullBurnHop(
+                game,
+                game.PendingChoice.PlayerId,
+                sectorId,
+                out result,
+                out error);
+        }
+
+        /// <summary>
+        /// Early stop: end Full Burn without spending remaining hops (Director's Cut Keep Flying
+        /// is "may move again"). Requires at least one hop entered this Fly Action.
+        /// </summary>
+        public bool TryStopFullBurn(
+            GameState game,
+            string playerId,
+            out string? error)
+        {
+            error = null;
+            var player = game.GetPlayer(playerId);
+            if (!ReferenceEquals(player, game.CurrentPlayer))
+            {
+                error = $"It is not {player.Name}'s turn.";
+                return false;
+            }
+
+            if (game.FullBurnRangeRemaining < 1)
+            {
+                error = "No Full Burn is in progress.";
+                return false;
+            }
+
+            if (game.FullBurnHopsEnteredThisAction < 1)
+            {
+                error = "Enter at least one Sector before ending the Full Burn early.";
+                return false;
+            }
+
+            if (game.PendingNavDraws.Count > 0
+                || game.PendingAlertSectors.Count > 0
+                || game.PendingEncounter.HasValue)
+            {
+                error = "Resolve pending Nav / Alert / encounter before ending the Full Burn.";
+                return false;
+            }
+
+            if (game.PendingChoice != null)
+            {
+                if (!string.Equals(
+                        game.PendingChoice.Kind,
+                        PendingChoiceKinds.SectorDestination,
+                        StringComparison.Ordinal)
+                    || !string.Equals(
+                        game.PendingChoice.ContextId,
+                        SectorDestinationContexts.FullBurnHop,
+                        StringComparison.Ordinal))
+                {
+                    error = "Resolve the pending choice before ending the Full Burn.";
+                    return false;
+                }
+
+                game.ClearFullBurnHopPendingChoice();
+            }
+
+            game.FullBurnRangeRemaining = 0;
+            return true;
+        }
+
+        /// <summary>
+        /// Suspend with adjacent legal Full Burn hop options when remaining range allows.
+        /// No-op (success) when remaining is 0 or other pending events block hopping.
+        /// </summary>
+        public static bool TryOfferFullBurnHopChoice(GameState game, out string? error)
+        {
+            error = null;
+            if (game.FullBurnRangeRemaining < 1)
+                return true;
+            if (game.PendingNavDraws.Count > 0
+                || game.PendingAlertSectors.Count > 0
+                || game.PendingEncounter.HasValue)
+                return true;
+            if (game.PendingChoice != null)
+                return true;
+
+            var player = game.CurrentPlayer;
+            var options = LegalFullBurnHopSectors(game, player);
+            if (options.Count == 0)
+            {
+                // Nowhere legal to go — Full Burn ends.
+                game.FullBurnRangeRemaining = 0;
+                return true;
+            }
+
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.SectorDestination,
+                contextId: SectorDestinationContexts.FullBurnHop,
+                options: options,
+                prompt: $"Full Burn: pick an adjacent Sector ({game.FullBurnRangeRemaining} range left), or stop early.");
+            return game.TrySetPendingChoice(pending, out error);
+        }
+
+        /// <summary>
+        /// Adjacent sectors the current ship may Full Burn into (Reaver / map gates).
+        /// </summary>
+        public static IReadOnlyList<string> LegalFullBurnHopSectors(GameState game, PlayerState player)
+        {
+            var list = new List<string>();
+            var reaverEntry = ReaverEntryAllowance.For(game, player);
+            foreach (var neighbor in game.Map.Neighbors(player.SectorId))
+            {
+                if (game.Tokens.EncounterAt(neighbor) == TokenKind.ReaverCutter
+                    && !reaverEntry.Allows(MovementKind.FullBurn))
+                    continue;
+                list.Add(neighbor);
+            }
+
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        /// <summary>
+        /// Batch Full Burn along an explicit path (tests / helpers). Spends initiate Fuel once,
+        /// enters each hop and queues Nav per sector, then ends the burn (no leftover hop pick).
+        /// Interactive play should use <see cref="TryStartFullBurn"/> / <see cref="TryFullBurnHop"/>.
+        /// </summary>
         public bool TryFullBurn(
             GameState game,
             string playerId,
@@ -86,28 +349,18 @@ namespace Firefly.Core.Actions
             bool useFuelCatalyzer = false)
         {
             result = null;
-            if (!CanAct(game, playerId, out var player, out error))
+            if (!TryBeginFullBurn(
+                    game,
+                    playerId,
+                    useDecoyNavSat,
+                    useFuelCatalyzer,
+                    requirePath: path,
+                    out var player,
+                    out error))
                 return false;
 
-            if (useFuelCatalyzer && !FuelCatalyzerAction.HasCatalyzer(player))
-            {
-                error = "Modded Fuel Catalyzer ship upgrade is not installed.";
-                return false;
-            }
-
-            var initiateFuel = player.FullBurnRequiresFuel ? 1 : 0;
-            var catalyzerFuel = FuelCatalyzerAction.ExtraFuelToActivate(game, player, useFuelCatalyzer);
-            var fuelNeeded = initiateFuel + catalyzerFuel;
-            if (player.Fuel < fuelNeeded)
-            {
-                error = fuelNeeded > 1
-                    ? "Not enough fuel for Full Burn with Fuel Catalyzer."
-                    : "Not enough fuel for Full Burn.";
-                return false;
-            }
-
-            var range = FuelCatalyzerAction.DriveRangeForInitiate(game, player, useFuelCatalyzer);
             var reaverEntry = ReaverEntryAllowance.For(game, player);
+            var range = game.FullBurnRangeRemaining;
             if (!_movement.TryFullBurn(
                     path,
                     range,
@@ -115,25 +368,20 @@ namespace Firefly.Core.Actions
                     reaverEntry,
                     out var plan,
                     out error) || plan == null)
-                return false;
-
-            if (plan.FromSectorId != player.SectorId)
             {
-                error = "Full Burn path must start in the player's current sector.";
+                // Begin already consumed action + fuel — leave state; caller should not hit this
+                // after path was validated at begin for requirePath. Re-validate failed.
+                game.FullBurnRangeRemaining = 0;
                 return false;
             }
 
-            if (useDecoyNavSat
-                && !DecoyNavSatAction.TryDiscardAtMoveStart(game, player, out error))
-                return false;
-
-            if (catalyzerFuel > 0)
-            {
-                player.Fuel -= catalyzerFuel;
-                FuelCatalyzerAction.ActivateThisTurn(game);
-            }
-
-            Apply(game, player, plan, truncateOnEncounter: true, out result, useDecoyNavSat);
+            ApplyFullBurnPlan(
+                game,
+                player,
+                plan,
+                truncateOnEncounter: true,
+                endBurnAfterPlan: true,
+                out result);
             return true;
         }
 
@@ -147,8 +395,12 @@ namespace Firefly.Core.Actions
             bool useFuelCatalyzer = false)
         {
             result = null;
-            if (!CanAct(game, playerId, out var player, out error))
+            var player = game.GetPlayer(playerId);
+            if (!ReferenceEquals(player, game.CurrentPlayer))
+            {
+                error = $"It is not {player.Name}'s turn.";
                 return false;
+            }
 
             var path = _movement.Pathfinder.ShortestPath(player.SectorId, toSectorId);
             if (path == null)
@@ -357,6 +609,7 @@ namespace Firefly.Core.Actions
 
         /// <summary>
         /// Resume Emissions Recycler after two Big Black Nav cards: take 1 Fuel or decline.
+        /// After resolve, may offer the next Full Burn hop.
         /// </summary>
         public static bool TryResumeEmissionsFuel(
             GameState game,
@@ -384,7 +637,10 @@ namespace Firefly.Core.Actions
                 EmissionsFuelOptions.TakeFuel,
                 StringComparison.Ordinal);
             if (!take)
+            {
+                TryOfferFullBurnHopChoice(game, out _);
                 return true;
+            }
 
             if (game.EmissionsFuelTakenThisFly)
             {
@@ -400,6 +656,125 @@ namespace Firefly.Core.Actions
             player.Fuel++;
             game.EmissionsFuelTakenThisFly = true;
             tookFuel = true;
+            TryOfferFullBurnHopChoice(game, out _);
+            return true;
+        }
+
+        private bool TryBeginFullBurn(
+            GameState game,
+            string playerId,
+            bool useDecoyNavSat,
+            bool useFuelCatalyzer,
+            IReadOnlyList<string>? requirePath,
+            out PlayerState player,
+            out string? error)
+        {
+            player = game.GetPlayer(playerId);
+            error = null;
+
+            if (!CanAct(game, playerId, out player, out error))
+                return false;
+
+            if (useFuelCatalyzer && !FuelCatalyzerAction.HasCatalyzer(player))
+            {
+                error = "Modded Fuel Catalyzer ship upgrade is not installed.";
+                return false;
+            }
+
+            var initiateFuel = player.FullBurnRequiresFuel ? 1 : 0;
+            var catalyzerFuel = FuelCatalyzerAction.ExtraFuelToActivate(game, player, useFuelCatalyzer);
+            var fuelNeeded = initiateFuel + catalyzerFuel;
+            if (player.Fuel < fuelNeeded)
+            {
+                error = fuelNeeded > 1
+                    ? "Not enough fuel for Full Burn with Fuel Catalyzer."
+                    : "Not enough fuel for Full Burn.";
+                return false;
+            }
+
+            var range = FuelCatalyzerAction.DriveRangeForInitiate(game, player, useFuelCatalyzer);
+            if (requirePath != null)
+            {
+                var reaverEntry = ReaverEntryAllowance.For(game, player);
+                if (!_movement.TryFullBurn(
+                        requirePath,
+                        range,
+                        game.Tokens,
+                        reaverEntry,
+                        out var plan,
+                        out error) || plan == null)
+                    return false;
+
+                if (plan.FromSectorId != player.SectorId)
+                {
+                    error = "Full Burn path must start in the player's current sector.";
+                    return false;
+                }
+            }
+
+            if (useDecoyNavSat
+                && !DecoyNavSatAction.TryDiscardAtMoveStart(game, player, out error))
+                return false;
+
+            game.ClearPendingEvents();
+            if (useDecoyNavSat)
+                game.DecoyNavSatActiveThisFly = true;
+
+            if (!game.TryConsumeAction(TurnAction.Fly, out error))
+                return false;
+
+            if (catalyzerFuel > 0)
+            {
+                player.Fuel -= catalyzerFuel;
+                FuelCatalyzerAction.ActivateThisTurn(game);
+            }
+
+            if (initiateFuel > 0 && player.FullBurnRequiresFuel)
+                player.Fuel -= initiateFuel;
+
+            game.FullBurnRangeRemaining = range;
+            game.FullBurnHopsEnteredThisAction = 0;
+            return true;
+        }
+
+        private bool TryEnterFullBurnHop(
+            GameState game,
+            PlayerState player,
+            string toSectorId,
+            out FlyResult? result,
+            out string? error)
+        {
+            result = null;
+            if (game.FullBurnRangeRemaining < 1)
+            {
+                error = "No Full Burn range remaining.";
+                return false;
+            }
+
+            var path = new[] { player.SectorId, toSectorId };
+            var reaverEntry = ReaverEntryAllowance.For(game, player);
+            if (!_movement.TryFullBurn(
+                    path,
+                    driveRange: 1,
+                    game.Tokens,
+                    reaverEntry,
+                    out var plan,
+                    out error) || plan == null)
+                return false;
+
+            ApplyFullBurnPlan(
+                game,
+                player,
+                plan,
+                truncateOnEncounter: true,
+                endBurnAfterPlan: false,
+                out result);
+
+            // After a hop that did not Contact-stop, offer next hop only once Nav is resolved.
+            // Nav queue / alerts / encounter block the offer (TryOffer no-ops).
+            if (result != null && !result.StoppedForEncounter)
+                TryOfferFullBurnHopChoice(game, out _);
+
             return true;
         }
 
@@ -432,7 +807,7 @@ namespace Firefly.Core.Actions
             return game.CanTakeAction(TurnAction.Fly, out error);
         }
 
-        private static void Apply(
+        private static void ApplyMosey(
             GameState game,
             PlayerState player,
             MovementPlan plan,
@@ -441,18 +816,15 @@ namespace Firefly.Core.Actions
             bool useDecoyNavSat = false)
         {
             game.ClearPendingEvents();
-            // Supplies.tsv Decoy Nav Sat: discard at beginning of Move → active for this Fly's Nav.
             if (useDecoyNavSat)
                 game.DecoyNavSatActiveThisFly = true;
 
-            // Consume Fly before queuing Alert/Nav pending — those are part of this Fly Action
-            // (Blue Sun: resolve Alert Tokens during Fly; must not block TryConsumeAction).
             if (!game.TryConsumeAction(TurnAction.Fly, out _))
             {
                 // Should not fail after ClearPendingEvents; leave state unchanged if it does.
             }
 
-            ApplyMovement(game, player, plan, truncateOnEncounter, out result);
+            ApplyEnteredSteps(game, player, plan, truncateOnEncounter, decrementFullBurnRange: false, out result);
         }
 
         /// <summary>
@@ -466,18 +838,50 @@ namespace Firefly.Core.Actions
             out FlyResult result,
             bool useDecoyNavSat = false)
         {
-            // RamJetsAction.TryConsumeRamJetsAction already cleared Fly-scoped flags.
             if (useDecoyNavSat)
                 game.DecoyNavSatActiveThisFly = true;
 
-            ApplyMovement(game, player, plan, truncateOnEncounter: true, out result);
+            // Initiate Fuel already handled by RamJetsAction; set allotment from plan length.
+            var hops = plan.EnteredSteps.Count;
+            game.FullBurnRangeRemaining = hops;
+            game.FullBurnHopsEnteredThisAction = 0;
+
+            ApplyFullBurnPlan(
+                game,
+                player,
+                plan,
+                truncateOnEncounter: true,
+                endBurnAfterPlan: true,
+                out result);
         }
 
-        private static void ApplyMovement(
+        private static void ApplyFullBurnPlan(
             GameState game,
             PlayerState player,
             MovementPlan plan,
             bool truncateOnEncounter,
+            bool endBurnAfterPlan,
+            out FlyResult result)
+        {
+            // Initiate Fuel already spent in TryBeginFullBurn / RamJets; do not charge plan.FuelCost.
+            ApplyEnteredSteps(
+                game,
+                player,
+                plan,
+                truncateOnEncounter,
+                decrementFullBurnRange: true,
+                out result);
+
+            if (endBurnAfterPlan || result.StoppedForEncounter)
+                game.FullBurnRangeRemaining = 0;
+        }
+
+        private static void ApplyEnteredSteps(
+            GameState game,
+            PlayerState player,
+            MovementPlan plan,
+            bool truncateOnEncounter,
+            bool decrementFullBurnRange,
             out FlyResult result)
         {
             var steps = new List<MovementStep>();
@@ -488,6 +892,12 @@ namespace Firefly.Core.Actions
             {
                 steps.Add(step);
                 path.Add(step.SectorId);
+                if (decrementFullBurnRange && game.FullBurnRangeRemaining > 0)
+                {
+                    game.FullBurnRangeRemaining--;
+                    game.FullBurnHopsEnteredThisAction++;
+                }
+
                 if (AlertTokenRules.SectorHasAlerts(game.Tokens, step.SectorId, game.UseAlertTokens))
                     game.PendingAlertSectors.Add(step.SectorId);
 
@@ -531,14 +941,7 @@ namespace Firefly.Core.Actions
                 path[path.Count - 1],
                 path,
                 steps,
-                plan.FuelCost);
-
-            if (applied.Kind == MovementKind.FullBurn &&
-                applied.FuelCost > 0 &&
-                player.FullBurnRequiresFuel)
-            {
-                player.Fuel -= applied.FuelCost;
-            }
+                fuelCost: 0);
 
             player.SectorId = applied.ToSectorId;
             result = new FlyResult(applied, stopped);
@@ -605,77 +1008,25 @@ namespace Firefly.Core.Actions
             }
 
             // Already paid Full Burn initiate Fuel; do not charge again.
-            var zeroFuelPlan = new MovementPlan(
-                plan.Kind,
-                plan.FromSectorId,
-                plan.ToSectorId,
-                plan.Path,
-                plan.EnteredSteps,
-                fuelCost: 0);
-
-            ApplyContinue(game, player, zeroFuelPlan, out result);
+            // Temporarily use FullBurnRangeRemaining so ApplyEnteredSteps can decrement hops entered.
+            var priorRemaining = game.FullBurnRangeRemaining;
+            game.FullBurnRangeRemaining = hops;
+            ApplyEnteredSteps(
+                game,
+                player,
+                plan,
+                truncateOnEncounter: true,
+                decrementFullBurnRange: true,
+                out result);
+            game.FullBurnRangeRemaining = priorRemaining;
             game.FlyRangeBonusThisAction -= hops;
             return true;
         }
+    }
 
-        private static void ApplyContinue(
-            GameState game,
-            PlayerState player,
-            MovementPlan plan,
-            out FlyResult result)
-        {
-            var steps = new List<MovementStep>();
-            var path = new List<string> { plan.FromSectorId };
-            var stopped = false;
-
-            foreach (var step in plan.EnteredSteps)
-            {
-                steps.Add(step);
-                path.Add(step.SectorId);
-                if (AlertTokenRules.SectorHasAlerts(game.Tokens, step.SectorId, game.UseAlertTokens))
-                    game.PendingAlertSectors.Add(step.SectorId);
-
-                // FAQ 4.1 p.14: Contact before Nav; Full Stop Contact skips the Nav draw for that Sector.
-                // Reaver Contact is not resolved on entry (Blue Sun Mosey / Reaver-Flage).
-                var stopForContact = false;
-                if (step.Encounter.HasValue)
-                {
-                    var encounter = step.Encounter.Value;
-                    if (encounter != TokenKind.ReaverCutter)
-                    {
-                        var allianceToken = encounter == TokenKind.AllianceCruiser
-                            || encounter == TokenKind.OperativeCorvette;
-                        if (!allianceToken || AlertTokenRules.IsOutlawShip(player))
-                        {
-                            game.PendingEncounter = encounter;
-                            game.PendingEncounterSectorId = step.SectorId;
-                            game.PendingEncounterPlayerId = player.Id;
-                            // FAQ Cry Baby: entering Cruiser Sector deferred Nav until Contact or Cry Baby.
-                            game.PendingEncounterDeferredNav =
-                                encounter == TokenKind.AllianceCruiser;
-                            stopForContact = true;
-                            stopped = true;
-                        }
-                    }
-                }
-
-                if (step.DrawsNavCard && !stopForContact)
-                    game.PendingNavDraws.Add(new PendingNavDraw(step.SectorId, step.NavRegion));
-
-                if (stopped)
-                    break;
-            }
-
-            var applied = new MovementPlan(
-                plan.Kind,
-                plan.FromSectorId,
-                path[path.Count - 1],
-                path,
-                steps,
-                plan.FuelCost);
-
-            player.SectorId = applied.ToSectorId;
-            result = new FlyResult(applied, stopped);
-        }
+    /// <summary>UI / stop sentinel for Full Burn early end (not a sector option).</summary>
+    public static class FullBurnHopOptions
+    {
+        public const string Stop = "full-burn-stop";
     }
 }

@@ -129,6 +129,10 @@ namespace Firefly.Core.Actions
                 FuelCatalyzerAction.ActivateThisTurn(game);
             }
 
+            // Initiate Fuel at Full Burn start (GF9); hop apply no longer charges plan.FuelCost.
+            if (initiateFuel > 0 && player.FullBurnRequiresFuel)
+                player.Fuel -= initiateFuel;
+
             FlyAction.ApplyRamJetsBurn(game, player, plan, out result, useDecoyNavSat);
             return true;
         }

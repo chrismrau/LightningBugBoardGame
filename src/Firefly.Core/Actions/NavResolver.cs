@@ -799,6 +799,8 @@ namespace Firefly.Core.Actions
             ReaverContactResult? reaverContact = null;
             CorvetteContactResult? corvetteContact = null;
             var stopped = outcome == FlightOutcome.FullStop || outcome == FlightOutcome.Evade;
+            if (stopped)
+                game.FullBurnRangeRemaining = 0;
 
             if (triggersReaverContact)
             {
@@ -836,6 +838,7 @@ namespace Firefly.Core.Actions
                     }
 
                     game.PendingNavDraws.Clear();
+                    game.FullBurnRangeRemaining = 0;
                     outcome = FlightOutcome.Evade;
                     stopped = true;
                 }
@@ -862,6 +865,7 @@ namespace Firefly.Core.Actions
                 else
                 {
                     game.PendingNavDraws.Clear();
+                    game.FullBurnRangeRemaining = 0;
                     outcome = FlightOutcome.Evade;
                     stopped = true;
                 }
@@ -882,6 +886,7 @@ namespace Firefly.Core.Actions
                 game.PendingEncounter = null;
                 game.PendingEncounterSectorId = null;
                 game.PendingNavDraws.Clear();
+                game.FullBurnRangeRemaining = 0;
                 outcome = FlightOutcome.FullStop;
                 stopped = true;
             }
@@ -889,6 +894,7 @@ namespace Firefly.Core.Actions
             {
                 game.CurrentPlayer.SectorId = drawn.SectorId;
                 game.PendingNavDraws.Clear();
+                game.FullBurnRangeRemaining = 0;
             }
             else if (outcome == FlightOutcome.Evade)
             {
@@ -900,6 +906,7 @@ namespace Firefly.Core.Actions
                     return false;
                 }
                 game.PendingNavDraws.Clear();
+                game.FullBurnRangeRemaining = 0;
             }
 
             var crewKilled = 0;
@@ -978,6 +985,10 @@ namespace Firefly.Core.Actions
                 // Card already discarded; roll back is not needed — choice suspends mid-Fly.
                 return false;
             }
+
+            // Director's Cut Keep Flying: may move again up to Drive Core max Range.
+            if (!stopped)
+                FlyAction.TryOfferFullBurnHopChoice(game, out _);
 
             resolution = new NavResolution(
                 drawn,

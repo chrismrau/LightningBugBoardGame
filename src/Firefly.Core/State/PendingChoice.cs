@@ -437,6 +437,11 @@ namespace Firefly.Core.State
         public const string AlertSafeHarborPrefix = "alert-safe-harbor:";
         /// <summary>Alliance Alert: Corvette drive-off Reaver destination.</summary>
         public const string AlertDriveOffReaver = "alert-drive-off-reaver";
+        /// <summary>
+        /// Full Burn hop: pick an adjacent Sector (GF9 / Director's Cut Fly Action).
+        /// <see cref="ChoiceSubmission.Value"/> or SelectedOptionId = sector id.
+        /// </summary>
+        public const string FullBurnHop = "full-burn-hop";
 
         public static string SafeHarbor(string intendedSectorId) =>
             SafeHarborPrefix + intendedSectorId;

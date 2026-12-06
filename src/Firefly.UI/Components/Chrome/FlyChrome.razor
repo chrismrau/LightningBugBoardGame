@@ -37,23 +37,30 @@
                 <button type="button" class="fly-btn ghost" @onclick="CancelRequested">Cancel</button>
             </div>
         }
-        else if (Chrome.Mode == FlyUiMode.FullBurn)
+        else if (Chrome.Mode is FlyUiMode.FullBurn or FlyUiMode.FullBurnHop)
         {
             <div class="fly-actions">
-                @if (Chrome.PathReady)
+                <span class="status">
+                    @if (Chrome.Mode == FlyUiMode.FullBurnHop || Chrome.FullBurnRangeRemaining > 0)
+                    {
+                        <text>
+                            Click an adjacent sector to Full Burn
+                            (@Chrome.FullBurnRangeRemaining range left).
+                        </text>
+                    }
+                    else
+                    {
+                        <text>Click an adjacent sector to initiate Full Burn (1 hop at a time).</text>
+                    }
+                </span>
+                @if (Chrome.CanStopFullBurn)
                 {
-                    <span class="status">
-                        Path ready → <code>@Chrome.PathDestinationId</code>
-                        (@(Chrome.PathSectorIds.Count - 1) hop@(Chrome.PathSectorIds.Count - 1 == 1 ? "" : "s"))
-                    </span>
-                    <button type="button" class="fly-btn primary" @onclick="ConfirmRequested">Confirm Full Burn</button>
-                    <button type="button" class="fly-btn ghost" @onclick="ClearPathRequested">Clear path</button>
+                    <button type="button" class="fly-btn" @onclick="StopFullBurnRequested">Full Stop</button>
                 }
-                else
+                @if (Chrome.Mode == FlyUiMode.FullBurn && Chrome.FullBurnRangeRemaining < 1)
                 {
-                    <span class="status">Click a highlighted sector within drive range to preview path.</span>
+                    <button type="button" class="fly-btn ghost" @onclick="CancelRequested">Cancel</button>
                 }
-                <button type="button" class="fly-btn ghost" @onclick="CancelRequested">Cancel</button>
             </div>
         }
     </div>
@@ -65,12 +72,15 @@
     [Parameter] public EventCallback CancelRequested { get; set; }
     [Parameter] public EventCallback ConfirmRequested { get; set; }
     [Parameter] public EventCallback ClearPathRequested { get; set; }
+    [Parameter] public EventCallback StopFullBurnRequested { get; set; }
 
     private string HintText => Chrome.Mode switch
     {
         FlyUiMode.PickKind => "Choose Mosey or Full Burn (GF9 Fly action)",
         FlyUiMode.Mosey => $"Mosey · fuel {Chrome.Fuel}",
         FlyUiMode.FullBurn => $"Full Burn · fuel {Chrome.Fuel} · drive {Chrome.DriveRange}",
+        FlyUiMode.FullBurnHop =>
+            $"Full Burn hop · {Chrome.FullBurnRangeRemaining} left · fuel {Chrome.Fuel}",
         _ => ""
     };
 }

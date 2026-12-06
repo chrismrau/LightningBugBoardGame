@@ -70,12 +70,21 @@ public interface IGameSession
 
     /// <summary>
     /// Kernel <c>FlyAction.TryFullBurn</c> with an explicit path (origin first).
-    /// Fuel / range / Reaver gates stay in the kernel — UI must not invent fuel math.
+    /// Batch helper — interactive play uses start/hop/stop. Fuel / range stay in the kernel.
     /// </summary>
     bool TryFullBurn(IReadOnlyList<string> path, out string? error);
 
-    /// <summary>Shortest-path Full Burn via kernel <c>FlyAction.TryFullBurnTo</c>.</summary>
+    /// <summary>Shortest-path Full Burn via kernel <c>FlyAction.TryFullBurnTo</c> (batch).</summary>
     bool TryFullBurnTo(string toSectorId, out string? error);
+
+    /// <summary>Initiate Full Burn: Fuel + Fly action + hop PendingChoice.</summary>
+    bool TryStartFullBurn(out string? error);
+
+    /// <summary>Enter one adjacent Full Burn sector (initiates when not mid-burn).</summary>
+    bool TryFullBurnHop(string toSectorId, out string? error);
+
+    /// <summary>End Full Burn early without spending remaining hops.</summary>
+    bool TryStopFullBurn(out string? error);
 
     /// <summary>
     /// Draw the next queued Nav card onto the session's <see cref="NavFaceUp"/>.

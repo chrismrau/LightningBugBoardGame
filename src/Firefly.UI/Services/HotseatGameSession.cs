@@ -300,6 +300,42 @@ public sealed class HotseatGameSession : IGameSession
         return ok;
     }
 
+    public bool TryStartFullBurn(out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = _fly.TryStartFullBurn(_game, _game.CurrentPlayer.Id, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
+    public bool TryFullBurnHop(string toSectorId, out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = _fly.TryFullBurnHop(_game, _game.CurrentPlayer.Id, toSectorId, out _, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
+    public bool TryStopFullBurn(out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = _fly.TryStopFullBurn(_game, _game.CurrentPlayer.Id, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
     public bool TryDrawNav(out string? error)
     {
         error = null;

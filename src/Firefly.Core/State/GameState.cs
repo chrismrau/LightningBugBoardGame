@@ -49,6 +49,16 @@ namespace Firefly.Core.State
         /// </summary>
         public int FlyRangeBonusThisAction { get; set; }
         /// <summary>
+        /// Remaining Full Burn hops after initiate (GF9 / Director's Cut: adjacent move then Nav,
+        /// up to Drive Core max Range). Decremented on each sector enter. Cleared on Full Stop /
+        /// Evade / early stop / EndTurn / new Fly.
+        /// </summary>
+        public int FullBurnRangeRemaining { get; set; }
+        /// <summary>
+        /// Sectors entered during the current Full Burn Fly Action (for early-stop gating).
+        /// </summary>
+        public int FullBurnHopsEnteredThisAction { get; set; }
+        /// <summary>
         /// Fuel Coupling Failure: discard 1 Fuel per extra Sector entered after the Nav option.
         /// </summary>
         public bool DiscardFuelPerExtraSectorThisFly { get; set; }
@@ -243,11 +253,35 @@ namespace Firefly.Core.State
             WorkGearLocked = false;
             AlertTokenResolver.ClearSuspend(this);
             FlyRangeBonusThisAction = 0;
+            FullBurnRangeRemaining = 0;
+            FullBurnHopsEnteredThisAction = 0;
             DiscardFuelPerExtraSectorThisFly = false;
             ConsecutiveBigBlackNavThisFly = 0;
             EmissionsFuelTakenThisFly = false;
             DecoyNavSatActiveThisFly = false;
             // CatalyzerRangeBonusThisTurn is turn-scoped — cleared in EndTurn, not here.
+        }
+
+        /// <summary>
+        /// Drop a Full Burn hop PendingChoice without selecting a Sector (early stop).
+        /// No-op when the pending choice is not a Full Burn hop.
+        /// </summary>
+        public bool ClearFullBurnHopPendingChoice()
+        {
+            if (PendingChoice == null)
+                return false;
+            if (!string.Equals(
+                    PendingChoice.Kind,
+                    PendingChoiceKinds.SectorDestination,
+                    StringComparison.Ordinal))
+                return false;
+            if (!string.Equals(
+                    PendingChoice.ContextId,
+                    SectorDestinationContexts.FullBurnHop,
+                    StringComparison.Ordinal))
+                return false;
+            PendingChoice = null;
+            return true;
         }
 
         /// <summary>
@@ -367,6 +401,8 @@ namespace Firefly.Core.State
             if (action != TurnAction.Fly)
             {
                 FlyRangeBonusThisAction = 0;
+                FullBurnRangeRemaining = 0;
+                FullBurnHopsEnteredThisAction = 0;
                 DiscardFuelPerExtraSectorThisFly = false;
                 ConsecutiveBigBlackNavThisFly = 0;
                 EmissionsFuelTakenThisFly = false;
@@ -397,6 +433,8 @@ namespace Firefly.Core.State
             }
 
             FlyRangeBonusThisAction = 0;
+            FullBurnRangeRemaining = 0;
+            FullBurnHopsEnteredThisAction = 0;
             DiscardFuelPerExtraSectorThisFly = false;
             ConsecutiveBigBlackNavThisFly = 0;
             EmissionsFuelTakenThisFly = false;
