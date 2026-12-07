@@ -242,9 +242,11 @@ namespace Firefly.Core.Actions
         public DrawnNav? FaceUp { get; private set; }
 
         /// <summary>
-        /// Last skill-test roll for the current FaceUp Nav (or the card just resolved).
+        /// Last skill-test roll for the current FaceUp Nav (or mid-resolve of that card).
         /// UI reads faces / total / band from this — do not re-roll for display.
-        /// Cleared when the next Nav card is drawn.
+        /// Stays through bribe / re-roll / pending band outcomes for the same test;
+        /// cleared once that test is decided and the Nav move has ended (Keep Flying → next
+        /// hop, Full Stop / Evade / end Fly), and also on <see cref="DrawNext"/>.
         /// </summary>
         public SkillCheckResult? LastSkillCheck { get; private set; }
 
@@ -389,6 +391,7 @@ namespace Firefly.Core.Actions
             {
                 game.Decks!.For(drawnEarly.Region).ResolveIntoDiscard(drawnEarly.Card);
                 FaceUp = null;
+                ClearLastSkill();
                 resolution = new NavResolution(
                     drawnEarly,
                     drawnEarly.Card.Options.Count > 0
@@ -413,6 +416,7 @@ namespace Firefly.Core.Actions
                 }
                 game.Decks!.For(drawnEarly.Region).ResolveIntoDiscard(drawnEarly.Card);
                 FaceUp = null;
+                ClearLastSkill();
                 var ignored = drawnEarly.Card.Options.Count > 0
                     ? drawnEarly.Card.Options[optionIndex >= 0 && optionIndex < drawnEarly.Card.Options.Count
                         ? optionIndex
@@ -487,6 +491,7 @@ namespace Firefly.Core.Actions
 
                 game.Decks!.For(drawnEarly.Region).ResolveIntoDiscard(drawnEarly.Card);
                 FaceUp = null;
+                ClearLastSkill();
                 game.PendingNavDraws.Clear();
                 var edsOption = drawnEarly.Card.Options.Count > 0
                     ? drawnEarly.Card.Options[optionIndex >= 0 && optionIndex < drawnEarly.Card.Options.Count
@@ -508,6 +513,7 @@ namespace Firefly.Core.Actions
             {
                 game.Decks!.For(drawnEarly.Region).ResolveIntoDiscard(drawnEarly.Card);
                 FaceUp = null;
+                ClearLastSkill();
                 var ignoredBreakdown = drawnEarly.Card.Options.Count > 0
                     ? drawnEarly.Card.Options[optionIndex >= 0 && optionIndex < drawnEarly.Card.Options.Count
                         ? optionIndex
@@ -529,6 +535,7 @@ namespace Firefly.Core.Actions
             {
                 game.Decks!.For(drawnEarly.Region).ResolveIntoDiscard(drawnEarly.Card);
                 FaceUp = null;
+                ClearLastSkill();
                 var decoyOption = drawnEarly.Card.Options.Count > 0
                     ? drawnEarly.Card.Options[optionIndex >= 0 && optionIndex < drawnEarly.Card.Options.Count
                         ? optionIndex
@@ -1042,6 +1049,9 @@ namespace Firefly.Core.Actions
             game.Decks!.For(drawn.Region).ResolveIntoDiscard(drawn.Card);
             FaceUp = null;
             ClearFrozenKillSkill();
+            // Prefs LastSkill strip: test decided + this Nav move ended — clear before
+            // Emissions / next Full Burn hop so prior roll chrome does not linger.
+            ClearLastSkill();
 
             if (!TryOfferEmissionsRecyclerFuel(game, player, drawn, choice, out error))
             {
@@ -1628,6 +1638,7 @@ namespace Firefly.Core.Actions
                 FaceUp = null;
             }
 
+            ClearLastSkill();
             resolution = new NavResolution(
                 drawn,
                 option,

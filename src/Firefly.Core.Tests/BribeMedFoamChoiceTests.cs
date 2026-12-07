@@ -178,6 +178,8 @@ namespace Firefly.Core.Tests
                 game, 0, out _, out var suspendError, ScriptedRng.FromDieFaces(6)));
             Assert.Contains("Bribes", suspendError);
             Assert.Equal(PendingChoiceKinds.BribeAmount, game.PendingChoice!.Kind);
+            // Bribes are before the roll — no strip yet; do not invent chrome mid-bribe.
+            Assert.Null(resolver.LastSkillCheck);
 
             // Talk 9: die 6 + bribe +3 = 9 Keep Flying.
             Assert.True(resolver.TryResumeBribeAmount(
@@ -189,6 +191,9 @@ namespace Firefly.Core.Tests
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.KeepFlying, resolution.Outcome);
             Assert.Equal(0, player.Cash);
+            // Keep Flying ended the move — strip cleared for the next hop/card.
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
         }
 
         [Fact]

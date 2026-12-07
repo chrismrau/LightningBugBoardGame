@@ -636,29 +636,98 @@ namespace Firefly.Core.Tests
             Assert.Equal(0, resolution.FuelLost);
             Assert.Equal(4, player.Fuel);
             Assert.Single(game.PendingNavDraws);
-            // Slice D: last roll + band stay readable after FaceUp clears (until next draw).
+            // Prefs LastSkill strip: Keep Flying ends the move — clear before next hop/card.
             Assert.Null(resolver.FaceUp);
-            Assert.Same(resolution.SkillCheck, resolver.LastSkillCheck);
-            Assert.Equal(new[] { 5, 5 }, resolver.LastSkillCheck!.Roll.Faces);
-            Assert.Equal(10, resolver.LastSkillCheck.Total);
-            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
+            Assert.Equal(new[] { 5, 5 }, resolution.SkillCheck.Roll.Faces);
+            Assert.Equal(10, resolution.SkillCheck.Total);
         }
 
         [Fact]
-        public void DrawNext_clears_previous_LastSkillCheck()
+        public void KeepFlying_clears_LastSkill_before_next_FullBurn_hop()
         {
-            var (game, resolver, player) = GameWithQueuedDraws(2);
-            player.TechBonus = 2;
+            var map = SectorMap.LoadFromDirectory(MapDir);
+            var decks = NavCatalog.BuildDecks(NavPath, new SystemRng(42));
+            decks.Alliance.PlaceOnTop(decks.Catalog.Get("nav_punctured-fuel-lines"));
+            var player = new PlayerState("p1", "Mal", Persephone, fuel: 4)
+            {
+                DriveRange = 5,
+                TechBonus = 2
+            };
+            var game = new GameState(map, new[] { player }, decks: decks);
+            var fly = new FlyAction(new MovementEngine(map));
+            var resolver = new NavResolver();
+
+            Assert.True(fly.TryFullBurnHop(game, "p1", Pelorum, out _, out var hopErr), hopErr);
+            Assert.Single(game.PendingNavDraws);
+            resolver.DrawNext(game);
+            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
+            Assert.NotNull(game.PendingChoice);
+            Assert.Equal(SectorDestinationContexts.FullBurnHop, game.PendingChoice!.ContextId);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
+        }
+
+        [Fact]
+        public void FullStop_clears_LastSkill_when_move_ends()
+        {
+            var (game, resolver, player) = GameWithQueuedDraws(1);
+            player.TechBonus = 1;
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out _, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
-            Assert.NotNull(resolver.LastSkillCheck);
+            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
+            Assert.NotNull(resolution.SkillCheck);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
+        }
 
+        [Fact]
+        public void DrawNext_clears_LastSkill_before_new_FaceUp()
+        {
+            // DrawNext still clears (belt-and-suspenders) so a new Nav card never inherits chrome.
+            var (game, resolver, player) = GameWithQueuedDraws(1);
+            player.TechBonus = 1;
+            game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
+            resolver.DrawNext(game);
+            Assert.True(resolver.TryResolve(game, 0, out _, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.Null(resolver.LastSkillCheck);
+
+            // Full Stop cleared pending draws — queue a fresh hop card.
+            game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_broken-down-shuttle"));
             resolver.DrawNext(game);
             Assert.Null(resolver.LastSkillCheck);
             Assert.Null(resolver.LastSkillBandText);
             Assert.NotNull(resolver.FaceUp);
+        }
+
+        [Fact]
+        public void SkillReroll_pending_keeps_LastSkill_until_move_ends()
+        {
+            var (game, resolver, player) = GameWithQueuedDraws(1);
+            var catalog = CrewCatalog.LoadDefault();
+            Assert.True(player.Roster.TryHire(catalog.Get("crew_kaylee"), out _));
+            game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
+            resolver.DrawNext(game);
+
+            Assert.False(resolver.TryResolve(
+                game, 0, out _, out _, ScriptedRng.FromDieFaces(1, 1, 1)));
+            Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
+            Assert.NotNull(resolver.LastSkillCheck);
+            Assert.Equal(new[] { 1, 1, 1 }, resolver.LastSkillCheck!.Roll.Faces);
+
+            Assert.True(resolver.TryResumeSkillReroll(
+                game,
+                new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Keep },
+                out var resolution,
+                out var error,
+                ScriptedRng.FromDieFaces(6, 6, 6)), error);
+            Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
         }
 
         [Fact]
@@ -683,6 +752,9 @@ namespace Firefly.Core.Tests
             Assert.Equal(PendingChoiceKinds.KillVictim, game.PendingChoice!.Kind);
             Assert.Equal("2", game.PendingChoice.ContextId);
             Assert.NotNull(resolver.FaceUp);
+            // Same skill test — strip stays through kill-victim pending.
+            Assert.NotNull(resolver.LastSkillCheck);
+            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
 
             Assert.True(resolver.TryResumeKillVictims(
                 game,
@@ -700,6 +772,8 @@ namespace Firefly.Core.Tests
             Assert.Equal(0, player.Cash);
             Assert.Null(game.PendingChoice);
             Assert.Null(resolver.FaceUp);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
         }
 
         [Fact]

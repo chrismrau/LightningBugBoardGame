@@ -354,9 +354,11 @@ namespace Firefly.Core.Tests
             Assert.Null(game.PendingChoice);
             Assert.NotNull(resolution);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
-            Assert.Same(resolution.SkillCheck, resolver.LastSkillCheck);
-            Assert.Equal(3, resolver.LastSkillCheck!.Total);
-            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
+            // Full Stop ends the move — strip clears; resolution still carries the kept roll.
+            Assert.Equal(3, resolution.SkillCheck!.Total);
+            Assert.Equal(new[] { 1, 1, 1 }, resolution.SkillCheck.Roll.Faces);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
         }
     }
 }
