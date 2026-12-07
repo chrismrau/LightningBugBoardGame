@@ -843,7 +843,7 @@ namespace Firefly.Core.Actions
                         SectorDestinationContexts.ShipNudge,
                         optionIndex,
                         choice,
-                        options: null,
+                        options: EligibleShipNudgeViaSectors(game, drawn.SectorId),
                         nudgePrompt,
                         out error))
                     return false;
@@ -2367,6 +2367,63 @@ namespace Firefly.Core.Actions
                 if (!TryValidateCorvetteDestination(game, drawn, details, sector.Id, out _))
                     continue;
                 result.Add(sector.Id);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// First hop of a Nav ship nudge (via sector) from the draw Sector.
+        /// Printed: "The player to your right must move your ship two Sectors."
+        /// </summary>
+        public static IReadOnlyList<string> EligibleShipNudgeViaSectors(
+            GameState game,
+            string fromSectorId)
+        {
+            var player = game.CurrentPlayer;
+            var saved = player.SectorId;
+            player.SectorId = fromSectorId;
+            var result = new List<string>();
+            try
+            {
+                foreach (var neighborId in game.Map.Neighbors(fromSectorId))
+                {
+                    if (FlightEvade.CanMove(game, player, neighborId, out _))
+                        result.Add(neighborId);
+                }
+            }
+            finally
+            {
+                player.SectorId = saved;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Second hop of a Nav ship nudge. Destination may not return to the original draw Sector
+        /// (prefs 2026-12-06: two sequential hops; second cannot return to origin).
+        /// </summary>
+        public static IReadOnlyList<string> EligibleShipNudgeDestSectors(
+            GameState game,
+            string fromSectorId,
+            string viaSectorId)
+        {
+            var player = game.CurrentPlayer;
+            var saved = player.SectorId;
+            player.SectorId = viaSectorId;
+            var result = new List<string>();
+            try
+            {
+                foreach (var neighborId in game.Map.Neighbors(viaSectorId))
+                {
+                    if (string.Equals(neighborId, fromSectorId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (FlightEvade.CanMove(game, player, neighborId, out _))
+                        result.Add(neighborId);
+                }
+            }
+            finally
+            {
+                player.SectorId = saved;
             }
             return result;
         }
@@ -5502,6 +5559,12 @@ namespace Firefly.Core.Actions
             string toSectorId,
             out string? error)
         {
+            if (string.Equals(toSectorId, fromSectorId, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Ship nudge destination cannot return to the original Sector.";
+                return false;
+            }
+
             var player = game.CurrentPlayer;
             var saved = player.SectorId;
             player.SectorId = fromSectorId;

@@ -336,9 +336,16 @@ namespace Firefly.Core.State
             if (PendingChoice.Options != null && PendingChoice.Options.Count > 0)
             {
                 // SectorDestination map picks often set Value; option buttons set SelectedOptionId.
+                // Ship nudge uses Values = [via, dest]; Options list the legal via sectors.
                 var selected = submission.SelectedOptionId;
                 if (string.IsNullOrWhiteSpace(selected))
                     selected = submission.Value;
+                if (string.IsNullOrWhiteSpace(selected)
+                    && submission.Values is { Count: > 0 } values
+                    && !string.IsNullOrWhiteSpace(values[0]))
+                {
+                    selected = values[0];
+                }
                 if (string.IsNullOrWhiteSpace(selected))
                 {
                     error = "A selected option id is required.";

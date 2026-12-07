@@ -67,6 +67,21 @@ public interface IGameSession
     void ClearStagedNpcDestination();
 
     /// <summary>
+    /// Staged via sector for Nav ship-nudge two-step map pick.
+    /// Cleared when the nudge PendingChoice ends or the second hop submits.
+    /// </summary>
+    string? StagedShipNudgeViaSectorId { get; }
+
+    /// <summary>
+    /// Two-step ship nudge: first legal click stages via; second submits Values = [via, dest].
+    /// Second hop cannot return to the Nav draw Sector.
+    /// </summary>
+    bool TryStageShipNudgeHop(string sectorId, out string? error);
+
+    /// <summary>Clear staged ship-nudge via without submitting.</summary>
+    void ClearStagedShipNudge();
+
+    /// <summary>
     /// End the current seat's turn with 0, 1, or 2 actions used.
     /// GF9 BBG p.6: "On your turn, you may take 2 Actions…"
     /// Face-up Nav (if any) is discarded into the Nav discard pile before clearing.
