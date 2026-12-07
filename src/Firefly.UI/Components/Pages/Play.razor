@@ -39,8 +39,10 @@
                  ResolveAlertTokensRequested="OnResolveAlertTokens"
                  ResolveEncounterRequested="OnResolveEncounter"
                  MapPickPassThrough="_mapPickPassThrough"
-                 NpcMapPickEnabled="_npcMapPick"
-                 StagedNpcSectorId="@Session.StagedNpcDestinationSectorId" />
+                 NpcMapPickEnabled="@(_npcMapPick || _shipNudgeMapPick)"
+                 StagedNpcSectorId="@Session.StagedNpcDestinationSectorId"
+                 StagedShipNudgeViaSectorId="@Session.StagedShipNudgeViaSectorId"
+                 IsShipNudgeMapPick="_shipNudgeMapPick" />
     <FlyChrome Chrome="_flyChrome"
                KindRequested="OnFlyKind"
                CancelRequested="OnFlyCancel"
@@ -141,6 +143,7 @@
     private FlyUiMode _flyMode = FlyUiMode.None;
     private IReadOnlyList<string> _mapLegalSectorIds = Array.Empty<string>();
     private bool _npcMapPick;
+    private bool _shipNudgeMapPick;
     private bool _mapPickPassThrough;
     private EconomyUiMode _economyMode = EconomyUiMode.None;
     private WorkUiMode _workMode = WorkUiMode.None;
@@ -236,10 +239,15 @@
 
         _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
         _npcMapPick = NpcSectorPick.IsActive(Session.Game);
-        _mapPickPassThrough = NpcSectorPick.UsesMapPassThrough(Session.Game.PendingChoice);
+        _shipNudgeMapPick = ShipNudgePick.IsActive(Session.Game);
+        _mapPickPassThrough = NpcSectorPick.UsesMapPassThrough(Session.Game.PendingChoice)
+            || ShipNudgePick.UsesMapPassThrough(Session.Game.PendingChoice);
         _mapLegalSectorIds = _npcMapPick
             ? NpcSectorPick.LegalSectorIds(Session.Game)
-            : _flyChrome.LegalSectorIds;
+            : _shipNudgeMapPick
+                ? ShipNudgePick.LegalSectorIds(
+                    Session.Game, Session.NavFaceUp, Session.StagedShipNudgeViaSectorId)
+                : _flyChrome.LegalSectorIds;
 
         if (_economyMode is EconomyUiMode.DealPick or EconomyUiMode.DealConsider)
         {
@@ -315,6 +323,28 @@
 
     private void OnSectorSelected(string sectorId)
     {
+        if (_shipNudgeMapPick)
+        {
+            if (!_mapLegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
+            {
+                _toast = string.IsNullOrWhiteSpace(Session.StagedShipNudgeViaSectorId)
+                    ? "Not a legal via sector for this ship nudge."
+                    : "Not a legal ship-nudge destination.";
+                return;
+            }
+            var hadVia = !string.IsNullOrWhiteSpace(Session.StagedShipNudgeViaSectorId);
+            if (Session.TryStageShipNudgeHop(sectorId, out var nudgeError))
+            {
+                _toast = hadVia
+                    ? "Ship nudged two sectors."
+                    : "Via sector selected — click the destination.";
+                return;
+            }
+            _toast = nudgeError;
+            _pendingHost?.SetError(nudgeError);
+            return;
+        }
+
         if (_npcMapPick)
         {
             if (!_mapLegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
@@ -324,7 +354,7 @@
             }
             if (Session.TryStageNpcDestination(sectorId, out var stageError))
             {
-                _toast = $"Selected {sectorId} — confirm in the choice panel.";
+                _toast = "Sector selected — confirm in the choice panel.";
                 return;
             }
             _toast = stageError;

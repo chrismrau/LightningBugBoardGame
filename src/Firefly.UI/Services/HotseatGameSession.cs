@@ -30,6 +30,7 @@ public sealed class HotseatGameSession : IGameSession
     private int _seatCount = 1;
     private string? _selectedSectorId;
     private string? _stagedNpcDestinationSectorId;
+    private string? _stagedShipNudgeViaSectorId;
     private MovementEngine _movement = null!;
     private FlyAction _fly = null!;
     private NavResolver _nav = null!;
@@ -109,6 +110,11 @@ public sealed class HotseatGameSession : IGameSession
     public string? StagedNpcDestinationSectorId
     {
         get { lock (_gate) return _stagedNpcDestinationSectorId; }
+    }
+
+    public string? StagedShipNudgeViaSectorId
+    {
+        get { lock (_gate) return _stagedShipNudgeViaSectorId; }
     }
 
     public DrawnNav? NavFaceUp
@@ -196,6 +202,7 @@ public sealed class HotseatGameSession : IGameSession
             _seatCount = seatCount;
             _selectedSectorId = null;
             _stagedNpcDestinationSectorId = null;
+            _stagedShipNudgeViaSectorId = null;
             ClearDealStaging();
             CancelBuyConsiderUnlocked();
             _game = CreateGame(scenarioCardId, useBlueSun, useBountyDeck, useOperativesCorvette, seatCount);
@@ -251,6 +258,72 @@ public sealed class HotseatGameSession : IGameSession
         Changed?.Invoke();
     }
 
+    public bool TryStageShipNudgeHop(string sectorId, out string? error)
+    {
+        error = null;
+        var notify = false;
+        lock (_gate)
+        {
+            if (!ShipNudgePick.IsActive(_game))
+            {
+                error = "No ship-nudge choice is pending.";
+                return false;
+            }
+
+            var legal = ShipNudgePick.LegalSectorIds(
+                _game, _nav.FaceUp, _stagedShipNudgeViaSectorId);
+            if (legal.Count > 0
+                && !legal.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
+            {
+                error = string.IsNullOrWhiteSpace(_stagedShipNudgeViaSectorId)
+                    ? "Not a legal via Sector for this ship nudge."
+                    : "Not a legal destination for this ship nudge.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(_stagedShipNudgeViaSectorId))
+            {
+                _stagedShipNudgeViaSectorId = sectorId;
+                _selectedSectorId = sectorId;
+                notify = true;
+            }
+            else
+            {
+                var via = _stagedShipNudgeViaSectorId!;
+                var submission = new ChoiceSubmission
+                {
+                    Values = new[] { via, sectorId },
+                    // Options list via sectors — satisfy GameState Options check with via.
+                    Value = via,
+                    SelectedOptionId = via
+                };
+                var ok = NavChoiceResume.TryResume(_game, _nav, submission, _rng, out error);
+                if (!ok)
+                {
+                    // Hard failure (illegal path / submit) — keep via staged for another dest click.
+                    return false;
+                }
+                _stagedShipNudgeViaSectorId = null;
+                _selectedSectorId = sectorId;
+                notify = true;
+            }
+        }
+        if (notify)
+            Changed?.Invoke();
+        return true;
+    }
+
+    public void ClearStagedShipNudge()
+    {
+        lock (_gate)
+        {
+            if (_stagedShipNudgeViaSectorId == null)
+                return;
+            _stagedShipNudgeViaSectorId = null;
+        }
+        Changed?.Invoke();
+    }
+
     public void EndTurn()
     {
         lock (_gate)
@@ -259,6 +332,7 @@ public sealed class HotseatGameSession : IGameSession
             CancelBuyConsiderUnlocked();
             DiscardFaceUpNavIfAny();
             _stagedNpcDestinationSectorId = null;
+            _stagedShipNudgeViaSectorId = null;
             _game.EndTurn();
             _nav = new NavResolver();
         }
@@ -305,6 +379,8 @@ public sealed class HotseatGameSession : IGameSession
 
             if (ok || !NpcSectorPick.IsActive(_game))
                 _stagedNpcDestinationSectorId = null;
+            if (ok || !ShipNudgePick.IsActive(_game))
+                _stagedShipNudgeViaSectorId = null;
         }
         if (ok || suspended)
             Changed?.Invoke();

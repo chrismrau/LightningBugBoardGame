@@ -314,6 +314,49 @@ namespace Firefly.Core.Tests
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
             Assert.Equal("p2", game.PendingChoice.PlayerId);
             Assert.Equal(SectorDestinationContexts.ShipNudge, game.PendingChoice.ContextId);
+            Assert.NotNull(game.PendingChoice.Options);
+            // Via Options = legal neighbors of the draw Sector (Persephone).
+            Assert.Contains(Pelorum, game.PendingChoice.Options!);
+            Assert.DoesNotContain(Persephone, game.PendingChoice.Options!);
+        }
+
+        [Fact]
+        public void Ship_nudge_rejects_path_returning_to_origin()
+        {
+            var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);
+            var p1 = new PlayerState("p1", "Mal", Persephone, fuel: 3);
+            var game = new GameState(map, new[] { p1 })
+            {
+                Decks = NavCatalog.BuildDecks(GameData.NavCardsPath, new SystemRng(1))
+            };
+            game.PendingNavDraws.Add(new PendingNavDraw(Persephone, NavRegion.Alliance));
+            game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_nav-system-on-the-fritz"));
+
+            var resolver = new NavResolver();
+            resolver.DrawNext(game);
+            Assert.False(
+                resolver.TryResolve(
+                    game,
+                    0,
+                    out _,
+                    out var error,
+                    choice: new NavResolveChoice
+                    {
+                        ShipNudgeViaSectorId = Pelorum,
+                        ShipNudgeToSectorId = Persephone
+                    }));
+            Assert.Contains("cannot return", error ?? "", StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(Persephone, p1.SectorId);
+        }
+
+        [Fact]
+        public void EligibleShipNudgeDest_excludes_origin()
+        {
+            var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);
+            var game = new GameState(map, new[] { new PlayerState("p1", "Mal", Persephone) });
+            var dests = NavResolver.EligibleShipNudgeDestSectors(game, Persephone, Pelorum);
+            Assert.DoesNotContain(Persephone, dests);
+            Assert.NotEmpty(dests);
         }
 
         [Fact]

@@ -79,7 +79,9 @@
                         <SingleValueWidget Choice="choice"
                                            SubmitRequested="OnSubmit"
                                            MapPickEnabled="NpcMapPickEnabled"
-                                           StagedSectorId="StagedNpcSectorId" />
+                                           StagedSectorId="StagedNpcSectorId"
+                                           IsShipNudge="IsShipNudgeMapPick"
+                                           StagedViaSectorId="StagedShipNudgeViaSectorId" />
                         break;
                     case ChoiceWidgetMode.MultiValue:
                         <MultiValueWidget Choice="choice" SubmitRequested="OnSubmit" />
@@ -367,6 +369,9 @@
     /// <summary>NPC Alliance/Reaver map-click + confirm (not Full Burn hop).</summary>
     [Parameter] public bool NpcMapPickEnabled { get; set; }
     [Parameter] public string? StagedNpcSectorId { get; set; }
+    /// <summary>Nav ship-nudge two-step map pick (via then dest).</summary>
+    [Parameter] public bool IsShipNudgeMapPick { get; set; }
+    [Parameter] public string? StagedShipNudgeViaSectorId { get; set; }
 
     private string? _error;
 

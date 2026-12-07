@@ -2,12 +2,24 @@
 @using Firefly.UI.Services
 
 <div class="choice-widget">
-    @if (MapPickEnabled)
+    @if (MapPickEnabled && IsShipNudge)
+    {
+        <p class="hint">Click two highlighted sectors on the map: via, then destination.</p>
+        @if (!string.IsNullOrWhiteSpace(StagedViaSectorId))
+        {
+            <p class="staged">Via selected — click the destination (cannot return to the origin).</p>
+        }
+        else
+        {
+            <p class="hint muted">No via sector selected yet.</p>
+        }
+    }
+    else if (MapPickEnabled)
     {
         <p class="hint">Click a highlighted sector on the map, then confirm the move.</p>
         @if (!string.IsNullOrWhiteSpace(StagedSectorId))
         {
-            <p class="staged">Selected: <code>@StagedSectorId</code></p>
+            <p class="staged">Selected sector — confirm below.</p>
             <button type="button" class="option-btn primary" @onclick="SubmitStaged">
                 Confirm move
             </button>
@@ -47,6 +59,9 @@
     /// <summary>When true, use map-click staging + Confirm (NPC Alliance/Reaver destinations).</summary>
     [Parameter] public bool MapPickEnabled { get; set; }
     [Parameter] public string? StagedSectorId { get; set; }
+    /// <summary>Nav ship nudge: two sequential map clicks (no Confirm).</summary>
+    [Parameter] public bool IsShipNudge { get; set; }
+    [Parameter] public string? StagedViaSectorId { get; set; }
 
     private string _value = "";
 
