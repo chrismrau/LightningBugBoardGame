@@ -46,7 +46,8 @@ public sealed record PendingHostView(
     NavRevealView? Nav = null,
     MisbehaveRevealView? Misbehave = null,
     EncounterView? Encounter = null,
-    AlertTokensPendingView? AlertTokens = null);
+    AlertTokensPendingView? AlertTokens = null,
+    SkillCheckView? LastSkill = null);
 
 public enum PendingQueueKind
 {
@@ -79,9 +80,15 @@ public static class PendingHostBuilder
     /// <param name="navFaceUp">
     /// Session-owned face-up Nav (not on GameState). Counts as pending until resolved.
     /// </param>
-    public static PendingHostView From(GameState game, DrawnNav? navFaceUp = null)
+    /// <param name="lastSkill">
+    /// Last Nav skill roll from the session NavResolver (faces/total/band chrome).
+    /// </param>
+    public static PendingHostView From(
+        GameState game,
+        DrawnNav? navFaceUp = null,
+        SkillCheckView? lastSkill = null)
     {
-        var navView = FlyLegalBuilder.FromNav(game, navFaceUp);
+        var navView = FlyLegalBuilder.FromNav(game, navFaceUp, lastSkill);
         var misbehaveView = WorkChromeBuilder.FromPending(game);
         var hasNavPending = game.PendingNavDraws.Count > 0 || navFaceUp != null;
 
@@ -119,7 +126,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         PendingChoiceView? choice = null;
@@ -152,7 +160,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         if (game.PendingAlertSectors.Count > 0)
@@ -166,7 +175,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         if (game.PendingEncounter.HasValue)
@@ -182,7 +192,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         if (hasNavPending)
@@ -199,7 +210,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         if (game.PendingMisbehave != null)
@@ -216,7 +228,8 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         if (game.PendingGoalWork != null)
@@ -230,12 +243,13 @@ public static class PendingHostBuilder
                 navView,
                 misbehaveView,
                 encounterView,
-                alertTokensView);
+                alertTokensView,
+                lastSkill);
         }
 
         return new PendingHostView(
             true, "Pending", "Pending events", PendingQueueKind.None, null,
-            navView, misbehaveView, encounterView, alertTokensView);
+            navView, misbehaveView, encounterView, alertTokensView, lastSkill);
     }
 
     private static EncounterView? BuildEncounter(GameState game)

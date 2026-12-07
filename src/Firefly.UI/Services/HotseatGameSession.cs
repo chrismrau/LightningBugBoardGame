@@ -41,7 +41,7 @@ public sealed class HotseatGameSession : IGameSession
     private MisbehaveResolver _misbehave = null!;
     private GoalWorkAction _goals = null!;
     private BountyAction _bounty = null!;
-    private readonly IRng _rng = new SystemRng(Environment.TickCount);
+    private readonly IRng _rng;
 
     private sealed class DealStagedJob
     {
@@ -62,8 +62,9 @@ public sealed class HotseatGameSession : IGameSession
     private List<BuyStagedCard>? _buyStaging;
     private string? _buyStagingPlanet;
 
-    public HotseatGameSession()
+    public HotseatGameSession(IRng? rng = null)
     {
+        _rng = rng ?? new SystemRng(Environment.TickCount);
         _game = CreateGame(_scenarioCardId, _useBlueSun, _useBountyDeck, _useOperativesCorvette, _seatCount);
         WireEngines(_game);
     }
@@ -113,6 +114,16 @@ public sealed class HotseatGameSession : IGameSession
     public DrawnNav? NavFaceUp
     {
         get { lock (_gate) return _nav.FaceUp; }
+    }
+
+    public SkillCheckResult? LastNavSkillCheck
+    {
+        get { lock (_gate) return _nav.LastSkillCheck; }
+    }
+
+    public string? LastNavSkillBandText
+    {
+        get { lock (_gate) return _nav.LastSkillBandText; }
     }
 
     public MovementEngine Movement

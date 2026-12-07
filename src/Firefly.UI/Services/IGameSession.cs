@@ -23,6 +23,15 @@ public interface IGameSession
     /// <summary>Stateful Nav resolver (FaceUp lives here — not on GameState).</summary>
     DrawnNav? NavFaceUp { get; }
 
+    /// <summary>
+    /// Last Nav skill-test roll (faces / total) for PendingHost dice chrome.
+    /// Kernel-owned — do not re-roll for display. Cleared on the next Nav draw.
+    /// </summary>
+    SkillCheckResult? LastNavSkillCheck { get; }
+
+    /// <summary>Printed band text for <see cref="LastNavSkillCheck"/> when known.</summary>
+    string? LastNavSkillBandText { get; }
+
     /// <summary>Movement helpers for Fly legal highlights (kernel Pathfinder / range).</summary>
     MovementEngine Movement { get; }
 

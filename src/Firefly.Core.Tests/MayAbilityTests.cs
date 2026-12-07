@@ -341,6 +341,10 @@ namespace Firefly.Core.Tests
                 game, 0, out _, out var suspendError, ScriptedRng.FromDieFaces(1, 1, 1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.Contains("re-roll", suspendError, System.StringComparison.OrdinalIgnoreCase);
+            // Slice D: first roll is exposed for UI chrome without re-rolling.
+            Assert.NotNull(resolver.LastSkillCheck);
+            Assert.Equal(new[] { 1, 1, 1 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(3, resolver.LastSkillCheck.Total);
 
             Assert.True(resolver.TryResumeSkillReroll(
                 game,
@@ -350,6 +354,9 @@ namespace Firefly.Core.Tests
             Assert.Null(game.PendingChoice);
             Assert.NotNull(resolution);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
+            Assert.Same(resolution.SkillCheck, resolver.LastSkillCheck);
+            Assert.Equal(3, resolver.LastSkillCheck!.Total);
+            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
         }
     }
 }

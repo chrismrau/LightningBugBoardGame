@@ -636,6 +636,29 @@ namespace Firefly.Core.Tests
             Assert.Equal(0, resolution.FuelLost);
             Assert.Equal(4, player.Fuel);
             Assert.Single(game.PendingNavDraws);
+            // Slice D: last roll + band stay readable after FaceUp clears (until next draw).
+            Assert.Null(resolver.FaceUp);
+            Assert.Same(resolution.SkillCheck, resolver.LastSkillCheck);
+            Assert.Equal(new[] { 5, 5 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(10, resolver.LastSkillCheck.Total);
+            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
+        }
+
+        [Fact]
+        public void DrawNext_clears_previous_LastSkillCheck()
+        {
+            var (game, resolver, player) = GameWithQueuedDraws(2);
+            player.TechBonus = 2;
+            game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
+            resolver.DrawNext(game);
+            Assert.True(resolver.TryResolve(game, 0, out _, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.NotNull(resolver.LastSkillCheck);
+
+            game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_broken-down-shuttle"));
+            resolver.DrawNext(game);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
+            Assert.NotNull(resolver.FaceUp);
         }
 
         [Fact]

@@ -4,6 +4,22 @@
 @using Firefly.UI.Components.Chrome.Choices
 @using Firefly.UI.Services
 
+@* Skill-test chrome (prefs v1: faces + total + band). Shows even when Evade hides the modal. *@
+@if (Pending.LastSkill is { } skillStrip)
+{
+    <div class="skill-roll-strip" role="status" aria-label="Skill test result">
+        <span class="skill-target">@skillStrip.Skill @skillStrip.Target</span>
+        <span class="skill-arrow">→</span>
+        <span class="skill-total">rolled @skillStrip.Total</span>
+        <span class="skill-faces">(@skillStrip.FacesText)</span>
+        @if (!string.IsNullOrWhiteSpace(skillStrip.BandText))
+        {
+            <span class="skill-arrow">→</span>
+            <span class="skill-band">@skillStrip.BandText</span>
+        }
+    </div>
+}
+
 @if (Pending.HasPending)
 {
     <div class="pending-banner" role="status" data-queue="@Pending.QueueKind">
@@ -36,6 +52,10 @@
                     <span class="kind-chip">@choice.Kind</span>
                 </header>
                 <p class="prompt">@(choice.Prompt ?? "Choose an option to continue.")</p>
+                @if (Pending.LastSkill is { } skillInChoice)
+                {
+                    <p class="skill-roll-inline" aria-label="Skill test result">@skillInChoice.CompactSummary</p>
+                }
                 @if (choice.ContextFace is { } contextFace)
                 {
                     <div class="pending-face">
@@ -131,6 +151,11 @@
                                 }
                             </p>
                         </div>
+                    }
+
+                    @if (Pending.LastSkill is { } skillInNav)
+                    {
+                        <p class="skill-roll-inline" aria-label="Skill test result">@skillInNav.CompactSummary</p>
                     }
 
                     <div class="nav-options" role="list">

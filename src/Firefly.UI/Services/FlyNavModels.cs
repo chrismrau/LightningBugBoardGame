@@ -46,6 +46,52 @@ public sealed record NavOptionView(
     string Details,
     string Outcome);
 
+/// <summary>
+/// Compact skill-test chrome (prefs v1: faces + total + band).
+/// Built from kernel <see cref="SkillCheckResult"/> — never re-rolls.
+/// Example: "Talk 7 → rolled 9 (6+1+2) → Keep Flying".
+/// </summary>
+public sealed record SkillCheckView(
+    string Skill,
+    int Target,
+    IReadOnlyList<int> Faces,
+    int Total,
+    int BribeBonus,
+    int BribeDollarsPaid,
+    bool Success,
+    string? BandText)
+{
+    public string FacesText =>
+        Faces.Count == 0 ? "—" : string.Join("+", Faces);
+
+    /// <summary>Compact one-liner for PendingHost strip.</summary>
+    public string CompactSummary
+    {
+        get
+        {
+            var core = $"{Skill} {Target} → rolled {Total} ({FacesText})";
+            if (!string.IsNullOrWhiteSpace(BandText))
+                return $"{core} → {BandText.Trim()}";
+            return core;
+        }
+    }
+
+    public static SkillCheckView? From(SkillCheckResult? result, string? bandText)
+    {
+        if (result == null)
+            return null;
+        return new SkillCheckView(
+            result.Check.Skill.ToString(),
+            result.Check.Target,
+            result.Roll.Faces.ToList(),
+            result.Total,
+            result.BribeBonus,
+            result.BribeDollarsPaid,
+            result.Success,
+            bandText);
+    }
+}
+
 /// <summary>Queued / face-up Nav for the PendingHost reveal/resolve happy path.</summary>
 public sealed record NavRevealView(
     int QueuedCount,
@@ -56,7 +102,8 @@ public sealed record NavRevealView(
     string? Region,
     string? SectorId,
     IReadOnlyList<NavOptionView> Options,
-    CardFaceView? Face = null)
+    CardFaceView? Face = null,
+    SkillCheckView? LastSkill = null)
 {
     public bool NeedsReveal => QueuedCount > 0 && !HasFaceUp;
     public bool NeedsResolve => HasFaceUp;
@@ -206,7 +253,10 @@ public static class FlyLegalBuilder
             path.Count >= 2);
     }
 
-    public static NavRevealView FromNav(GameState game, DrawnNav? faceUp)
+    public static NavRevealView FromNav(
+        GameState game,
+        DrawnNav? faceUp,
+        SkillCheckView? lastSkill = null)
     {
         if (faceUp == null)
         {
@@ -218,7 +268,8 @@ public static class FlyLegalBuilder
                 null,
                 null,
                 null,
-                Array.Empty<NavOptionView>());
+                Array.Empty<NavOptionView>(),
+                LastSkill: lastSkill);
         }
 
         var options = new List<NavOptionView>(faceUp.Card.Options.Count);
@@ -241,7 +292,8 @@ public static class FlyLegalBuilder
             faceUp.Region.ToString(),
             faceUp.SectorId,
             options,
-            CardFaceBuilder.FromNav(game, faceUp.Card.Id));
+            CardFaceBuilder.FromNav(game, faceUp.Card.Id),
+            lastSkill);
     }
 }
 
