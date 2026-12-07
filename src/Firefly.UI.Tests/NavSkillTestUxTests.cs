@@ -55,27 +55,26 @@ public sealed class NavSkillTestUxTests
     }
 
     [Fact]
-    public void NavChoiceResume_SkillReroll_keep_updates_band_on_snapshot()
+    public void NavChoiceResume_SkillReroll_keep_clears_LastSkill_after_FullStop()
     {
         var session = SeedKayleeTechRerollPending();
+        // Strip visible mid-reroll (same test).
+        Assert.NotNull(session.LastNavSkillCheck);
+        Assert.Equal(3, session.LastNavSkillCheck!.Total);
+
         Assert.True(
             session.TrySubmitChoice(
                 new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Keep },
                 out var error),
             error);
 
+        // Full Stop ends the move — prefs LastSkill strip clears for the next hop/card.
         Assert.Null(session.Game.PendingChoice);
-        Assert.NotNull(session.LastNavSkillCheck);
-        Assert.Equal(3, session.LastNavSkillCheck!.Total);
-        Assert.False(string.IsNullOrWhiteSpace(session.LastNavSkillBandText));
-
-        var skill = SkillCheckView.From(session.LastNavSkillCheck, session.LastNavSkillBandText);
-        Assert.Contains("→", skill!.CompactSummary);
-        Assert.False(string.IsNullOrWhiteSpace(skill.BandText));
+        Assert.Null(session.LastNavSkillCheck);
+        Assert.Null(session.LastNavSkillBandText);
 
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
-        Assert.NotNull(snap.Pending.LastSkill);
-        Assert.Equal(skill.BandText, snap.Pending.LastSkill!.BandText);
+        Assert.Null(snap.Pending.LastSkill);
     }
 
     [Fact]

@@ -125,6 +125,10 @@ namespace Firefly.Core.Tests
             Assert.Contains("Evade", error);
             Assert.Equal(SectorDestinationContexts.Evade, game.PendingChoice!.ContextId);
             Assert.Contains(Persephone, game.PendingChoice.Options!);
+            // Same skill test still pending Evade — strip stays until the move ends.
+            Assert.NotNull(resolver.LastSkillCheck);
+            Assert.Equal(Skill.Fight, resolver.LastSkillCheck!.Check.Skill);
+            Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
 
             Assert.True(
                 resolver.TryResumeSectorDestination(
@@ -139,6 +143,8 @@ namespace Firefly.Core.Tests
             Assert.Equal(Skill.Fight, resolution.SkillCheck.Check.Skill);
             Assert.Equal(Persephone, player.SectorId);
             Assert.Empty(game.PendingNavDraws);
+            Assert.Null(resolver.LastSkillCheck);
+            Assert.Null(resolver.LastSkillBandText);
         }
 
         [Fact]
