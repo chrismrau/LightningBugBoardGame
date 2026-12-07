@@ -241,6 +241,16 @@ namespace Firefly.Core.Actions
     {
         public DrawnNav? FaceUp { get; private set; }
 
+        /// <summary>
+        /// Last skill-test roll for the current FaceUp Nav (or the card just resolved).
+        /// UI reads faces / total / band from this — do not re-roll for display.
+        /// Cleared when the next Nav card is drawn.
+        /// </summary>
+        public SkillCheckResult? LastSkillCheck { get; private set; }
+
+        /// <summary>Printed band text picked for <see cref="LastSkillCheck"/> (if any).</summary>
+        public string? LastSkillBandText { get; private set; }
+
         /// <summary>Option index waiting on <see cref="PendingChoiceKinds.NavPayOrDecline"/>.</summary>
         private int _pendingNavPayOptionIndex = -1;
         private NavResolveChoice? _pendingNavPayResolveChoice;
@@ -311,8 +321,24 @@ namespace Firefly.Core.Actions
             var pending = game.PendingNavDraws[0];
             game.PendingNavDraws.RemoveAt(0);
             var card = game.Decks.For(pending.Region).Draw();
+            ClearLastSkill();
             FaceUp = new DrawnNav(card, pending.Region, pending.SectorId);
             return FaceUp;
+        }
+
+        private void RememberSkill(SkillCheckResult? check, string? bandText = null, bool setBand = false)
+        {
+            if (check == null)
+                return;
+            LastSkillCheck = check;
+            if (setBand)
+                LastSkillBandText = bandText;
+        }
+
+        private void ClearLastSkill()
+        {
+            LastSkillCheck = null;
+            LastSkillBandText = null;
         }
 
         /// <summary>
@@ -554,6 +580,7 @@ namespace Firefly.Core.Actions
                 bandText = _frozenBandText;
                 bandEffects = _frozenBandEffects;
                 outcome = _frozenOutcome;
+                RememberSkill(check, bandText, setBand: true);
             }
             else if (!TryResolveOptionSkillCheck(
                 game,
@@ -2476,6 +2503,7 @@ namespace Firefly.Core.Actions
                 _pendingRerollResult = null;
                 _pendingRerollOptionIndex = -1;
                 _pendingRerollResolveChoice = null;
+                RememberSkill(check);
             }
             else if (_pendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
             {
@@ -2485,6 +2513,7 @@ namespace Firefly.Core.Actions
                         game, AbilityContext.Flying)
                     : _pendingRerollResult;
                 _pendingRerollResult = null;
+                RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsDiscardToRerollChoice(
                         game, player, check.Check.Skill, choice?.SkillCheck))
@@ -2516,6 +2545,8 @@ namespace Firefly.Core.Actions
                     game,
                     AbilityContext.Flying))
                     return false;
+
+                RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsSkillRerollChoice(
                         player, skillCheck.Skill, choice?.SkillCheck))
@@ -2574,6 +2605,8 @@ namespace Firefly.Core.Actions
                 bandText = SkillCheck.BandText(option.Details, check!.Total);
                 bandEffects = WrapSharedAsNav(ParseSharedEffectsFromText(bandText));
             }
+
+            RememberSkill(check, bandText, setBand: true);
 
             // Director's Cut Kalidasa Nested Skill Tests: outer fail band is itself a Skill Test.
             if (!string.IsNullOrWhiteSpace(bandText) && IsNestedSkillTreeStub(bandText))
@@ -2674,6 +2707,7 @@ namespace Firefly.Core.Actions
                 _pendingRerollResult = null;
                 _pendingRerollOptionIndex = -1;
                 _pendingRerollResolveChoice = null;
+                RememberSkill(check);
             }
             else if (_pendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
             {
@@ -2683,6 +2717,7 @@ namespace Firefly.Core.Actions
                         game, AbilityContext.Flying)
                     : _pendingRerollResult;
                 _pendingRerollResult = null;
+                RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsDiscardToRerollChoice(
                         game, player, check.Check.Skill, choice?.SkillCheck))
@@ -2718,6 +2753,8 @@ namespace Firefly.Core.Actions
                     _nestedSkillTreeDetails = null;
                     return false;
                 }
+
+                RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsSkillRerollChoice(
                         player, nestedSkill.Skill, choice?.SkillCheck))
@@ -2765,6 +2802,7 @@ namespace Firefly.Core.Actions
             bandText = SkillCheck.BandText(nestedDetails, check!.Total);
             bandEffects = WrapSharedAsNav(ParseSharedEffectsFromText(bandText));
             outcome = SkillCheck.OutcomeFor(nestedDetails, check.Success);
+            RememberSkill(check, bandText, setBand: true);
             _nestedSkillTreeDetails = null;
             return true;
         }

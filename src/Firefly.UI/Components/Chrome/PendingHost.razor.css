@@ -237,3 +237,54 @@
     font-size: 0.78rem;
     color: #f0c36a;
 }
+
+/* Slice D — skill-test chrome (faces + total + band). */
+.skill-roll-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.55rem;
+    padding: 0.4rem 1rem;
+    background: linear-gradient(90deg, rgba(28, 52, 42, 0.94), rgba(18, 28, 36, 0.9));
+    border-bottom: 1px solid rgba(120, 210, 150, 0.28);
+    color: #d8f0e0;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 0.88rem;
+    animation: pending-in 180ms ease-out;
+}
+
+.skill-roll-strip .skill-target {
+    font-weight: 600;
+    color: #9fd4ff;
+}
+
+.skill-roll-strip .skill-total {
+    font-weight: 600;
+    color: #ffe2a8;
+}
+
+.skill-roll-strip .skill-faces {
+    font-family: ui-monospace, monospace;
+    font-size: 0.82rem;
+    color: #b8c8d8;
+}
+
+.skill-roll-strip .skill-band {
+    color: #c9f0b8;
+}
+
+.skill-roll-strip .skill-arrow,
+.skill-roll-inline .skill-arrow {
+    opacity: 0.65;
+}
+
+.skill-roll-inline {
+    margin: 0 0 0.75rem;
+    padding: 0.4rem 0.55rem;
+    border-radius: 4px;
+    border: 1px solid rgba(120, 210, 150, 0.28);
+    background: rgba(20, 40, 32, 0.85);
+    color: #d8f0e0;
+    font-size: 0.86rem;
+    line-height: 1.35;
+}

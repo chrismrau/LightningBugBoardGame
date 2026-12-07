@@ -131,7 +131,8 @@ public sealed class PlayViewSnapshot
         }
 
         var navFaceUp = session.NavFaceUp;
-        var pending = PendingHostBuilder.From(game, navFaceUp);
+        var lastSkill = SkillCheckView.From(session.LastNavSkillCheck, session.LastNavSkillBandText);
+        var pending = PendingHostBuilder.From(game, navFaceUp, lastSkill);
         // Face-up Nav is session-owned; treat it like HasPendingEvents for chrome.
         var hasPending = game.HasPendingEvents || navFaceUp != null;
 

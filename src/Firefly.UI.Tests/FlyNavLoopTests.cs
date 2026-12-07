@@ -65,6 +65,11 @@ public sealed class FlyNavLoopTests
         var queued = session.Game.PendingNavDraws.Count;
         Assert.True(queued >= 1);
 
+        // Pin a no-requirement Keep Flying card so random deck order cannot fail resolve.
+        // Option 1 = Scanned & Tagged (no Pilot gate).
+        session.Game.Decks!.Alliance.PlaceOnTop(
+            session.Game.Decks.Catalog.Get("nav_alliance-spy-satellite"));
+
         Assert.True(session.TryDrawNav(out var drawError), drawError);
         Assert.NotNull(session.NavFaceUp);
         Assert.Equal(queued - 1, session.Game.PendingNavDraws.Count);
@@ -74,8 +79,8 @@ public sealed class FlyNavLoopTests
         Assert.True(faceUpPending.Nav!.NeedsResolve);
         Assert.NotEmpty(faceUpPending.Nav.Options);
 
-        // Resolve option 0; may suspend into PendingChoice (exotic) or clear FaceUp.
-        Assert.True(session.TryResolveNavOption(0, out var resolveError), resolveError);
+        // Resolve option 1; may suspend into PendingChoice (exotic) or clear FaceUp.
+        Assert.True(session.TryResolveNavOption(1, out var resolveError), resolveError);
 
         if (session.Game.PendingChoice != null)
         {
