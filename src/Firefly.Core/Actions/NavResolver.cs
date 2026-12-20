@@ -136,21 +136,26 @@ namespace Firefly.Core.Actions
         /// </summary>
         public string? MagGrapplerUpgradeId { get; set; }
         /// <summary>
-        /// Buy-on-the-go Opportunity purchases (Rogue Trader / Freighter Convoy). "You may" — zeros skip.
+        /// Buy-on-the-go Opportunity purchases (Rogue Trader / Freighter Convoy).
+        /// Negative = unset (interactive "You may" suspends with Decline). Zero after Decline = buy none.
         /// </summary>
-        public int BuyFuel { get; set; }
-        public int BuyParts { get; set; }
-        public int BuyCargo { get; set; }
-        public int BuyContraband { get; set; }
+        public int BuyFuel { get; set; } = -1;
+        public int BuyParts { get; set; } = -1;
+        public int BuyCargo { get; set; } = -1;
+        public int BuyContraband { get; set; } = -1;
         /// <summary>
         /// Outbound Colonists: sell up to N Parts at the printed price.
+        /// Negative = unset ("You may" suspends with Decline). Zero after Decline = sell none.
         /// </summary>
-        public int SellParts { get; set; }
+        public int SellParts { get; set; } = -1;
         /// <summary>
         /// Discard-pile grab: planet Supply discard (optional when "any") and card id to take.
+        /// Null id suspends <see cref="PendingChoiceKinds.NavDiscardGrab"/> when legal cards exist.
         /// </summary>
         public string? TakeFromDiscardPlanet { get; set; }
         public string? TakeFromDiscardCardId { get; set; }
+        /// <summary>Optional discard grab declined ("You may take…").</summary>
+        public bool DeclineDiscardGrab { get; set; }
         /// <summary>
         /// Nav System on the Fritz: player-to-the-right 2-Sector path (via then destination).
         /// Origin is the Nav draw Sector. Null → <see cref="PendingChoiceKinds.SectorDestination"/>.
@@ -212,8 +217,9 @@ namespace Firefly.Core.Actions
     /// Warrant Issued, stash-aware Customs seizure) apply when printed outside skill bands.
     /// Option-level Salvage Loads (Cargo / Contraband / Parts / Goods / Fuel) pack via HoldSpace
     /// when printed outside skill bands; skill-band Loads stay band-only.
-    /// Opportunity buy-on-the-go / discard-pile grabs / Fly range bonuses / ship nudge apply from
-    /// printed option (and skill-band discard grabs) via thin <see cref="NavResolveChoice"/> hooks.
+    /// Opportunity buy-on-the-go / sell Parts / discard-pile grabs apply from printed option
+    /// (and skill-band discard grabs). Unset thin hooks suspend PendingChoice; "You may" always
+    /// offers Decline.
     /// Option Requires / Spend costs (Parts, Fuel, Cargo, crew keywords, Solid, Moral Crew, …)
     /// are enforced before applying flight outcomes; unmet gates fail closed.
     /// Printed pay-vs-decline (Spend … to Keep Flying. Otherwise, Full Stop) suspends via
@@ -292,6 +298,12 @@ namespace Firefly.Core.Actions
         private bool _resumingDiscardShipUpgrade;
         private int _pendingDiscardShipUpgradeOptionIndex = -1;
         private NavResolveChoice? _pendingDiscardShipUpgradeResolveChoice;
+        private bool _resumingDiscardGrab;
+        private int _pendingDiscardGrabOptionIndex = -1;
+        private NavResolveChoice? _pendingDiscardGrabResolveChoice;
+        private bool _resumingSellParts;
+        private int _pendingSellPartsOptionIndex = -1;
+        private NavResolveChoice? _pendingSellPartsResolveChoice;
         /// <summary>
         /// Outer Talk/Negotiate finished; Nested Skill Test (Fight …) in progress / awaiting reroll.
         /// Director's Cut Kalidasa Nested Skill Tests.
@@ -380,7 +392,9 @@ namespace Firefly.Core.Actions
                 && !_resumingSectorDestination
                 && !_resumingGoodsMix
                 && !_resumingFakeIdSalvage
-                && !_resumingDiscardShipUpgrade)
+                && !_resumingDiscardShipUpgrade
+                && !_resumingDiscardGrab
+                && !_resumingSellParts)
             {
                 error = "Resolve the pending choice before continuing Nav.";
                 return false;
@@ -709,6 +723,45 @@ namespace Firefly.Core.Actions
             {
                 choice ??= new NavResolveChoice();
                 choice.UseFakeIdSalvage = false;
+            }
+
+            var grabText = check != null && !string.IsNullOrWhiteSpace(bandText)
+                ? bandText
+                : option.Details;
+            if (NeedsDiscardGrabChoice(game, player, grabText, choice, out var grabPrompt))
+            {
+                if (check != null)
+                {
+                    _frozenSkillReady = true;
+                    _frozenSkillCheck = check;
+                    _frozenBandText = bandText;
+                    _frozenBandEffects = bandEffects;
+                    _frozenOutcome = outcome;
+                }
+                if (!TrySuspendDiscardGrab(game, optionIndex, choice, grabText, grabPrompt, out error))
+                {
+                    if (check != null)
+                        ClearFrozenKillSkill();
+                    return false;
+                }
+                error = grabPrompt;
+                return false;
+            }
+
+            if (NeedsBuyOnTheGoChoice(option.Details, choice, out var buyPrompt, out var buyContext))
+            {
+                if (!TrySuspendGoodsMix(game, optionIndex, choice, buyContext, buyPrompt, out error))
+                    return false;
+                error = buyPrompt;
+                return false;
+            }
+
+            if (NeedsSellPartsChoice(player, option.Details, choice, out var sellPrompt, out var sellOptions))
+            {
+                if (!TrySuspendSellParts(game, optionIndex, choice, sellPrompt, sellOptions, out error))
+                    return false;
+                error = sellPrompt;
+                return false;
             }
 
             if (NeedsSectorDestinationChoice(
@@ -1062,6 +1115,16 @@ namespace Firefly.Core.Actions
             // Director's Cut Keep Flying: may move again up to Drive Core max Range.
             if (!stopped)
                 FlyAction.TryOfferFullBurnHopChoice(game, out _);
+
+            if (game.PendingChoice != null
+                && string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.MagGrapplerUpgrade,
+                    StringComparison.Ordinal))
+            {
+                error = game.PendingChoice.Prompt;
+                return false;
+            }
 
             resolution = new NavResolution(
                 drawn,
@@ -1833,6 +1896,11 @@ namespace Firefly.Core.Actions
             out string? error)
         {
             error = null;
+            if (GoodsMixContexts.TryParseOpportunityBuy(contextId, out var sellsContraband))
+            {
+                return TryMergeOpportunityBuySubmission(sellsContraband, submission, choice, out error);
+            }
+
             if (submission.Values == null || submission.Values.Count < 2)
             {
                 error = "Goods mix requires Values counts.";
@@ -1892,6 +1960,62 @@ namespace Firefly.Core.Actions
 
             error = "Unknown Goods mix context.";
             return false;
+        }
+
+        private static bool TryMergeOpportunityBuySubmission(
+            bool sellsContraband,
+            ChoiceSubmission submission,
+            NavResolveChoice choice,
+            out string? error)
+        {
+            error = null;
+            var declined = submission.Accepted == false
+                || string.Equals(
+                    submission.SelectedOptionId,
+                    NavDiscardGrabOptions.Decline,
+                    StringComparison.OrdinalIgnoreCase)
+                || string.Equals(submission.Value, NavDiscardGrabOptions.Decline, StringComparison.OrdinalIgnoreCase);
+            if (declined)
+            {
+                choice.BuyFuel = 0;
+                choice.BuyParts = 0;
+                choice.BuyCargo = 0;
+                choice.BuyContraband = 0;
+                return true;
+            }
+
+            if (submission.Values == null || submission.Values.Count < 4
+                || !int.TryParse(submission.Values[0], out var fuel)
+                || !int.TryParse(submission.Values[1], out var parts)
+                || !int.TryParse(submission.Values[2], out var cargo)
+                || !int.TryParse(submission.Values[3], out var contra))
+            {
+                error = "Opportunity buy Values must be fuel, parts, cargo, contraband counts.";
+                return false;
+            }
+
+            if (fuel < 0 || parts < 0 || cargo < 0 || contra < 0)
+            {
+                error = "Opportunity buy counts cannot be negative.";
+                return false;
+            }
+
+            if (sellsContraband && cargo > 0)
+            {
+                error = "Rogue Trader does not sell Cargo.";
+                return false;
+            }
+            if (!sellsContraband && contra > 0)
+            {
+                error = "Freighter Convoy does not sell Contraband.";
+                return false;
+            }
+
+            choice.BuyFuel = fuel;
+            choice.BuyParts = parts;
+            choice.BuyCargo = cargo;
+            choice.BuyContraband = contra;
+            return true;
         }
 
         /// <summary>
@@ -4660,6 +4784,152 @@ namespace Firefly.Core.Actions
             }
         }
 
+        /// <summary>
+        /// Resume after <see cref="PendingChoiceKinds.NavDiscardGrab"/>.
+        /// FAQ 4.1: Drive Cores are not Ship Upgrades — Options never include cores.
+        /// </summary>
+        public bool TryResumeDiscardGrab(
+            GameState game,
+            ChoiceSubmission submission,
+            out NavResolution? resolution,
+            out string? error,
+            IRng? rng = null)
+        {
+            resolution = null;
+            error = null;
+            if (FaceUp == null)
+            {
+                error = "No Nav card is face up.";
+                return false;
+            }
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.NavDiscardGrab,
+                    StringComparison.Ordinal))
+            {
+                error = "No discard-pile grab choice is pending.";
+                return false;
+            }
+
+            var optionIndex = _pendingDiscardGrabOptionIndex;
+            if (optionIndex < 0)
+            {
+                error = "Discard-pile grab context is missing the option index.";
+                return false;
+            }
+
+            var selected = submission.SelectedOptionId ?? submission.Value;
+            if (string.IsNullOrWhiteSpace(selected)
+                || game.PendingChoice.Options == null
+                || !ContainsOption(game.PendingChoice.Options, selected!))
+            {
+                error = "Choose a legal discard-pile card, or Decline.";
+                return false;
+            }
+
+            if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
+                return false;
+
+            var choice = _pendingDiscardGrabResolveChoice ?? new NavResolveChoice();
+            if (string.Equals(selected, NavDiscardGrabOptions.Decline, StringComparison.OrdinalIgnoreCase))
+            {
+                choice.DeclineDiscardGrab = true;
+                choice.TakeFromDiscardCardId = null;
+            }
+            else
+            {
+                choice.TakeFromDiscardCardId = selected;
+                choice.DeclineDiscardGrab = false;
+            }
+
+            _pendingDiscardGrabOptionIndex = -1;
+            _pendingDiscardGrabResolveChoice = null;
+            _resumingDiscardGrab = true;
+            _resumingKillVictims = _frozenSkillReady;
+            try
+            {
+                return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
+            }
+            finally
+            {
+                _resumingDiscardGrab = false;
+                _resumingKillVictims = false;
+            }
+        }
+
+        /// <summary>
+        /// Resume after <see cref="PendingChoiceKinds.NavSellParts"/>.
+        /// Printed: "You may sell up to 3 Parts for $500 per Part."
+        /// </summary>
+        public bool TryResumeSellParts(
+            GameState game,
+            ChoiceSubmission submission,
+            out NavResolution? resolution,
+            out string? error,
+            IRng? rng = null)
+        {
+            resolution = null;
+            error = null;
+            if (FaceUp == null)
+            {
+                error = "No Nav card is face up.";
+                return false;
+            }
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.NavSellParts,
+                    StringComparison.Ordinal))
+            {
+                error = "No sell-Parts choice is pending.";
+                return false;
+            }
+
+            var optionIndex = _pendingSellPartsOptionIndex;
+            if (optionIndex < 0)
+            {
+                error = "Sell Parts context is missing the option index.";
+                return false;
+            }
+
+            var selected = submission.SelectedOptionId ?? submission.Value;
+            if (string.IsNullOrWhiteSpace(selected)
+                || game.PendingChoice.Options == null
+                || !ContainsOption(game.PendingChoice.Options, selected!))
+            {
+                error = "Choose how many Parts to sell, or Decline.";
+                return false;
+            }
+
+            int sell;
+            if (string.Equals(selected, NavSellPartsOptions.Decline, StringComparison.OrdinalIgnoreCase))
+                sell = 0;
+            else if (!int.TryParse(selected, out sell) || sell < 0)
+            {
+                error = "Sell Parts choice must be Decline or a count.";
+                return false;
+            }
+
+            if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
+                return false;
+
+            var choice = _pendingSellPartsResolveChoice ?? new NavResolveChoice();
+            choice.SellParts = sell;
+
+            _pendingSellPartsOptionIndex = -1;
+            _pendingSellPartsResolveChoice = null;
+            _resumingSellParts = true;
+            try
+            {
+                return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
+            }
+            finally
+            {
+                _resumingSellParts = false;
+            }
+        }
+
         private static bool ContainsOption(IReadOnlyList<string> options, string id)
         {
             foreach (var option in options)
@@ -5070,6 +5340,169 @@ namespace Firefly.Core.Actions
             @"\+(\d+) to Ship's Range this turn",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        private static bool BuyOnTheGoSpecified(NavResolveChoice? choice) =>
+            choice != null
+            && (choice.BuyFuel >= 0
+                || choice.BuyParts >= 0
+                || choice.BuyCargo >= 0
+                || choice.BuyContraband >= 0);
+
+        private static bool NeedsBuyOnTheGoChoice(
+            string? details,
+            NavResolveChoice? choice,
+            out string prompt,
+            out string contextId)
+        {
+            prompt = "";
+            contextId = "";
+            var text = details ?? "";
+            var contra = BuyFuelPartsContra.Match(text);
+            var cargo = BuyFuelPartsCargo.Match(text);
+            if (!contra.Success && !cargo.Success)
+                return false;
+            if (BuyOnTheGoSpecified(choice))
+                return false;
+            var sellsContraband = contra.Success;
+            contextId = GoodsMixContexts.OpportunityBuy(sellsContraband);
+            prompt = sellsContraband
+                ? "You may buy Fuel, Parts, or Contraband — choose amounts, or Decline."
+                : "You may purchase Fuel, Parts, or Cargo — choose amounts, or Decline.";
+            return true;
+        }
+
+        private bool TrySuspendSellParts(
+            GameState game,
+            int optionIndex,
+            NavResolveChoice? choice,
+            string prompt,
+            IReadOnlyList<string> options,
+            out string? error)
+        {
+            var pending = new PendingChoice(
+                game.CurrentPlayer.Id,
+                PendingChoiceKinds.NavSellParts,
+                contextId: FaceUp?.Card.Id,
+                options: options,
+                prompt: prompt);
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _pendingSellPartsOptionIndex = optionIndex;
+            _pendingSellPartsResolveChoice = choice;
+            return true;
+        }
+
+        private static bool NeedsSellPartsChoice(
+            PlayerState player,
+            string? details,
+            NavResolveChoice? choice,
+            out string prompt,
+            out IReadOnlyList<string> options)
+        {
+            prompt = "";
+            options = Array.Empty<string>();
+            var match = SellPartsUpTo.Match(details ?? "");
+            if (!match.Success)
+                return false;
+            if (choice != null && choice.SellParts >= 0)
+                return false;
+            var cap = int.Parse(match.Groups[1].Value);
+            var maxSell = System.Math.Min(cap, System.Math.Max(0, player.Parts));
+            var list = new List<string> { NavSellPartsOptions.Decline };
+            for (var n = 1; n <= maxSell; n++)
+                list.Add(n.ToString());
+            options = list;
+            prompt = "You may sell Parts — choose a count, or Decline.";
+            return true;
+        }
+
+        private bool TrySuspendDiscardGrab(
+            GameState game,
+            int optionIndex,
+            NavResolveChoice? choice,
+            string? text,
+            string prompt,
+            out string? error)
+        {
+            var kind = ParseDiscardGrab(text ?? "", out var planetHint);
+            var options = new List<string>(ListLegalDiscardGrabIds(game, game.CurrentPlayer, kind, planetHint));
+            if (IsOptionalDiscardGrab(text ?? ""))
+                options.Insert(0, NavDiscardGrabOptions.Decline);
+            var pending = new PendingChoice(
+                game.CurrentPlayer.Id,
+                PendingChoiceKinds.NavDiscardGrab,
+                contextId: FaceUp?.Card.Id,
+                options: options,
+                prompt: prompt);
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _pendingDiscardGrabOptionIndex = optionIndex;
+            _pendingDiscardGrabResolveChoice = choice;
+            return true;
+        }
+
+        private static bool NeedsDiscardGrabChoice(
+            GameState game,
+            PlayerState player,
+            string? text,
+            NavResolveChoice? choice,
+            out string prompt)
+        {
+            prompt = "";
+            var details = text ?? "";
+            if (choice?.DeclineDiscardGrab == true)
+                return false;
+            if (!string.IsNullOrWhiteSpace(choice?.TakeFromDiscardCardId))
+                return false;
+            var kind = ParseDiscardGrab(details, out var planetHint);
+            if (kind == DiscardGrabKind.None)
+                return false;
+            var legal = ListLegalDiscardGrabIds(game, player, kind, planetHint);
+            if (legal.Count == 0)
+                return false;
+            prompt = IsOptionalDiscardGrab(details)
+                ? "You may take a card from a discard pile — choose one, or Decline."
+                : "Take 1 card from a discard pile.";
+            return true;
+        }
+
+        private static bool IsOptionalDiscardGrab(string text) =>
+            Contains(text, "You may");
+
+        private static IReadOnlyList<string> ListLegalDiscardGrabIds(
+            GameState game,
+            PlayerState player,
+            DiscardGrabKind kind,
+            string? planetHint)
+        {
+            var ids = new List<string>();
+            if (game.SupplyDecks == null || kind == DiscardGrabKind.None)
+                return ids;
+            IEnumerable<SupplyMarket> markets = game.SupplyDecks.Markets;
+            if (!string.IsNullOrWhiteSpace(planetHint)
+                && game.SupplyDecks.TryGet(planetHint!, out var one))
+                markets = new[] { one };
+
+            foreach (var market in markets)
+            {
+                foreach (var card in market.Discard)
+                {
+                    if (kind == DiscardGrabKind.CryBaby
+                        && !string.Equals(card.Name, "Cry Baby", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if ((kind == DiscardGrabKind.CrewAny || kind == DiscardGrabKind.CrewPlanet)
+                        && card.Kind != SupplyKind.Crew)
+                        continue;
+                    if (kind == DiscardGrabKind.UpgradeAny && card.Kind != SupplyKind.ShipUpgrade)
+                        continue;
+                    if (!CanReceiveDiscardCard(game, player, card, market.Planet, out _))
+                        continue;
+                    if (!ids.Exists(id => string.Equals(id, card.Id, StringComparison.OrdinalIgnoreCase)))
+                        ids.Add(card.Id);
+                }
+            }
+            return ids;
+        }
+
         private static bool CanApplyBuyOnTheGo(
             PlayerState player,
             string text,
@@ -5105,10 +5538,10 @@ namespace Firefly.Core.Actions
             if (!contra.Success && !cargo.Success)
                 return true;
 
-            buyFuel = System.Math.Max(0, choice?.BuyFuel ?? 0);
-            buyParts = System.Math.Max(0, choice?.BuyParts ?? 0);
-            buyCargo = System.Math.Max(0, choice?.BuyCargo ?? 0);
-            buyContra = System.Math.Max(0, choice?.BuyContraband ?? 0);
+            buyFuel = choice == null || choice.BuyFuel < 0 ? 0 : choice.BuyFuel;
+            buyParts = choice == null || choice.BuyParts < 0 ? 0 : choice.BuyParts;
+            buyCargo = choice == null || choice.BuyCargo < 0 ? 0 : choice.BuyCargo;
+            buyContra = choice == null || choice.BuyContraband < 0 ? 0 : choice.BuyContraband;
 
             int fuelPrice;
             int partsPrice;
@@ -5205,7 +5638,7 @@ namespace Firefly.Core.Actions
             if (!match.Success)
                 return true;
             var cap = int.Parse(match.Groups[1].Value);
-            var sell = System.Math.Max(0, choice?.SellParts ?? 0);
+            var sell = choice == null || choice.SellParts < 0 ? 0 : choice.SellParts;
             if (sell > cap)
             {
                 error = $"May sell at most {cap} Parts.";
@@ -5225,7 +5658,7 @@ namespace Firefly.Core.Actions
             if (!match.Success)
                 return;
             var price = int.Parse(match.Groups[2].Value);
-            var sell = System.Math.Max(0, choice?.SellParts ?? 0);
+            var sell = choice == null || choice.SellParts < 0 ? 0 : choice.SellParts;
             if (sell <= 0)
                 return;
             player.Parts -= sell;
@@ -5278,14 +5711,17 @@ namespace Firefly.Core.Actions
             if (kind == DiscardGrabKind.None)
                 return true;
 
+            if (choice?.DeclineDiscardGrab == true)
+                return true;
+
             var cardId = choice?.TakeFromDiscardCardId;
             if (string.IsNullOrWhiteSpace(cardId))
             {
-                // Optional grabs ("You may" / "If you have space") may skip.
-                if (optional || Contains(text, "You may") || Contains(text, "If you have space"))
-                    return true;
-                // Printed Take with nothing available: skip rather than invent a card.
+                // Unset id: PendingChoice suspends when legal cards exist. No cards → skip.
                 if (!AnyMatchingDiscardAvailable(game, kind, planetHint))
+                    return true;
+                var legal = ListLegalDiscardGrabIds(game, player, kind, planetHint);
+                if (legal.Count == 0)
                     return true;
                 error = "Discard-pile grab requires TakeFromDiscardCardId.";
                 return false;
@@ -5349,6 +5785,8 @@ namespace Firefly.Core.Actions
         {
             var kind = ParseDiscardGrab(text, out var planetHint);
             if (kind == DiscardGrabKind.None)
+                return;
+            if (choice?.DeclineDiscardGrab == true)
                 return;
             var cardId = choice?.TakeFromDiscardCardId;
             if (string.IsNullOrWhiteSpace(cardId))

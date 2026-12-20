@@ -354,6 +354,10 @@ public static class NavChoiceResume
                     return ReaverContact.TryResumeEvade(game, submission, rng, out _, out error);
             }
 
+            // Mag-Grappler after Salvage finishes Nav first; FaceUp is already clear.
+            if (string.Equals(kind, PendingChoiceKinds.MagGrapplerUpgrade, StringComparison.Ordinal))
+                return MagGrapplerAction.TryResumeUpgradePick(game, submission, out _, out error);
+
             // Non-Nav PendingChoice (P2 smoke / other actions) — clear via kernel only.
             return game.TrySubmitChoice(
                 game.PendingChoice!.PlayerId,
@@ -400,6 +404,15 @@ public static class NavChoiceResume
 
         if (string.Equals(kind, PendingChoiceKinds.DiscardShipUpgrade, StringComparison.Ordinal))
             return nav.TryResumeDiscardShipUpgrade(game, submission, out _, out error, rng);
+
+        if (string.Equals(kind, PendingChoiceKinds.NavDiscardGrab, StringComparison.Ordinal))
+            return nav.TryResumeDiscardGrab(game, submission, out _, out error, rng);
+
+        if (string.Equals(kind, PendingChoiceKinds.NavSellParts, StringComparison.Ordinal))
+            return nav.TryResumeSellParts(game, submission, out _, out error, rng);
+
+        if (string.Equals(kind, PendingChoiceKinds.MagGrapplerUpgrade, StringComparison.Ordinal))
+            return MagGrapplerAction.TryResumeUpgradePick(game, submission, out _, out error);
 
         // Unknown Nav-tied kind: document as gap — clear choice only so the host unblocks;
         // FaceUp remains for a later resolve attempt.

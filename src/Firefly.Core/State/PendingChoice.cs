@@ -253,6 +253,30 @@ namespace Firefly.Core.State
         /// discard pile. Options = upgrade card ids; <see cref="ChoiceSubmission.SelectedOptionId"/>.
         /// </summary>
         public const string MagGrapplerUpgrade = "mag-grappler-upgrade";
+        /// <summary>
+        /// Nav discard-pile grab (Cry Baby / Crew / Ship Upgrade). Options = legal card ids,
+        /// plus <see cref="NavDiscardGrabOptions.Decline"/> when the printed text is "You may".
+        /// <see cref="ChoiceSubmission.SelectedOptionId"/> = card id or decline.
+        /// </summary>
+        public const string NavDiscardGrab = "nav-discard-grab";
+        /// <summary>
+        /// Outbound Colonists: "You may sell up to 3 Parts". Options = decline plus sell counts.
+        /// <see cref="ChoiceSubmission.SelectedOptionId"/> = <see cref="NavSellPartsOptions.Decline"/>
+        /// or a count string.
+        /// </summary>
+        public const string NavSellParts = "nav-sell-parts";
+    }
+
+    /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavDiscardGrab"/>.</summary>
+    public static class NavDiscardGrabOptions
+    {
+        public const string Decline = "decline";
+    }
+
+    /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavSellParts"/>.</summary>
+    public static class NavSellPartsOptions
+    {
+        public const string Decline = "decline";
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.GoalPayOrBotch"/>.</summary>
@@ -305,11 +329,19 @@ namespace Firefly.Core.State
         public const string SeizePrefix = "seize:";
         public const string LosePrefix = "lose:";
         public const string StashKeepPrefix = "stash-keep:";
+        /// <summary>
+        /// Rogue Trader / Freighter Convoy buy-on-the-go.
+        /// Values = fuel, parts, cargo, contraband counts. Decline via Accepted=false
+        /// or SelectedOptionId <c>decline</c>.
+        /// </summary>
+        public const string OpportunityBuyPrefix = "opportunity-buy:";
 
         public static string Load(int count) => LoadPrefix + count;
         public static string Seize(int count) => SeizePrefix + count;
         public static string Lose(int count) => LosePrefix + count;
         public static string StashKeep(int keepTotal) => StashKeepPrefix + keepTotal;
+        public static string OpportunityBuy(bool sellsContraband) =>
+            OpportunityBuyPrefix + (sellsContraband ? "contraband" : "cargo");
 
         public static bool TryParseLoad(string? contextId, out int count) =>
             TryParseCount(contextId, LoadPrefix, out count);
@@ -322,6 +354,21 @@ namespace Firefly.Core.State
 
         public static bool TryParseStashKeep(string? contextId, out int keepTotal) =>
             TryParseCount(contextId, StashKeepPrefix, out keepTotal);
+
+        public static bool TryParseOpportunityBuy(string? contextId, out bool sellsContraband)
+        {
+            sellsContraband = false;
+            if (string.IsNullOrWhiteSpace(contextId)
+                || !contextId.StartsWith(OpportunityBuyPrefix, StringComparison.Ordinal))
+                return false;
+            var tail = contextId.Substring(OpportunityBuyPrefix.Length);
+            if (string.Equals(tail, "contraband", StringComparison.Ordinal))
+            {
+                sellsContraband = true;
+                return true;
+            }
+            return string.Equals(tail, "cargo", StringComparison.Ordinal);
+        }
 
         private static bool TryParseCount(string? contextId, string prefix, out int count)
         {
