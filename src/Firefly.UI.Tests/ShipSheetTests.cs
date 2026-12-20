@@ -10,6 +10,21 @@ namespace Firefly.UI.Tests;
 public sealed class ShipSheetTests
 {
     [Fact]
+    public void Session_can_assign_onboard_gear_to_crew()
+    {
+        // FAQ 4.1 p.2: carried Gear Skill Points count; Onboard Gear does not.
+        var session = new HotseatGameSession();
+        var player = session.Game.CurrentPlayer;
+        player.Gear.Add("gear_kaylees-reprogrammer");
+        Assert.Equal(0, player.TechBonus);
+        Assert.True(session.TryAssignGear(
+            "gear_kaylees-reprogrammer", player.Roster.Leader!.Id, out var error), error);
+        Assert.Equal(2, player.TechBonus);
+        Assert.True(session.TryUnassignGear("gear_kaylees-reprogrammer", out error), error);
+        Assert.Equal(0, player.TechBonus);
+    }
+
+    [Fact]
     public void Smoke_setup_sheet_shows_Serenity_hold_crew_cash()
     {
         var session = new HotseatGameSession();

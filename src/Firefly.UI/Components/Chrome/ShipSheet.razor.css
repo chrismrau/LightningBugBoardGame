@@ -474,6 +474,13 @@
     background: rgba(10, 14, 22, 0.6);
 }
 
+.gear-assign,
+.gear-stow {
+    pointer-events: auto;
+    font-size: 0.72rem;
+    margin-left: 0.35rem;
+}
+
 .onboard-gear {
     margin-top: 0.65rem;
 }

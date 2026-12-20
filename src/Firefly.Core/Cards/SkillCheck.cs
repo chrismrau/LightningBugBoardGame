@@ -120,11 +120,14 @@ namespace Firefly.Core.Cards
         }
 
         /// <summary>
-        /// Dice count for this test. Kosherized Fights use crew Fight plus FAQ exceptions
+        /// Available Skill Points for this test (Director's Cut p.14 / GF9 p.5:
+        /// "roll a die and add all your available Skill Points of the appropriate type").
+        /// Kept as <c>DiceCount</c> because existing callers treat this as the skill addend.
+        /// Kosherized Fights use crew Fight plus FAQ exceptions
         /// (Lund carried Gear; Holdout/Vector <c>useInKosherized</c>; Bourne Border skillAddend)
         /// and exclude ordinary Gear Fight Skill (GF9 / Director's Cut / FAQ 4.1).
         /// When <paramref name="job"/> is Illegal and Lawmen are present, they stay onboard (PBH)
-        /// and do not add dice; otherwise the normal roster + bonus path is used.
+        /// and do not add Skill Points; otherwise the normal roster + carried-gear path is used.
         /// Director's Cut C&amp;P p.49: crew Returned to Ship (and their Gear) do not count.
         /// When <paramref name="onlyCrewId"/> is set (Old Vendetta Choose 1 Crew), only that
         /// Crew's skill (+ their carried Gear unless Kosherized) counts.
@@ -616,7 +619,8 @@ namespace Firefly.Core.Cards
         }
 
         /// <summary>
-        /// Re-roll dice only; keep Bribes already paid on the first attempt.
+        /// Re-roll the Skill Test die only; keep Bribes already paid on the first attempt.
+        /// Director's Cut p.14: roll a die and add Skill Points (plus Bribes already paid).
         /// </summary>
         public SkillCheckResult RerollKeepingBribes(
             PlayerState player,
@@ -631,16 +635,16 @@ namespace Firefly.Core.Cards
         {
             if (previous == null)
                 throw new ArgumentNullException(nameof(previous));
-            var dice = DiceCount(player, game, job, onlyCrewId, onlyCrewIds) + Math.Max(0, extraDice);
-            var roll = Dice.RollD6(dice, rng);
-            roll = ApplyRerollOnes(game, player, Skill, roll, rng, abilityContext);
-            var total = roll.Sum + previous.BribeBonus;
+            var skillPoints = DiceCount(player, game, job, onlyCrewId, onlyCrewIds) + Math.Max(0, extraDice);
+            var roll = RollSkillTest(player, rng, game, abilityContext);
+            var total = roll.Sum + skillPoints + previous.BribeBonus;
             return new SkillCheckResult(
                 this,
                 roll,
                 total >= Target,
                 previous.BribeDollarsPaid,
-                previous.BribeBonus);
+                previous.BribeBonus,
+                skillPoints);
         }
 
         /// <summary>
@@ -724,7 +728,8 @@ namespace Firefly.Core.Cards
         /// before rolling ($100 = +1). Null / unset bribe dollars are treated as decline ($0) —
         /// callers that need PendingChoice must suspend first via <see cref="NeedsBribeChoice"/>.
         /// Fails closed if the bribe amount is invalid.
-        /// Optional <paramref name="game"/> enables mandatory <c>rerollOnes</c> gear.
+        /// Optional <paramref name="game"/> enables mandatory <c>rerollOnes</c> gear
+        /// and Thrillin' Heroics Bonus Rolls. <paramref name="extraDice"/> is extra Skill Points.
         /// </summary>
         public bool TryResolve(
             PlayerState player,
@@ -766,13 +771,62 @@ namespace Firefly.Core.Cards
                 player.Cash -= bribeDollars;
             }
 
-            var dice = DiceCount(player, game, job, onlyCrewId, onlyCrewIds) + Math.Max(0, extraDice);
-            var roll = Dice.RollD6(dice, rng);
-            roll = ApplyRerollOnes(game, player, Skill, roll, rng, abilityContext);
-            var total = roll.Sum + bribeBonus;
+            // Director's Cut p.14: "roll a die and add all your available Skill Points".
+            // extraDice is extra Skill Points (River Gifted icons, Mag-Grappler Boarding Tech).
+            var skillPoints = DiceCount(player, game, job, onlyCrewId, onlyCrewIds) + Math.Max(0, extraDice);
+            var roll = RollSkillTest(player, rng, game, abilityContext);
+            var total = roll.Sum + skillPoints + bribeBonus;
             var success = total >= Target;
-            result = new SkillCheckResult(this, roll, success, bribeDollars, bribeBonus);
+            result = new SkillCheckResult(this, roll, success, bribeDollars, bribeBonus, skillPoints);
             return true;
+        }
+
+        /// <summary>
+        /// One d6 Skill Test roll. FAQ 4.1 p.2: re-roll any 1. Director's Cut p.14 Thrillin'
+        /// Heroics: a Firefly face counts as 6 and grants a Bonus Roll added to the total.
+        /// </summary>
+        private DiceRoll RollSkillTest(
+            PlayerState player,
+            IRng rng,
+            GameState? game,
+            AbilityContext? abilityContext)
+        {
+            var faces = new List<int>();
+            var heroics = HeroicsBonusApplies(player, abilityContext);
+            var face = RollOneSkillDie(game, player, rng, abilityContext);
+            faces.Add(face);
+            while (heroics && face == 6)
+            {
+                face = RollOneSkillDie(game, player, rng, abilityContext);
+                faces.Add(face);
+            }
+            return new DiceRoll(faces);
+        }
+
+        private int RollOneSkillDie(
+            GameState? game,
+            PlayerState player,
+            IRng rng,
+            AbilityContext? abilityContext)
+        {
+            var face = Dice.D6(rng);
+            if (game != null && AbilityDispatcher.HasRerollOnes(game, player, Skill, abilityContext))
+            {
+                // FAQ 4.1 p.2: re-roll any 1 until the face is not 1.
+                while (face == 1)
+                    face = Dice.D6(rng);
+            }
+            return face;
+        }
+
+        /// <summary>
+        /// Bester Genius Mechanic: On Tech Tests, Thrillin' Heroics bonus dice do not apply.
+        /// </summary>
+        private bool HeroicsBonusApplies(PlayerState player, AbilityContext? abilityContext)
+        {
+            if (Skill != Skill.Tech)
+                return true;
+            return !AbilityDispatcher.HasNoHeroicsOnTech(player, abilityContext);
         }
 
         public SkillCheckResult Resolve(
@@ -911,25 +965,36 @@ namespace Firefly.Core.Cards
         public bool Success { get; }
         public int BribeDollarsPaid { get; }
         public int BribeBonus { get; }
-        /// <summary>Roll sum plus Bribes (+ callers may add further printed modifiers).</summary>
-        public int Total => Roll.Sum + BribeBonus;
+        /// <summary>
+        /// Crew + carried Gear Skill Points (plus Gifted / Boarding addends) added to the die.
+        /// Director's Cut p.14: roll a die and add available Skill Points.
+        /// </summary>
+        public int SkillPoints { get; }
+        private readonly int? _totalOverride;
+        /// <summary>Die (and Heroics Bonus Rolls) plus Skill Points plus Bribes.</summary>
+        public int Total => _totalOverride ?? (Roll.Sum + SkillPoints + BribeBonus);
 
         public SkillCheckResult(
             SkillCheck check,
             DiceRoll roll,
             bool success,
             int bribeDollarsPaid = 0,
-            int bribeBonus = 0)
+            int bribeBonus = 0,
+            int skillPoints = 0,
+            int? totalOverride = null)
         {
             Check = check;
             Roll = roll;
             Success = success;
             BribeDollarsPaid = bribeDollarsPaid;
             BribeBonus = bribeBonus;
+            SkillPoints = skillPoints;
+            _totalOverride = totalOverride;
         }
 
         /// <summary>Rebuild success after adding post-roll modifiers (e.g. Misbehave +N with gear).</summary>
         public SkillCheckResult WithTotal(int total) =>
-            new SkillCheckResult(Check, Roll, total >= Check.Target, BribeDollarsPaid, BribeBonus);
+            new SkillCheckResult(
+                Check, Roll, total >= Check.Target, BribeDollarsPaid, BribeBonus, SkillPoints, total);
     }
 }

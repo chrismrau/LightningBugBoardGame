@@ -178,6 +178,15 @@ public interface IGameSession
     /// <summary>Kernel <c>PoachAction.TryPoach</c> — A Better Offer; not a turn action.</summary>
     bool TryPoach(string fromPlayerId, string crewId, out string? error);
 
+    /// <summary>
+    /// FAQ 4.1 p.2: assign Gear to a Crew so carried Skill Points count on tests.
+    /// Kernel <c>GearCarriage.TryAssign</c>. Forbidden during a Work Action.
+    /// </summary>
+    bool TryAssignGear(string gearId, string crewId, out string? error);
+
+    /// <summary>Return carried Gear to Onboard Ship. Kernel <c>GearCarriage.TryUnassign</c>.</summary>
+    bool TryUnassignGear(string gearId, out string? error);
+
     /// <summary>Kernel <c>WorkAction.TryWork</c> for a Contact Job in hand or Active.</summary>
     bool TryWork(string jobId, out string? error);
 

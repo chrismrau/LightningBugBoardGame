@@ -101,29 +101,30 @@ namespace Firefly.Core.Tests
         {
             var game = NewCrimeGame();
             Assert.True(game.CurrentPlayer.Roster.TryHire(Crew.Get("crew_kaylee"), out _));
-            // Kaylee Tech 3 → three dice.
+            // Kaylee Tech 3: d6 + 3.
             StartCrime(game);
             game.Misbehave!.PlaceOnTop(game.Misbehave.Catalog.Get("misbehave_kill-the-alarm"));
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // First roll 1+1+1 = 3 (fail Tech 5).
+            // First roll 1 + 3 = 4 (fail Tech 5).
             Assert.False(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 0 },
                 out _, out _,
-                ScriptedRng.FromDieFaces(1, 1, 1)));
+                ScriptedRng.FromDieFaces(1)));
 
-            // Re-roll 2+2+1 = 5 Proceed.
+            // Re-roll 2 + 3 = 5 Proceed.
             Assert.True(resolver.TryResumeSkillReroll(
                 game, "p1",
                 new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Reroll },
                 new MisbehaveChoice { OptionIndex = 0 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(2, 2, 1)), error);
+                ScriptedRng.FromDieFaces(2)), error);
             Assert.Null(game.PendingChoice);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution!.Outcome);
-            Assert.Equal(5, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(2, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(5, resolution.SkillCheck.Total);
         }
 
         [Fact]
@@ -140,16 +141,17 @@ namespace Firefly.Core.Tests
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 0 },
                 out _, out _,
-                ScriptedRng.FromDieFaces(1, 1, 1)));
+                ScriptedRng.FromDieFaces(1)));
 
             Assert.True(resolver.TryResumeSkillReroll(
                 game, "p1",
                 new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Keep },
                 new MisbehaveChoice { OptionIndex = 0 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(6, 6, 6)), error);
+                ScriptedRng.FromDieFaces(5)), error);
             Assert.Equal(MisbehaveOutcome.Botched, resolution!.Outcome);
-            Assert.Equal(3, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(1, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(4, resolution.SkillCheck.Total);
         }
 
         [Fact]
@@ -260,7 +262,7 @@ namespace Firefly.Core.Tests
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 1 },
                 out _, out _,
-                ScriptedRng.FromDieFaces(1, 1, 1)));
+                ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.BribeAmount, game.PendingChoice!.Kind);
 
             Assert.False(resolver.TryResumeBribeAmount(
@@ -268,7 +270,7 @@ namespace Firefly.Core.Tests
                 new ChoiceSubmission { Amount = 0 },
                 new MisbehaveChoice { OptionIndex = 1 },
                 out _, out _,
-                ScriptedRng.FromDieFaces(1, 1, 1)));
+                ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
 
             Assert.True(resolver.TryResumeSkillReroll(
@@ -280,9 +282,10 @@ namespace Firefly.Core.Tests
                     SkillCheck = new SkillCheckChoice { BribeDollars = 0 }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(2, 2, 2)), error);
+                ScriptedRng.FromDieFaces(3)), error);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution!.Outcome);
-            Assert.Equal(6, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(3, resolution.SkillCheck!.Roll.Sum);
+            Assert.Equal(6, resolution.SkillCheck.Total);
         }
 
         [Fact]
@@ -338,25 +341,25 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(NavSkillTestResolve.TryResolve(resolver, 
-                game, 0, out _, out var suspendError, ScriptedRng.FromDieFaces(1, 1, 1)));
+                game, 0, out _, out var suspendError,                 ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.Contains("re-roll", suspendError, System.StringComparison.OrdinalIgnoreCase);
             // Slice D: first roll is exposed for UI chrome without re-rolling.
             Assert.NotNull(resolver.LastSkillCheck);
-            Assert.Equal(new[] { 1, 1, 1 }, resolver.LastSkillCheck!.Roll.Faces);
-            Assert.Equal(3, resolver.LastSkillCheck.Total);
+            Assert.Equal(new[] { 1 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(4, resolver.LastSkillCheck.Total);
 
             Assert.True(resolver.TryResumeSkillReroll(
                 game,
                 new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Keep },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(6, 6, 6)), error);
+                ScriptedRng.FromDieFaces(5)), error);
             Assert.Null(game.PendingChoice);
             Assert.NotNull(resolution);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             // Full Stop ends the move — strip clears; resolution still carries the kept roll.
-            Assert.Equal(3, resolution.SkillCheck!.Total);
-            Assert.Equal(new[] { 1, 1, 1 }, resolution.SkillCheck.Roll.Faces);
+            Assert.Equal(4, resolution.SkillCheck!.Total);
+            Assert.Equal(new[] { 1 }, resolution.SkillCheck.Roll.Faces);
             Assert.Null(resolver.LastSkillCheck);
             Assert.Null(resolver.LastSkillBandText);
         }

@@ -30,7 +30,7 @@ namespace Firefly.Core.Actions
             return false;
         }
 
-        /// <summary>+3 Tech dice when the owner uses Tech for a Boarding Test.</summary>
+        /// <summary>+3 Tech Skill Points when the owner uses Tech for a Boarding Test.</summary>
         public static int BoardingTechDiceModifier(PlayerState? attacker, Skill boardSkill)
         {
             if (boardSkill != Skill.Tech || attacker == null || !HasMagGrappler(attacker))

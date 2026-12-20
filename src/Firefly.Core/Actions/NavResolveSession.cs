@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Firefly.Core.Abilities;
 using Firefly.Core.Cards;
 
 namespace Firefly.Core.Actions
@@ -69,6 +70,14 @@ namespace Firefly.Core.Actions
         /// </summary>
         public string? NestedSkillTreeDetails { get; set; }
 
+        /// <summary>River Gifted result held across Nav PendingChoice resumes (FAQ 4.1 p.1).</summary>
+        public GiftedRollResult? FrozenGifted { get; set; }
+        /// <summary>Gifted 1–2: River Returned to Ship for this Nav Skill Test.</summary>
+        public bool GiftedRiverReturned { get; set; }
+        public int PendingGiftedOptionIndex { get; set; } = -1;
+        public NavResolveChoice? PendingGiftedResolveChoice { get; set; }
+        public bool ResumingGifted { get; set; }
+
         /// <summary>
         /// True while a Nav PendingChoice resume is re-entering <see cref="NavResolver.TryResolve"/>.
         /// </summary>
@@ -81,7 +90,8 @@ namespace Firefly.Core.Actions
             || ResumingDiscardShipUpgrade
             || ResumingDiscardGrab
             || ResumingSellParts
-            || ResumingSkillResult;
+            || ResumingSkillResult
+            || ResumingGifted;
 
         public void FreezeSkill(
             SkillCheckResult? check,
@@ -118,6 +128,15 @@ namespace Firefly.Core.Actions
             PendingRerollResult = null;
             PendingRerollOptionIndex = -1;
             PendingRerollResolveChoice = null;
+            ClearGifted();
+        }
+
+        public void ClearGifted()
+        {
+            FrozenGifted = null;
+            GiftedRiverReturned = false;
+            PendingGiftedOptionIndex = -1;
+            PendingGiftedResolveChoice = null;
         }
     }
 }

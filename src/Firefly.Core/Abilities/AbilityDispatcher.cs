@@ -42,8 +42,9 @@ namespace Firefly.Core.Abilities
             if (!ability.Mandatory && !allowOptional)
                 return false;
             context ??= AbilityContext.None;
-            // GF9 / Director's Cut: Job abilities do not apply while Working Goals.
-            if (ability.JobOnly && context.IsWorkingGoal)
+            // FAQ 4.1 p.7: Job-only abilities (Two-Fry, Stitch) apply only while Working Jobs,
+            // not Goals and not Nav Card Skill Tests.
+            if (ability.JobOnly && (!context.IsWorkingJob || context.IsWorkingGoal))
                 return false;
             return true;
         }
@@ -882,6 +883,10 @@ namespace Firefly.Core.Abilities
         /// <summary>FAQ 4.1 / card text: +N to Medic Checks from typed abilities.</summary>
         public static int MedicCheckBonus(PlayerState player, AbilityContext? context = null) =>
             SumAmount(player, AbilityTypes.MedicCheckBonus, context);
+
+        /// <summary>Bester: Tech Tests skip Thrillin' Heroics Bonus Rolls.</summary>
+        public static bool HasNoHeroicsOnTech(PlayerState player, AbilityContext? context = null) =>
+            HasAbility(player, AbilityTypes.NoHeroicsOnTech, context, allowOptional: false);
 
         /// <summary>Simon → River Gifted rolls. Subject must match the Gifted crew name.</summary>
         public static int GiftedRollBonus(PlayerState player, string giftedCrewName, AbilityContext? context = null) =>

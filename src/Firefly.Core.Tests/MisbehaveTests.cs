@@ -102,7 +102,7 @@ namespace Firefly.Core.Tests
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 1 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(3, 3)), error);
+                ScriptedRng.FromDieFaces(4)), error);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution!.Outcome);
             Assert.True(resolution.SkillCheck!.Success);
             Assert.NotNull(game.PendingMisbehave);

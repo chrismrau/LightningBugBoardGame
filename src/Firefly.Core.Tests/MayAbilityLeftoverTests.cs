@@ -77,6 +77,7 @@ namespace Firefly.Core.Tests
             p1.Cash = 200;
             p1.SectorId = Santo;
             p2.SectorId = Santo;
+            p1.TalkBonus = 1;
             Assert.True(p1.Roster.TryHire(Crew.Get("crew_cortland_bluesun"), out _));
 
             // Put a Most Wanted that matches a crew on p2.
@@ -102,14 +103,14 @@ namespace Firefly.Core.Tests
             Assert.False(hunt.TryApprehendRival(
                 game, "p1", bounty.Id, "p2", fugitive.Id,
                 Skill.Fight, Skill.Fight, Skill.Talk,
-                ScriptedRng.FromDieFaces(6, 6, 1),
+                ScriptedRng.FromDieFaces(5, 6, 1),
                 out _, out var error));
             Assert.Equal(PendingChoiceKinds.BribeAmount, game.PendingChoice!.Kind);
 
             Assert.True(hunt.TryResumeBoardingBribe(
                 game,
                 new ChoiceSubmission { Amount = 0 },
-                ScriptedRng.FromDieFaces(6, 6, 1),
+                ScriptedRng.FromDieFaces(5, 6, 1),
                 out var result, out error), error);
             Assert.NotNull(result);
             Assert.Null(game.PendingChoice);
@@ -164,11 +165,12 @@ namespace Firefly.Core.Tests
                 game, player, "gear_two-frys-carbine_breakinatmo", player.Roster.Leader!.Id, out _));
 
             var check = new SkillCheck(Skill.Fight, 5);
-            // Malcolm Fight 2 + Carbine Fight 1 = 3 dice; ones re-roll mandatorily.
+            // Malcolm Fight 2 + Carbine Fight 1 = 3 Skill; a 1 re-rolls mandatorily.
             Assert.True(check.TryResolve(
-                player, ScriptedRng.FromDieFaces(1, 1, 1, 5, 5, 5), out var result, out _,
+                player, ScriptedRng.FromDieFaces(1, 5), out var result, out _,
                 game: game));
-            Assert.Equal(new[] { 5, 5, 5 }, result.Roll.Faces);
+            Assert.Equal(new[] { 5 }, result.Roll.Faces);
+            Assert.Equal(8, result.Total);
             Assert.True(result.Success);
         }
 

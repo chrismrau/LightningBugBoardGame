@@ -680,6 +680,30 @@ public sealed class HotseatGameSession : IGameSession
         return ok || suspended;
     }
 
+    public bool TryAssignGear(string gearId, string crewId, out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = GearCarriage.TryAssign(_game, _game.CurrentPlayer, gearId, crewId, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
+    public bool TryUnassignGear(string gearId, out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = GearCarriage.TryUnassign(_game, _game.CurrentPlayer, gearId, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
     public bool TryBuy(BuyRequest request, out string? error)
     {
         bool ok;

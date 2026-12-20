@@ -19,9 +19,11 @@ namespace Firefly.Core.Tests
             Assert.Equal(Skill.Tech, check.Skill);
             Assert.Equal(8, check.Target);
 
-            var player = new PlayerState("p1", "Mal", Pelorum) { TechBonus = 2 };
-            var result = check.Resolve(player, ScriptedRng.FromDieFaces(5, 3));
-            Assert.Equal(8, result.Roll.Sum);
+            var player = new PlayerState("p1", "Mal", Pelorum) { TechBonus = 3 };
+            var result = check.Resolve(player, ScriptedRng.FromDieFaces(5));
+            Assert.Equal(5, result.Roll.Sum);
+            Assert.Equal(3, result.SkillPoints);
+            Assert.Equal(8, result.Total);
             Assert.True(result.Success);
             Assert.Equal(FlightOutcome.KeepFlying, SkillCheck.OutcomeFor("Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying.", true));
             Assert.Equal(FlightOutcome.FullStop, SkillCheck.OutcomeFor("Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying.", false));
@@ -62,7 +64,9 @@ namespace Firefly.Core.Tests
             var check = new SkillCheck(Skill.Talk, 6);
             var player = new PlayerState("p1", "Mal", Pelorum);
             var result = check.Resolve(player, ScriptedRng.FromDieFaces());
-            Assert.Equal(0, result.Roll.Sum);
+            Assert.Equal(1, result.Roll.Sum);
+            Assert.Equal(0, result.SkillPoints);
+            Assert.Equal(1, result.Total);
             Assert.False(result.Success);
         }
 

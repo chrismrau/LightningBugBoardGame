@@ -630,7 +630,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
 
-            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5)), error);
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.KeepFlying, resolution.Outcome);
             Assert.Equal(0, resolution.FuelLost);
@@ -640,8 +640,9 @@ namespace Firefly.Core.Tests
             Assert.Null(resolver.FaceUp);
             Assert.Null(resolver.LastSkillCheck);
             Assert.Null(resolver.LastSkillBandText);
-            Assert.Equal(new[] { 5, 5 }, resolution.SkillCheck.Roll.Faces);
-            Assert.Equal(10, resolution.SkillCheck.Total);
+            Assert.Equal(new[] { 5 }, resolution.SkillCheck.Roll.Faces);
+            Assert.Equal(2, resolution.SkillCheck.SkillPoints);
+            Assert.Equal(7, resolution.SkillCheck.Total);
         }
 
         [Fact]
@@ -662,7 +663,7 @@ namespace Firefly.Core.Tests
             Assert.True(fly.TryFullBurnHop(game, "p1", Pelorum, out _, out var hopErr), hopErr);
             Assert.Single(game.PendingNavDraws);
             resolver.DrawNext(game);
-            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5)), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.NotNull(game.PendingChoice);
             Assert.Equal(SectorDestinationContexts.FullBurnHop, game.PendingChoice!.ContextId);
@@ -714,10 +715,11 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(NavSkillTestResolve.TryResolve(resolver, 
-                game, 0, out _, out _, ScriptedRng.FromDieFaces(1, 1, 1)));
+                game, 0, out _, out _, ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.NotNull(resolver.LastSkillCheck);
-            Assert.Equal(new[] { 1, 1, 1 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(new[] { 1 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(4, resolver.LastSkillCheck.Total);
 
             Assert.True(resolver.TryResumeSkillReroll(
                 game,
