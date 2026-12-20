@@ -242,6 +242,7 @@ namespace Firefly.Core.Actions
     /// Reaver Cutter cards move a Cutter; the named "Reaver Cutter" card applies Contact immediately.
     /// Operative's Corvette cards move the Corvette per card text; Contact if it ends on an Outlaw.
     /// Evade moves to an adjacent Sector and clears remaining Nav draws.
+    /// Frozen skill / nested / kill resume lives on <see cref="NavResolveSession"/>.
     /// </summary>
     public sealed class NavResolver
     {
@@ -259,56 +260,10 @@ namespace Firefly.Core.Actions
         /// <summary>Printed band text picked for <see cref="LastSkillCheck"/> (if any).</summary>
         public string? LastSkillBandText { get; private set; }
 
-        /// <summary>Option index waiting on <see cref="PendingChoiceKinds.NavPayOrDecline"/>.</summary>
-        private int _pendingNavPayOptionIndex = -1;
-        private NavResolveChoice? _pendingNavPayResolveChoice;
-
-        /// <summary>Kill-victim / Med Foam suspend: re-enter resolve with frozen skill band.</summary>
-        private bool _resumingKillVictims;
-        private bool _resumingBribeOrMedFoam;
-        private bool _resumingSectorDestination;
-        private int _pendingKillOptionIndex = -1;
-        private NavResolveChoice? _pendingKillResolveChoice;
-        private int _pendingBribeOptionIndex = -1;
-        private NavResolveChoice? _pendingBribeResolveChoice;
-        /// <summary>First skill roll held while skillReroll PendingChoice is open.</summary>
-        private SkillCheckResult? _pendingRerollResult;
-        private int _pendingRerollOptionIndex = -1;
-        private NavResolveChoice? _pendingRerollResolveChoice;
-        private int _pendingSectorOptionIndex = -1;
-        private NavResolveChoice? _pendingSectorResolveChoice;
-        private bool _frozenSkillReady;
-        private SkillCheckResult? _frozenSkillCheck;
-        private string? _frozenBandText;
-        private IReadOnlyList<NavEffect>? _frozenBandEffects;
-        private FlightOutcome _frozenOutcome;
-
         /// <summary>
-        /// Mid-Nav Reaver Cutter Contact suspended for KillVictim / MedFoam; token moves already applied.
+        /// Frozen skill / nested Skill Test / kill-resume snapshot for PendingChoice re-entry.
         /// </summary>
-        private DrawnNav? _midNavReaverDrawn;
-        private NavOption? _midNavReaverOption;
-        private NavResolveChoice? _midNavReaverChoice;
-        private bool _resumingGoodsMix;
-        private int _pendingGoodsMixOptionIndex = -1;
-        private NavResolveChoice? _pendingGoodsMixResolveChoice;
-        private bool _resumingFakeIdSalvage;
-        private int _pendingFakeIdSalvageOptionIndex = -1;
-        private NavResolveChoice? _pendingFakeIdSalvageResolveChoice;
-        private bool _resumingDiscardShipUpgrade;
-        private int _pendingDiscardShipUpgradeOptionIndex = -1;
-        private NavResolveChoice? _pendingDiscardShipUpgradeResolveChoice;
-        private bool _resumingDiscardGrab;
-        private int _pendingDiscardGrabOptionIndex = -1;
-        private NavResolveChoice? _pendingDiscardGrabResolveChoice;
-        private bool _resumingSellParts;
-        private int _pendingSellPartsOptionIndex = -1;
-        private NavResolveChoice? _pendingSellPartsResolveChoice;
-        /// <summary>
-        /// Outer Talk/Negotiate finished; Nested Skill Test (Fight …) in progress / awaiting reroll.
-        /// Director's Cut Kalidasa Nested Skill Tests.
-        /// </summary>
-        private string? _nestedSkillTreeDetails;
+        private readonly NavResolveSession _session = new NavResolveSession();
 
         public bool HasPending(GameState game) => game.PendingNavDraws.Count > 0 || FaceUp != null;
 
@@ -387,14 +342,7 @@ namespace Firefly.Core.Actions
             // Pay-vs-decline / kill-victim / bribe / Med Foam / sector-dest / Fake ID / discard-upgrade resume clears PendingChoice before re-entering.
             if (game.PendingChoice != null
                 && choice?.PayNavCost == null
-                && !_resumingKillVictims
-                && !_resumingBribeOrMedFoam
-                && !_resumingSectorDestination
-                && !_resumingGoodsMix
-                && !_resumingFakeIdSalvage
-                && !_resumingDiscardShipUpgrade
-                && !_resumingDiscardGrab
-                && !_resumingSellParts)
+                && !_session.IsResuming)
             {
                 error = "Resolve the pending choice before continuing Nav.";
                 return false;
@@ -595,12 +543,12 @@ namespace Firefly.Core.Actions
             SkillCheckResult? check = null;
             string? bandText = null;
             IReadOnlyList<NavEffect>? bandEffects = null;
-            if (_frozenSkillReady)
+            if (_session.FrozenSkillReady)
             {
-                check = _frozenSkillCheck;
-                bandText = _frozenBandText;
-                bandEffects = _frozenBandEffects;
-                outcome = _frozenOutcome;
+                check = _session.FrozenSkillCheck;
+                bandText = _session.FrozenBandText;
+                bandEffects = _session.FrozenBandEffects;
+                outcome = _session.FrozenOutcome;
                 RememberSkill(check, bandText, setBand: true);
             }
             else if (!TryResolveOptionSkillCheck(
@@ -626,13 +574,8 @@ namespace Firefly.Core.Actions
                 var plannedKill = PlannedSkillBandKillCount(bandText, bandEffects);
                 if (CrewKill.NeedsVictimChoice(player, plannedKill, choice?.Kill))
                 {
-                    _frozenSkillReady = true;
-                    _frozenSkillCheck = check;
-                    _frozenBandText = bandText;
-                    _frozenBandEffects = bandEffects;
-                    _frozenOutcome = outcome;
-                    _pendingKillOptionIndex = optionIndex;
-                    _pendingKillResolveChoice = choice;
+                    _session.FreezeSkill(check, bandText, bandEffects, outcome);
+                    _session.HoldKillResume(optionIndex, choice);
                     if (!CrewKill.TrySuspendVictimChoice(game, player, plannedKill, out error))
                     {
                         ClearFrozenKillSkill();
@@ -644,13 +587,8 @@ namespace Firefly.Core.Actions
 
                 if (CrewKill.NeedsMedFoamChoice(game, player, plannedKill, choice?.Kill))
                 {
-                    _frozenSkillReady = true;
-                    _frozenSkillCheck = check;
-                    _frozenBandText = bandText;
-                    _frozenBandEffects = bandEffects;
-                    _frozenOutcome = outcome;
-                    _pendingKillOptionIndex = optionIndex;
-                    _pendingKillResolveChoice = choice;
+                    _session.FreezeSkill(check, bandText, bandEffects, outcome);
+                    _session.HoldKillResume(optionIndex, choice);
                     if (!CrewKill.TrySuspendMedFoamChoice(game, player, plannedKill, out error))
                     {
                         ClearFrozenKillSkill();
@@ -662,11 +600,7 @@ namespace Firefly.Core.Actions
 
                 if (NeedsDiscardShipUpgradeChoice(player, bandText, choice))
                 {
-                    _frozenSkillReady = true;
-                    _frozenSkillCheck = check;
-                    _frozenBandText = bandText;
-                    _frozenBandEffects = bandEffects;
-                    _frozenOutcome = outcome;
+                    _session.FreezeSkill(check, bandText, bandEffects, outcome);
                     if (!TrySuspendDiscardShipUpgrade(game, optionIndex, choice, out error))
                     {
                         ClearFrozenKillSkill();
@@ -683,11 +617,7 @@ namespace Firefly.Core.Actions
                 && NeedsGoodsMixChoice(
                     player, bandText, option.Details, choice, check != null, out goodsContext, out goodsPrompt))
             {
-                _frozenSkillReady = true;
-                _frozenSkillCheck = check;
-                _frozenBandText = bandText;
-                _frozenBandEffects = bandEffects;
-                _frozenOutcome = outcome;
+                _session.FreezeSkill(check, bandText, bandEffects, outcome);
                 if (!TrySuspendGoodsMix(game, optionIndex, choice, goodsContext!, goodsPrompt!, out error))
                 {
                     ClearFrozenKillSkill();
@@ -731,13 +661,7 @@ namespace Firefly.Core.Actions
             if (NeedsDiscardGrabChoice(game, player, grabText, choice, out var grabPrompt))
             {
                 if (check != null)
-                {
-                    _frozenSkillReady = true;
-                    _frozenSkillCheck = check;
-                    _frozenBandText = bandText;
-                    _frozenBandEffects = bandEffects;
-                    _frozenOutcome = outcome;
-                }
+                    _session.FreezeSkill(check, bandText, bandEffects, outcome);
                 if (!TrySuspendDiscardGrab(game, optionIndex, choice, grabText, grabPrompt, out error))
                 {
                     if (check != null)
@@ -976,9 +900,9 @@ namespace Firefly.Core.Actions
                     if (game.PendingChoice != null)
                     {
                         // KillVictim / MedFoam suspend: keep Cutter move + costs; finish via TryResumeMidNavReaver*.
-                        _midNavReaverDrawn = drawn;
-                        _midNavReaverOption = option;
-                        _midNavReaverChoice = choice;
+                        _session.MidNavReaverDrawn = drawn;
+                        _session.MidNavReaverOption = option;
+                        _session.MidNavReaverChoice = choice;
                         return false;
                     }
                     RollbackTokens();
@@ -1302,7 +1226,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingNavPayOptionIndex;
+            var optionIndex = _session.PendingNavPayOptionIndex;
             if (optionIndex < 0
                 && game.PendingChoice.ContextId != null
                 && TryParseNavPayContext(game.PendingChoice.ContextId, out _, out var fromContext))
@@ -1323,10 +1247,10 @@ namespace Firefly.Core.Actions
                 NavPayOrDeclineOptions.Pay,
                 StringComparison.Ordinal);
 
-            var choice = _pendingNavPayResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingNavPayResolveChoice ?? new NavResolveChoice();
             choice.PayNavCost = pay;
-            _pendingNavPayOptionIndex = -1;
-            _pendingNavPayResolveChoice = null;
+            _session.PendingNavPayOptionIndex = -1;
+            _session.PendingNavPayResolveChoice = null;
             return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
         }
 
@@ -1363,14 +1287,14 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingKillOptionIndex;
+            var optionIndex = _session.PendingKillOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Nav kill-victim context is missing the option index.";
                 return false;
             }
 
-            var choice = _pendingKillResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingKillResolveChoice ?? new NavResolveChoice();
             if (!CrewKill.TryMergeVictimSubmission(
                     game.CurrentPlayer, count, submission, choice.Kill, out var merged, out error))
                 return false;
@@ -1379,16 +1303,16 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            _pendingKillOptionIndex = -1;
-            _pendingKillResolveChoice = null;
-            _resumingKillVictims = true;
+            _session.PendingKillOptionIndex = -1;
+            _session.PendingKillResolveChoice = null;
+            _session.ResumingKillVictims = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingKillVictims = false;
+                _session.ResumingKillVictims = false;
             }
         }
 
@@ -1419,7 +1343,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingBribeOptionIndex;
+            var optionIndex = _session.PendingBribeOptionIndex;
             if (optionIndex < 0
                 && game.PendingChoice.ContextId != null
                 && TryParseNavPayContext(game.PendingChoice.ContextId, out _, out var fromContext))
@@ -1432,7 +1356,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var choice = _pendingBribeResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingBribeResolveChoice ?? new NavResolveChoice();
             if (!SkillCheck.TryMergeBribeSubmission(
                     game.CurrentPlayer, submission, choice.SkillCheck, out var merged, out error))
                 return false;
@@ -1441,16 +1365,16 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            _pendingBribeOptionIndex = -1;
-            _pendingBribeResolveChoice = null;
-            _resumingBribeOrMedFoam = true;
+            _session.PendingBribeOptionIndex = -1;
+            _session.PendingBribeResolveChoice = null;
+            _session.ResumingBribeOrMedFoam = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingBribeOrMedFoam = false;
+                _session.ResumingBribeOrMedFoam = false;
             }
         }
 
@@ -1481,20 +1405,20 @@ namespace Firefly.Core.Actions
                 error = "No skill re-roll choice is pending.";
                 return false;
             }
-            if (_pendingRerollResult == null)
+            if (_session.PendingRerollResult == null)
             {
                 error = "Skill re-roll context is missing the first roll.";
                 return false;
             }
 
-            var optionIndex = _pendingRerollOptionIndex;
+            var optionIndex = _session.PendingRerollOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Nav skill re-roll context is missing the option index.";
                 return false;
             }
 
-            var choice = _pendingRerollResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingRerollResolveChoice ?? new NavResolveChoice();
             if (!SkillCheck.TryMergeSkillRerollSubmission(
                     submission, choice.SkillCheck, out var merged, out error))
                 return false;
@@ -1503,16 +1427,16 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            _pendingRerollOptionIndex = -1;
-            _pendingRerollResolveChoice = null;
-            _resumingBribeOrMedFoam = true;
+            _session.PendingRerollOptionIndex = -1;
+            _session.PendingRerollResolveChoice = null;
+            _session.ResumingBribeOrMedFoam = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingBribeOrMedFoam = false;
+                _session.ResumingBribeOrMedFoam = false;
             }
         }
 
@@ -1542,20 +1466,20 @@ namespace Firefly.Core.Actions
                 error = "No discard-to-reroll choice is pending.";
                 return false;
             }
-            if (_pendingRerollResult == null)
+            if (_session.PendingRerollResult == null)
             {
                 error = "Discard-to-reroll context is missing the first roll.";
                 return false;
             }
 
-            var optionIndex = _pendingRerollOptionIndex;
+            var optionIndex = _session.PendingRerollOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Nav discard-to-reroll context is missing the option index.";
                 return false;
             }
 
-            var choice = _pendingRerollResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingRerollResolveChoice ?? new NavResolveChoice();
             var gearId = game.PendingChoice.ContextId;
             if (!SkillCheck.TryMergeDiscardToRerollSubmission(
                     submission, gearId, choice.SkillCheck, out var merged, out error))
@@ -1565,16 +1489,16 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            _pendingRerollOptionIndex = -1;
-            _pendingRerollResolveChoice = null;
-            _resumingBribeOrMedFoam = true;
+            _session.PendingRerollOptionIndex = -1;
+            _session.PendingRerollResolveChoice = null;
+            _session.ResumingBribeOrMedFoam = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingBribeOrMedFoam = false;
+                _session.ResumingBribeOrMedFoam = false;
             }
         }
 
@@ -1605,14 +1529,14 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingKillOptionIndex;
+            var optionIndex = _session.PendingKillOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Nav Med Foam context is missing the option index.";
                 return false;
             }
 
-            var choice = _pendingKillResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingKillResolveChoice ?? new NavResolveChoice();
             if (!CrewKill.TryMergeMedFoamSubmission(submission, choice.Kill, out var merged, out error))
                 return false;
             choice.Kill = merged;
@@ -1620,18 +1544,18 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            _pendingKillOptionIndex = -1;
-            _pendingKillResolveChoice = null;
-            _resumingKillVictims = true;
-            _resumingBribeOrMedFoam = true;
+            _session.PendingKillOptionIndex = -1;
+            _session.PendingKillResolveChoice = null;
+            _session.ResumingKillVictims = true;
+            _session.ResumingBribeOrMedFoam = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingKillVictims = false;
-                _resumingBribeOrMedFoam = false;
+                _session.ResumingKillVictims = false;
+                _session.ResumingBribeOrMedFoam = false;
             }
         }
 
@@ -1646,7 +1570,7 @@ namespace Firefly.Core.Actions
             out string? error)
         {
             resolution = null;
-            if (_midNavReaverDrawn == null || _midNavReaverOption == null)
+            if (_session.MidNavReaverDrawn == null || _session.MidNavReaverOption == null)
             {
                 error = "No mid-Nav Reaver Contact is pending.";
                 return false;
@@ -1669,7 +1593,7 @@ namespace Firefly.Core.Actions
             out string? error)
         {
             resolution = null;
-            if (_midNavReaverDrawn == null || _midNavReaverOption == null)
+            if (_session.MidNavReaverDrawn == null || _session.MidNavReaverOption == null)
             {
                 error = "No mid-Nav Reaver Contact is pending.";
                 return false;
@@ -1688,11 +1612,11 @@ namespace Firefly.Core.Actions
             out string? error)
         {
             error = null;
-            var drawn = _midNavReaverDrawn!;
-            var option = _midNavReaverOption!;
-            _midNavReaverDrawn = null;
-            _midNavReaverOption = null;
-            _midNavReaverChoice = null;
+            var drawn = _session.MidNavReaverDrawn!;
+            var option = _session.MidNavReaverOption!;
+            _session.MidNavReaverDrawn = null;
+            _session.MidNavReaverOption = null;
+            _session.MidNavReaverChoice = null;
 
             if (FaceUp != null
                 && string.Equals(FaceUp.Card.Id, drawn.Card.Id, System.StringComparison.OrdinalIgnoreCase))
@@ -1741,10 +1665,10 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingGoodsMixOptionIndex;
+            var optionIndex = _session.PendingGoodsMixOptionIndex;
             var contextId = game.PendingChoice.ContextId ?? "";
             var chooserId = game.PendingChoice.PlayerId;
-            var choice = _pendingGoodsMixResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingGoodsMixResolveChoice ?? new NavResolveChoice();
 
             if (!TryMergeGoodsMixSubmission(contextId, submission, choice, out error))
                 return false;
@@ -1752,18 +1676,18 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(chooserId, submission, out _, out error))
                 return false;
 
-            _pendingGoodsMixOptionIndex = -1;
-            _pendingGoodsMixResolveChoice = null;
-            _resumingGoodsMix = true;
-            _resumingKillVictims = _frozenSkillReady; // reuse frozen skill band on re-enter
+            _session.PendingGoodsMixOptionIndex = -1;
+            _session.PendingGoodsMixResolveChoice = null;
+            _session.ResumingGoodsMix = true;
+            _session.ResumingKillVictims = _session.FrozenSkillReady; // reuse frozen skill band on re-enter
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingGoodsMix = false;
-                _resumingKillVictims = false;
+                _session.ResumingGoodsMix = false;
+                _session.ResumingKillVictims = false;
             }
         }
 
@@ -1795,7 +1719,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingFakeIdSalvageOptionIndex;
+            var optionIndex = _session.PendingFakeIdSalvageOptionIndex;
             if (optionIndex < 0)
             {
                 error = "FAKE ID salvage context is missing the option index.";
@@ -1819,18 +1743,18 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var choice = _pendingFakeIdSalvageResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingFakeIdSalvageResolveChoice ?? new NavResolveChoice();
             choice.UseFakeIdSalvage = useFakeId;
-            _pendingFakeIdSalvageOptionIndex = -1;
-            _pendingFakeIdSalvageResolveChoice = null;
-            _resumingFakeIdSalvage = true;
+            _session.PendingFakeIdSalvageOptionIndex = -1;
+            _session.PendingFakeIdSalvageResolveChoice = null;
+            _session.ResumingFakeIdSalvage = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingFakeIdSalvage = false;
+                _session.ResumingFakeIdSalvage = false;
             }
         }
 
@@ -1848,8 +1772,8 @@ namespace Firefly.Core.Actions
                 prompt: "FAKE ID: Load 3 Cargo, or Otherwise Load 3 Contraband and Warrant Issued?");
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingFakeIdSalvageOptionIndex = optionIndex;
-            _pendingFakeIdSalvageResolveChoice = choice;
+            _session.PendingFakeIdSalvageOptionIndex = optionIndex;
+            _session.PendingFakeIdSalvageResolveChoice = choice;
             return true;
         }
 
@@ -1884,8 +1808,8 @@ namespace Firefly.Core.Actions
                 prompt: prompt);
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingGoodsMixOptionIndex = optionIndex;
-            _pendingGoodsMixResolveChoice = choice;
+            _session.PendingGoodsMixOptionIndex = optionIndex;
+            _session.PendingGoodsMixResolveChoice = choice;
             return true;
         }
 
@@ -2209,10 +2133,10 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingSectorOptionIndex;
+            var optionIndex = _session.PendingSectorOptionIndex;
             var contextId = game.PendingChoice.ContextId ?? "";
             var chooserId = game.PendingChoice.PlayerId;
-            var choice = _pendingSectorResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingSectorResolveChoice ?? new NavResolveChoice();
 
             if (!TryMergeSectorDestinationSubmission(contextId, submission, choice, out error))
                 return false;
@@ -2220,16 +2144,16 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(chooserId, submission, out _, out error))
                 return false;
 
-            _pendingSectorOptionIndex = -1;
-            _pendingSectorResolveChoice = null;
-            _resumingSectorDestination = true;
+            _session.PendingSectorOptionIndex = -1;
+            _session.PendingSectorResolveChoice = null;
+            _session.ResumingSectorDestination = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingSectorDestination = false;
+                _session.ResumingSectorDestination = false;
             }
         }
 
@@ -2251,8 +2175,8 @@ namespace Firefly.Core.Actions
                 prompt: prompt);
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingSectorOptionIndex = optionIndex;
-            _pendingSectorResolveChoice = choice;
+            _session.PendingSectorOptionIndex = optionIndex;
+            _session.PendingSectorResolveChoice = choice;
             return true;
         }
 
@@ -2583,24 +2507,12 @@ namespace Firefly.Core.Actions
                 prompt: "Spend 1 Part to Keep Flying, or Full Stop?");
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingNavPayOptionIndex = optionIndex;
-            _pendingNavPayResolveChoice = choice;
+            _session.PendingNavPayOptionIndex = optionIndex;
+            _session.PendingNavPayResolveChoice = choice;
             return true;
         }
 
-        private void ClearFrozenKillSkill()
-        {
-            _frozenSkillReady = false;
-            _frozenSkillCheck = null;
-            _frozenBandText = null;
-            _frozenBandEffects = null;
-            _frozenOutcome = FlightOutcome.KeepFlying;
-            _pendingKillOptionIndex = -1;
-            _pendingKillResolveChoice = null;
-            _pendingRerollResult = null;
-            _pendingRerollOptionIndex = -1;
-            _pendingRerollResolveChoice = null;
-        }
+        private void ClearFrozenKillSkill() => _session.ClearFrozenKillSkill();
 
         /// <summary>
         /// Structured skillCheck/bands preferred; else prose SkillCheck.TryParse (GF9 p.6 / Director's Cut p.14).
@@ -2630,7 +2542,7 @@ namespace Firefly.Core.Actions
                 return true;
 
             // Resume Nested Skill Test (Fight) without re-rolling the outer Talk / Negotiate.
-            if (_nestedSkillTreeDetails != null)
+            if (_session.NestedSkillTreeDetails != null)
             {
                 if (outcome == FlightOutcome.Conditional)
                     outcome = FlightOutcome.FullStop;
@@ -2638,7 +2550,7 @@ namespace Firefly.Core.Actions
                     game,
                     player,
                     optionIndex,
-                    _nestedSkillTreeDetails,
+                    _session.NestedSkillTreeDetails,
                     choice,
                     rng,
                     ref outcome,
@@ -2664,47 +2576,47 @@ namespace Firefly.Core.Actions
                         contextId: BuildNavPayContext(drawn.Card.Id, optionIndex),
                         out error))
                     return false;
-                _pendingBribeOptionIndex = optionIndex;
-                _pendingBribeResolveChoice = choice;
+                _session.PendingBribeOptionIndex = optionIndex;
+                _session.PendingBribeResolveChoice = choice;
                 error = "Choose how many Bribes to pay before rolling.";
                 return false;
             }
 
-            if (_pendingRerollResult != null
+            if (_session.PendingRerollResult != null
                 && choice?.SkillCheck?.AcceptDiscardReroll is bool acceptDiscard)
             {
                 if (acceptDiscard)
                 {
                     var gearId = choice.SkillCheck.DiscardRerollGearId
                         ?? AbilityDispatcher.FindDiscardToRerollGear(
-                            game, player, _pendingRerollResult.Check.Skill);
+                            game, player, _session.PendingRerollResult.Check.Skill);
                     if (gearId == null
                         || !GearCarriage.TryDiscardGear(player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
                         return false;
                     }
-                    check = _pendingRerollResult.Check.RerollKeepingBribes(
-                        player, rng ?? new SystemRng(), _pendingRerollResult,
+                    check = _session.PendingRerollResult.Check.RerollKeepingBribes(
+                        player, rng ?? new SystemRng(), _session.PendingRerollResult,
                         game, AbilityContext.Flying);
                 }
                 else
-                    check = _pendingRerollResult;
-                _pendingRerollResult = null;
-                _pendingRerollOptionIndex = -1;
-                _pendingRerollResolveChoice = null;
+                    check = _session.PendingRerollResult;
+                _session.PendingRerollResult = null;
+                _session.PendingRerollOptionIndex = -1;
+                _session.PendingRerollResolveChoice = null;
                 RememberSkill(check);
             }
-            else if (_pendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
+            else if (_session.PendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
             {
                 check = acceptReroll
-                    ? _pendingRerollResult.Check.RerollKeepingBribes(
-                        player, rng ?? new SystemRng(), _pendingRerollResult,
+                    ? _session.PendingRerollResult.Check.RerollKeepingBribes(
+                        player, rng ?? new SystemRng(), _session.PendingRerollResult,
                         game, AbilityContext.Flying)
-                    : _pendingRerollResult;
-                _pendingRerollResult = null;
+                    : _session.PendingRerollResult;
+                _session.PendingRerollResult = null;
                 RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsDiscardToRerollChoice(
@@ -2712,14 +2624,14 @@ namespace Firefly.Core.Actions
                 {
                     var gearId = AbilityDispatcher.FindDiscardToRerollGear(
                         game, player, check.Check.Skill)!;
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendDiscardToReroll(game, player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
                         return false;
                     }
                     error = "Choose whether to discard gear to re-roll this Fight test.";
@@ -2743,18 +2655,18 @@ namespace Firefly.Core.Actions
                 if (AbilityDispatcher.NeedsSkillRerollChoice(
                         player, skillCheck.Skill, choice?.SkillCheck))
                 {
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendSkillReroll(
                             game,
                             player,
                             contextId: BuildNavPayContext(drawn.Card.Id, optionIndex),
                             out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
                         return false;
                     }
                     error = "Choose whether to re-roll this skill test.";
@@ -2766,14 +2678,14 @@ namespace Firefly.Core.Actions
                 {
                     var gearId = AbilityDispatcher.FindDiscardToRerollGear(
                         game, player, skillCheck.Skill)!;
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendDiscardToReroll(game, player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
                         return false;
                     }
                     error = "Choose whether to discard gear to re-roll this Fight test.";
@@ -2818,7 +2730,7 @@ namespace Firefly.Core.Actions
                     return false;
             }
             else
-                _nestedSkillTreeDetails = null;
+                _session.NestedSkillTreeDetails = null;
 
             return true;
         }
@@ -2844,14 +2756,14 @@ namespace Firefly.Core.Actions
             bandEffects = null;
             error = null;
 
-            var nestedDetails = _nestedSkillTreeDetails
+            var nestedDetails = _session.NestedSkillTreeDetails
                 ?? SkillCheck.UnwrapNestedSkillTree(nestedBandStub);
-            _nestedSkillTreeDetails = nestedDetails;
+            _session.NestedSkillTreeDetails = nestedDetails;
 
             if (!SkillCheck.TryParse(nestedDetails, out var nestedSkill))
             {
                 error = "Nested Skill Test could not be parsed.";
-                _nestedSkillTreeDetails = null;
+                _session.NestedSkillTreeDetails = null;
                 return false;
             }
 
@@ -2864,51 +2776,51 @@ namespace Firefly.Core.Actions
                         contextId: BuildNavPayContext(FaceUp!.Card.Id, optionIndex),
                         out error))
                 {
-                    _nestedSkillTreeDetails = null;
+                    _session.NestedSkillTreeDetails = null;
                     return false;
                 }
-                _pendingBribeOptionIndex = optionIndex;
-                _pendingBribeResolveChoice = choice;
+                _session.PendingBribeOptionIndex = optionIndex;
+                _session.PendingBribeResolveChoice = choice;
                 error = "Choose how many Bribes to pay before rolling.";
                 return false;
             }
 
-            if (_pendingRerollResult != null
+            if (_session.PendingRerollResult != null
                 && choice?.SkillCheck?.AcceptDiscardReroll is bool acceptDiscard)
             {
                 if (acceptDiscard)
                 {
                     var gearId = choice.SkillCheck.DiscardRerollGearId
                         ?? AbilityDispatcher.FindDiscardToRerollGear(
-                            game, player, _pendingRerollResult.Check.Skill);
+                            game, player, _session.PendingRerollResult.Check.Skill);
                     if (gearId == null
                         || !GearCarriage.TryDiscardGear(player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
-                        _nestedSkillTreeDetails = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
+                        _session.NestedSkillTreeDetails = null;
                         return false;
                     }
-                    check = _pendingRerollResult.Check.RerollKeepingBribes(
-                        player, rng ?? new SystemRng(), _pendingRerollResult,
+                    check = _session.PendingRerollResult.Check.RerollKeepingBribes(
+                        player, rng ?? new SystemRng(), _session.PendingRerollResult,
                         game, AbilityContext.Flying);
                 }
                 else
-                    check = _pendingRerollResult;
-                _pendingRerollResult = null;
-                _pendingRerollOptionIndex = -1;
-                _pendingRerollResolveChoice = null;
+                    check = _session.PendingRerollResult;
+                _session.PendingRerollResult = null;
+                _session.PendingRerollOptionIndex = -1;
+                _session.PendingRerollResolveChoice = null;
                 RememberSkill(check);
             }
-            else if (_pendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
+            else if (_session.PendingRerollResult != null && choice?.SkillCheck?.AcceptReroll is bool acceptReroll)
             {
                 check = acceptReroll
-                    ? _pendingRerollResult.Check.RerollKeepingBribes(
-                        player, rng ?? new SystemRng(), _pendingRerollResult,
+                    ? _session.PendingRerollResult.Check.RerollKeepingBribes(
+                        player, rng ?? new SystemRng(), _session.PendingRerollResult,
                         game, AbilityContext.Flying)
-                    : _pendingRerollResult;
-                _pendingRerollResult = null;
+                    : _session.PendingRerollResult;
+                _session.PendingRerollResult = null;
                 RememberSkill(check);
 
                 if (AbilityDispatcher.NeedsDiscardToRerollChoice(
@@ -2916,15 +2828,15 @@ namespace Firefly.Core.Actions
                 {
                     var gearId = AbilityDispatcher.FindDiscardToRerollGear(
                         game, player, check.Check.Skill)!;
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendDiscardToReroll(game, player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
-                        _nestedSkillTreeDetails = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
+                        _session.NestedSkillTreeDetails = null;
                         return false;
                     }
                     error = "Choose whether to discard gear to re-roll this Fight test.";
@@ -2942,7 +2854,7 @@ namespace Firefly.Core.Actions
                     game,
                     AbilityContext.Flying))
                 {
-                    _nestedSkillTreeDetails = null;
+                    _session.NestedSkillTreeDetails = null;
                     return false;
                 }
 
@@ -2951,19 +2863,19 @@ namespace Firefly.Core.Actions
                 if (AbilityDispatcher.NeedsSkillRerollChoice(
                         player, nestedSkill.Skill, choice?.SkillCheck))
                 {
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendSkillReroll(
                             game,
                             player,
                             contextId: BuildNavPayContext(FaceUp!.Card.Id, optionIndex),
                             out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
-                        _nestedSkillTreeDetails = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
+                        _session.NestedSkillTreeDetails = null;
                         return false;
                     }
                     error = "Choose whether to re-roll this skill test.";
@@ -2975,15 +2887,15 @@ namespace Firefly.Core.Actions
                 {
                     var gearId = AbilityDispatcher.FindDiscardToRerollGear(
                         game, player, nestedSkill.Skill)!;
-                    _pendingRerollResult = check;
-                    _pendingRerollOptionIndex = optionIndex;
-                    _pendingRerollResolveChoice = choice;
+                    _session.PendingRerollResult = check;
+                    _session.PendingRerollOptionIndex = optionIndex;
+                    _session.PendingRerollResolveChoice = choice;
                     if (!SkillCheck.TrySuspendDiscardToReroll(game, player, gearId, out error))
                     {
-                        _pendingRerollResult = null;
-                        _pendingRerollOptionIndex = -1;
-                        _pendingRerollResolveChoice = null;
-                        _nestedSkillTreeDetails = null;
+                        _session.PendingRerollResult = null;
+                        _session.PendingRerollOptionIndex = -1;
+                        _session.PendingRerollResolveChoice = null;
+                        _session.NestedSkillTreeDetails = null;
                         return false;
                     }
                     error = "Choose whether to discard gear to re-roll this Fight test.";
@@ -2995,7 +2907,7 @@ namespace Firefly.Core.Actions
             bandEffects = WrapSharedAsNav(ParseSharedEffectsFromText(bandText));
             outcome = SkillCheck.OutcomeFor(nestedDetails, check.Success);
             RememberSkill(check, bandText, setBand: true);
-            _nestedSkillTreeDetails = null;
+            _session.NestedSkillTreeDetails = null;
             return true;
         }
 
@@ -4716,8 +4628,8 @@ namespace Firefly.Core.Actions
                 prompt: "Choose which Ship Upgrade to discard.");
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingDiscardShipUpgradeOptionIndex = optionIndex;
-            _pendingDiscardShipUpgradeResolveChoice = choice;
+            _session.PendingDiscardShipUpgradeOptionIndex = optionIndex;
+            _session.PendingDiscardShipUpgradeResolveChoice = choice;
             return true;
         }
 
@@ -4748,7 +4660,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingDiscardShipUpgradeOptionIndex;
+            var optionIndex = _session.PendingDiscardShipUpgradeOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Discard Ship Upgrade context is missing the option index.";
@@ -4767,20 +4679,20 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            var choice = _pendingDiscardShipUpgradeResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingDiscardShipUpgradeResolveChoice ?? new NavResolveChoice();
             choice.DiscardShipUpgradeId = upgradeId;
-            _pendingDiscardShipUpgradeOptionIndex = -1;
-            _pendingDiscardShipUpgradeResolveChoice = null;
-            _resumingDiscardShipUpgrade = true;
-            _resumingKillVictims = _frozenSkillReady;
+            _session.PendingDiscardShipUpgradeOptionIndex = -1;
+            _session.PendingDiscardShipUpgradeResolveChoice = null;
+            _session.ResumingDiscardShipUpgrade = true;
+            _session.ResumingKillVictims = _session.FrozenSkillReady;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingDiscardShipUpgrade = false;
-                _resumingKillVictims = false;
+                _session.ResumingDiscardShipUpgrade = false;
+                _session.ResumingKillVictims = false;
             }
         }
 
@@ -4812,7 +4724,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingDiscardGrabOptionIndex;
+            var optionIndex = _session.PendingDiscardGrabOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Discard-pile grab context is missing the option index.";
@@ -4831,7 +4743,7 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            var choice = _pendingDiscardGrabResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingDiscardGrabResolveChoice ?? new NavResolveChoice();
             if (string.Equals(selected, NavDiscardGrabOptions.Decline, StringComparison.OrdinalIgnoreCase))
             {
                 choice.DeclineDiscardGrab = true;
@@ -4843,18 +4755,18 @@ namespace Firefly.Core.Actions
                 choice.DeclineDiscardGrab = false;
             }
 
-            _pendingDiscardGrabOptionIndex = -1;
-            _pendingDiscardGrabResolveChoice = null;
-            _resumingDiscardGrab = true;
-            _resumingKillVictims = _frozenSkillReady;
+            _session.PendingDiscardGrabOptionIndex = -1;
+            _session.PendingDiscardGrabResolveChoice = null;
+            _session.ResumingDiscardGrab = true;
+            _session.ResumingKillVictims = _session.FrozenSkillReady;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingDiscardGrab = false;
-                _resumingKillVictims = false;
+                _session.ResumingDiscardGrab = false;
+                _session.ResumingKillVictims = false;
             }
         }
 
@@ -4886,7 +4798,7 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var optionIndex = _pendingSellPartsOptionIndex;
+            var optionIndex = _session.PendingSellPartsOptionIndex;
             if (optionIndex < 0)
             {
                 error = "Sell Parts context is missing the option index.";
@@ -4914,19 +4826,19 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
                 return false;
 
-            var choice = _pendingSellPartsResolveChoice ?? new NavResolveChoice();
+            var choice = _session.PendingSellPartsResolveChoice ?? new NavResolveChoice();
             choice.SellParts = sell;
 
-            _pendingSellPartsOptionIndex = -1;
-            _pendingSellPartsResolveChoice = null;
-            _resumingSellParts = true;
+            _session.PendingSellPartsOptionIndex = -1;
+            _session.PendingSellPartsResolveChoice = null;
+            _session.ResumingSellParts = true;
             try
             {
                 return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
             }
             finally
             {
-                _resumingSellParts = false;
+                _session.ResumingSellParts = false;
             }
         }
 
@@ -5386,8 +5298,8 @@ namespace Firefly.Core.Actions
                 prompt: prompt);
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingSellPartsOptionIndex = optionIndex;
-            _pendingSellPartsResolveChoice = choice;
+            _session.PendingSellPartsOptionIndex = optionIndex;
+            _session.PendingSellPartsResolveChoice = choice;
             return true;
         }
 
@@ -5435,8 +5347,8 @@ namespace Firefly.Core.Actions
                 prompt: prompt);
             if (!game.TrySetPendingChoice(pending, out error))
                 return false;
-            _pendingDiscardGrabOptionIndex = optionIndex;
-            _pendingDiscardGrabResolveChoice = choice;
+            _session.PendingDiscardGrabOptionIndex = optionIndex;
+            _session.PendingDiscardGrabResolveChoice = choice;
             return true;
         }
 
