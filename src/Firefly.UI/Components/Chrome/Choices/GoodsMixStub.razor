@@ -2,14 +2,44 @@
 @using Firefly.UI.Services
 
 <div class="choice-widget">
-    <p class="hint">Goods mix stub — enter fuel, parts, cargo, contraband counts (kernel Values order).</p>
-    <div class="mix-grid">
-        <label class="field">Fuel <input type="number" min="0" @bind="_fuel" /></label>
-        <label class="field">Parts <input type="number" min="0" @bind="_parts" /></label>
-        <label class="field">Cargo <input type="number" min="0" @bind="_cargo" /></label>
-        <label class="field">Contra <input type="number" min="0" @bind="_contra" /></label>
-    </div>
-    <button type="button" class="option-btn" @onclick="Submit">Submit mix</button>
+    @if (IsStashKeep)
+    {
+        <p class="hint">Choose which Contraband and Fugitives remain in Stash (Values: contraband, fugitives).</p>
+        <div class="mix-grid">
+            <label class="field">Contraband <input type="number" min="0" @bind="_contra" /></label>
+            <label class="field">Fugitives <input type="number" min="0" @bind="_fugitives" /></label>
+        </div>
+        <button type="button" class="option-btn" @onclick="SubmitStashKeep">Submit stash keep</button>
+    }
+    else if (IsOpportunityBuy)
+    {
+        <p class="hint">Printed “You may” buy — enter amounts, or Decline.</p>
+        <div class="mix-grid">
+            <label class="field">Fuel <input type="number" min="0" @bind="_fuel" /></label>
+            <label class="field">Parts <input type="number" min="0" @bind="_parts" /></label>
+            @if (SellsContraband)
+            {
+                <label class="field">Contra <input type="number" min="0" @bind="_contra" /></label>
+            }
+            else
+            {
+                <label class="field">Cargo <input type="number" min="0" @bind="_cargo" /></label>
+            }
+        </div>
+        <button type="button" class="option-btn" @onclick="Submit">Submit buy</button>
+        <button type="button" class="option-btn" @onclick="DeclineBuy">Decline</button>
+    }
+    else
+    {
+        <p class="hint">Goods mix stub — enter fuel, parts, cargo, contraband counts (kernel Values order).</p>
+        <div class="mix-grid">
+            <label class="field">Fuel <input type="number" min="0" @bind="_fuel" /></label>
+            <label class="field">Parts <input type="number" min="0" @bind="_parts" /></label>
+            <label class="field">Cargo <input type="number" min="0" @bind="_cargo" /></label>
+            <label class="field">Contra <input type="number" min="0" @bind="_contra" /></label>
+        </div>
+        <button type="button" class="option-btn" @onclick="Submit">Submit mix</button>
+    }
 </div>
 
 @code {
@@ -20,6 +50,16 @@
     private int _parts;
     private int _cargo;
     private int _contra;
+    private int _fugitives;
+
+    private bool IsStashKeep =>
+        GoodsMixContexts.TryParseStashKeep(Choice.ContextId, out _);
+
+    private bool SellsContraband =>
+        GoodsMixContexts.TryParseOpportunityBuy(Choice.ContextId, out var contra) && contra;
+
+    private bool IsOpportunityBuy =>
+        GoodsMixContexts.TryParseOpportunityBuy(Choice.ContextId, out _);
 
     private Task Submit() =>
         SubmitRequested.InvokeAsync(new ChoiceSubmission
@@ -31,5 +71,23 @@
                 _cargo.ToString(),
                 _contra.ToString()
             }
+        });
+
+    private Task SubmitStashKeep() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Values = new List<string>
+            {
+                _contra.ToString(),
+                _fugitives.ToString()
+            }
+        });
+
+    private Task DeclineBuy() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Accepted = false,
+            SelectedOptionId = NavDiscardGrabOptions.Decline,
+            Values = new List<string> { "0", "0", "0", "0" }
         });
 }

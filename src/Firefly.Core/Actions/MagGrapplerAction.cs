@@ -138,7 +138,12 @@ namespace Firefly.Core.Actions
             if (!game.TrySubmitChoice(player.Id, submission, out _, out error))
                 return false;
 
-            return TryTakeShipUpgradeFromDiscard(game, player, upgradeId!, out takenUpgradeId, out error);
+            if (!TryTakeShipUpgradeFromDiscard(game, player, upgradeId!, out takenUpgradeId, out error))
+                return false;
+
+            // Salvage Nav may have finished Keep Flying before this pick; re-offer the hop.
+            FlyAction.TryOfferFullBurnHopChoice(game, out _);
+            return true;
         }
 
         public static IReadOnlyList<string> ListShipUpgradesInDiscard(GameState game)

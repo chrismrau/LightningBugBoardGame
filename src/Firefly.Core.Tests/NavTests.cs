@@ -1476,12 +1476,23 @@ namespace Firefly.Core.Tests
         [Fact]
         public void Rogue_Trader_may_skip_purchases()
         {
+            // Printed "You may" — interactive Decline, not a silent zero-skip.
             var (game, resolver, player) = GameWithQueuedDraws(1);
             player.Cash = 500;
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_a-rogue-trader"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
+            Assert.True(GoodsMixContexts.TryParseOpportunityBuy(game.PendingChoice.ContextId, out var contra));
+            Assert.True(contra);
+            Assert.True(
+                resolver.TryResumeGoodsMix(
+                    game,
+                    new ChoiceSubmission { Accepted = false },
+                    out var resolution,
+                    out var error),
+                error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(500, player.Cash);
         }
