@@ -25,13 +25,21 @@
     max-width: min(32rem, 96vw);
     max-height: 92vh;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+}
+
+.inspect-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 .close-btn {
-    position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
-    z-index: 2;
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 4px;
