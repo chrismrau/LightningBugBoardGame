@@ -115,6 +115,35 @@ public sealed class RivalSheetTests
     }
 
     [Fact]
+    public void Rival_sheet_shows_Wanted_token_on_wanted_crew()
+    {
+        // Wanted is table-visible crew state. Rival peeks reuse ShipSheet with Job hand off.
+        var session = new HotseatGameSession();
+        session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        var rival = session.Game.GetPlayer("p2");
+        Assert.True(rival.Roster.TryHire(session.Game.Crew!.Get("crew_jayne"), out _));
+        Assert.True(rival.Roster.TryHire(session.Game.Crew.Get("crew_kaylee"), out _));
+        rival.Roster.Find("crew_kaylee")!.MarkWanted();
+
+        var sheet = ShipSheetBuilder.FromRival(session.Game, rival);
+        Assert.False(sheet.IncludeJobHand);
+        var jayne = Assert.Single(sheet.Crew, c => c.Id == "crew_jayne");
+        var kaylee = Assert.Single(sheet.Crew, c => c.Id == "crew_kaylee");
+        var leader = Assert.Single(sheet.Crew, c => c.IsLeader);
+
+        Assert.True(jayne.Wanted);
+        Assert.Equal(TokenArtUrls.Wanted, jayne.WantedTokenUrl);
+        Assert.True(kaylee.Wanted);
+        Assert.Equal(TokenArtUrls.Wanted, kaylee.WantedTokenUrl);
+        Assert.False(leader.Wanted);
+        Assert.Null(leader.WantedTokenUrl);
+
+        var snap = PlayViewSnapshot.From(session, session.Game.Map);
+        var publicJayne = Assert.Single(snap.RivalSheets[0].Crew, c => c.Id == "crew_jayne");
+        Assert.Equal(TokenArtUrls.Wanted, publicJayne.WantedTokenUrl);
+    }
+
+    [Fact]
     public void Rival_sheet_shows_Bound_CardFace_publicly()
     {
         // Bound is table-visible (FAQ 4.1 p.14 / prefs) — rival peeks get CardFace, not Job hand.

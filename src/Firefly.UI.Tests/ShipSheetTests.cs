@@ -40,6 +40,8 @@ public sealed class ShipSheetTests
         var leader = sheet.Crew[0];
         Assert.True(leader.IsLeader);
         Assert.False(leader.Disgruntled);
+        Assert.False(leader.Wanted);
+        Assert.Null(leader.WantedTokenUrl);
         Assert.Equal("Malcolm", leader.Name);
         Assert.Equal("leader_malcolm", leader.Id);
 
@@ -120,6 +122,52 @@ public sealed class ShipSheetTests
     }
 
     [Fact]
+    public void Wanted_crew_and_leader_show_wanted_token_from_kernel_flag()
+    {
+        // C&P Wanted Crew Tokens (DC p.49): token on Wanted crew. Sheet reads kernel Wanted.
+        var session = new HotseatGameSession();
+        var game = session.Game;
+        var player = game.CurrentPlayer;
+        Assert.True(player.Roster.TryHire(game.Crew!.Get("crew_kaylee"), out _));
+        Assert.True(player.Roster.TryHire(game.Crew.Get("crew_jayne"), out _));
+
+        var kaylee = player.Roster.Find("crew_kaylee")!;
+        Assert.False(kaylee.Wanted);
+        kaylee.MarkWanted();
+        player.Roster.Leader!.MarkWanted();
+
+        var sheet = ShipSheetBuilder.From(game, player);
+        var jayne = Assert.Single(sheet.Crew, c => c.Id == "crew_jayne");
+        var kayleeRow = Assert.Single(sheet.Crew, c => c.Id == "crew_kaylee");
+        var leader = Assert.Single(sheet.Crew, c => c.IsLeader);
+
+        Assert.True(jayne.Wanted);
+        Assert.Equal(TokenArtUrls.Wanted, jayne.WantedTokenUrl);
+        Assert.True(kayleeRow.Wanted);
+        Assert.Equal(TokenArtUrls.Wanted, kayleeRow.WantedTokenUrl);
+        Assert.True(leader.Wanted);
+        Assert.Equal(TokenArtUrls.Wanted, leader.WantedTokenUrl);
+        Assert.Equal("/tokens/wanted.webp", TokenArtUrls.Wanted);
+
+        var paths = new RepoPaths(new HostEnv());
+        Assert.True(File.Exists(Path.Combine(paths.TokensDirectory, "wanted.webp")));
+    }
+
+    [Fact]
+    public void Unwanted_crew_has_no_wanted_token_url()
+    {
+        var session = new HotseatGameSession();
+        var game = session.Game;
+        Assert.True(game.CurrentPlayer.Roster.TryHire(game.Crew!.Get("crew_kaylee"), out _));
+
+        var sheet = ShipSheetBuilder.From(game, game.CurrentPlayer);
+        var kaylee = Assert.Single(sheet.Crew, c => c.Id == "crew_kaylee");
+        Assert.False(kaylee.Wanted);
+        Assert.Null(kaylee.WantedTokenUrl);
+        Assert.All(sheet.Crew.Where(c => !c.Wanted), c => Assert.Null(c.WantedTokenUrl));
+    }
+
+    [Fact]
     public void Bound_bounties_expose_one_CardFace_per_unique_bounty_no_count_fields()
     {
         // Prefs Bound presentation: CardFace / Crew portrait; no ×N badge (PBH Bound by Law).
@@ -158,5 +206,15 @@ public sealed class ShipSheetTests
         var bound = new BoundBounty(bountyId, name);
         bound.CrewIds.Add(crewId);
         player.BoundBounties.Add(bound);
+    }
+
+    private sealed class HostEnv : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Development";
+        public string ApplicationName { get; set; } = "Firefly.UI.Tests";
+        public string ContentRootPath { get; set; } =
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Firefly.UI"));
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
     }
 }

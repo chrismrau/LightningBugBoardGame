@@ -387,6 +387,28 @@
     border-color: rgba(220, 120, 90, 0.55);
 }
 
+.crew-card.is-wanted {
+    border-color: rgba(220, 90, 90, 0.5);
+}
+
+.crew-portrait {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.crew-wanted-token {
+    position: absolute;
+    right: -0.28rem;
+    bottom: -0.22rem;
+    width: 1.55rem;
+    height: 1.55rem;
+    object-fit: cover;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+}
+
 .crew-name {
     font-size: 0.9rem;
     font-weight: 650;

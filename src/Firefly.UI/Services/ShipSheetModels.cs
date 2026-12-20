@@ -95,6 +95,11 @@ public sealed record UpgradeSlotView(
     bool Empty,
     string? PortraitUrl);
 
+/// <summary>
+/// One crew row on a ship sheet. <see cref="WantedTokenUrl"/> is set from kernel
+/// <c>CrewMember.Wanted</c> (printed Wanted or a C&amp;P Wanted token) and points at
+/// <c>wanted.webp</c>. Bound bounties stay on <see cref="BoundBountySheetEntry"/>.
+/// </summary>
 public sealed record CrewSheetEntry(
     string Id,
     string Name,
@@ -106,7 +111,8 @@ public sealed record CrewSheetEntry(
     int Tech,
     int Talk,
     string? PortraitUrl,
-    IReadOnlyList<GearSheetEntry> EquippedGear);
+    IReadOnlyList<GearSheetEntry> EquippedGear,
+    string? WantedTokenUrl);
 
 public sealed record GearSheetEntry(
     string Id,
@@ -227,7 +233,8 @@ public static class ShipSheetBuilder
                     m.Card.Tech,
                     m.Card.Talk,
                     CardArtUrls.Crew(m.Id),
-                    equipped ?? (IReadOnlyList<GearSheetEntry>)Array.Empty<GearSheetEntry>());
+                    equipped ?? (IReadOnlyList<GearSheetEntry>)Array.Empty<GearSheetEntry>(),
+                    m.Wanted ? TokenArtUrls.Wanted : null);
             })
             .OrderByDescending(c => c.IsLeader)
             .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
@@ -347,6 +354,15 @@ public static class CardArtUrls
     public static string ShipUpgrade(string upgradeId) => $"/cards/ship-upgrades/{upgradeId}.webp";
     /// <summary>Full printed Contact card scans (not Option B portraits).</summary>
     public static string Contact(string contactId) => $"/cards/contacts/{contactId}.webp";
+}
+
+/// <summary>
+/// Table token art served from <c>reference/Tokens/</c> at <c>/tokens</c>
+/// (prefs: token paths case-insensitive). Wanted art is the C&amp;P crew token.
+/// </summary>
+public static class TokenArtUrls
+{
+    public const string Wanted = "/tokens/wanted.webp";
 }
 
 /// <summary>
