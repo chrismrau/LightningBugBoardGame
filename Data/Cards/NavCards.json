@@ -47,7 +47,21 @@
         },
         {
           "name": "Piracy!",
-          "details": "Moral Crew become Disgruntled. Fight 6. 1-5 Kill a Crew. Full Stop. 6+ Load 3 Contraband. Full Stop."
+          "details": "Moral Crew become Disgruntled. Fight 6. 1-5 Kill a Crew. Full Stop. 6+ Load 3 Contraband. Full Stop.",
+          "skillCheck": {
+            "skill": "Fight",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-5",
+              "text": "Kill a Crew. Full Stop"
+            },
+            {
+              "range": "6+",
+              "text": "Load 3 Contraband. Full Stop"
+            }
+          ]
         }
       ],
       "type": "Opportunity",
@@ -179,7 +193,21 @@
       "options": [
         {
           "name": "Best not Bust Then!",
-          "details": "Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying."
+          "details": "Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Full Stop"
+            },
+            {
+              "range": "8+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Replace the Whole Damn Mess",
@@ -227,7 +255,21 @@
         },
         {
           "name": "Charm\u2026 and Sidearms",
-          "details": "Talk 8  1-7 [Fight 8  1-7 Kill 1 Crew. Warrant Issued. Full Stop.  8+ Evade.] 8+ Keep Flying."
+          "details": "Talk 8  1-7 [Fight 8  1-7 Kill 1 Crew. Warrant Issued. Full Stop.  8+ Evade.] 8+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "[Fight 8  1-7 Kill 1 Crew. Warrant Issued. Full Stop.  8+ Evade.]"
+            },
+            {
+              "range": "8+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Law Enforcement",
@@ -304,7 +346,22 @@
         },
         {
           "name": "The Repo Man Cometh",
-          "details": "Talk 10 Bribes  1-9 [Fight 8  1-7 Discard 1 Ship Upgrade, if able. Full Stop.  8+ Evade.] 10+ Keep Flying."
+          "details": "Talk 10 Bribes  1-9 [Fight 8  1-7 Discard 1 Ship Upgrade, if able. Full Stop.  8+ Evade.] 10+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 10,
+            "bribes": true
+          },
+          "bands": [
+            {
+              "range": "1-9",
+              "text": "[Fight 8  1-7 Discard 1 Ship Upgrade, if able. Full Stop.  8+ Evade.]"
+            },
+            {
+              "range": "10+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Contact-related",
@@ -328,7 +385,21 @@
         },
         {
           "name": "Shoulda Replaced That\u2026",
-          "details": "Tech 6 Breakdown; 1-5 Full Stop. 6+ Keep Flying."
+          "details": "Tech 6 Breakdown; 1-5 Full Stop. 6+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-5",
+              "text": "Full Stop"
+            },
+            {
+              "range": "6+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Breakdown",
@@ -377,7 +448,21 @@
       "options": [
         {
           "name": "Just Keep Her in the Air",
-          "details": "Tech 5 Breakdown; 1-4 Full Stop. 5+ Keep Flying."
+          "details": "Tech 5 Breakdown; 1-4 Full Stop. 5+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 5
+          },
+          "bands": [
+            {
+              "range": "1-4",
+              "text": "Full Stop"
+            },
+            {
+              "range": "5+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Swap in the Spare",
@@ -401,7 +486,21 @@
       "options": [
         {
           "name": "Were there Space Monkeys?",
-          "details": "Tech 7 Breakdown; 1-6 Full Stop. 7+ Keep Flying."
+          "details": "Tech 7 Breakdown; 1-6 Full Stop. 7+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 7
+          },
+          "bands": [
+            {
+              "range": "1-6",
+              "text": "Full Stop"
+            },
+            {
+              "range": "7+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Just Rewire the Grav-Thrust",
@@ -453,7 +552,25 @@
         },
         {
           "name": "Suit Up, We're Goin' In",
-          "details": "Tech 8 Salvage Ops  1-4 Kill 2 Crew, Load 2 Goods.  5-7 Kill 1 Crew, Load 3 Goods.  8+ Load 5 Goods. --Full Stop."
+          "details": "Tech 8 Salvage Ops  1-4 Kill 2 Crew, Load 2 Goods.  5-7 Kill 1 Crew, Load 3 Goods.  8+ Load 5 Goods. --Full Stop.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-4",
+              "text": "Kill 2 Crew, Load 2 Goods"
+            },
+            {
+              "range": "5-7",
+              "text": "Kill 1 Crew, Load 3 Goods"
+            },
+            {
+              "range": "8+",
+              "text": "Load 5 Goods. --Full Stop"
+            }
+          ]
         }
       ],
       "type": "Salvage Op",
@@ -545,7 +662,21 @@
         },
         {
           "name": "Make Like Civil Folk",
-          "details": "Talk 7  1-6 [Fight 8  1-7 Kill a Crew. Discard 2 Goods. Full Stop.  8+ Evade.] 7+ Keep Flying."
+          "details": "Talk 7  1-6 [Fight 8  1-7 Kill a Crew. Discard 2 Goods. Full Stop.  8+ Evade.] 7+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 7
+          },
+          "bands": [
+            {
+              "range": "1-6",
+              "text": "[Fight 8  1-7 Kill a Crew. Discard 2 Goods. Full Stop.  8+ Evade.]"
+            },
+            {
+              "range": "7+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Career Opportunities",
@@ -565,7 +696,21 @@
       "options": [
         {
           "name": "All Hands on Deck!",
-          "details": "--Tech 8  1-7 Kill 2 Crew.  8+ Whew\u2026 Fire's Out. --Full Stop."
+          "details": "--Tech 8  1-7 Kill 2 Crew.  8+ Whew\u2026 Fire's Out. --Full Stop.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Kill 2 Crew"
+            },
+            {
+              "range": "8+",
+              "text": "Whew… Fire's Out. --Full Stop"
+            }
+          ]
         },
         {
           "name": "Decompress the Hold!",
@@ -617,7 +762,25 @@
         },
         {
           "name": "Clean Your Plate",
-          "details": "--Tech 9 Salvage Op  1-4 Load 1 Goods. Full Stop.  5-8 Load 3 Goods. Full Stop.  9+ Load 5 Goods. Full Stop."
+          "details": "--Tech 9 Salvage Op  1-4 Load 1 Goods. Full Stop.  5-8 Load 3 Goods. Full Stop.  9+ Load 5 Goods. Full Stop.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 9
+          },
+          "bands": [
+            {
+              "range": "1-4",
+              "text": "Load 1 Goods. Full Stop"
+            },
+            {
+              "range": "5-8",
+              "text": "Load 3 Goods. Full Stop"
+            },
+            {
+              "range": "9+",
+              "text": "Load 5 Goods. Full Stop"
+            }
+          ]
         }
       ],
       "type": "Salvage Op",
@@ -838,7 +1001,26 @@
         },
         {
           "name": "The Barter System",
-          "details": "Talk 10 Bribes   1-4 Swap 2 Goods.  5-9 Swap up to 4 Goods.  10+ Swap up to 5 Goods. You may swap any type of Goods for any other type. --Full Stop."
+          "details": "Talk 10 Bribes   1-4 Swap 2 Goods.  5-9 Swap up to 4 Goods.  10+ Swap up to 5 Goods. You may swap any type of Goods for any other type. --Full Stop.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 10,
+            "bribes": true
+          },
+          "bands": [
+            {
+              "range": "1-4",
+              "text": "Swap 2 Goods"
+            },
+            {
+              "range": "5-9",
+              "text": "Swap up to 4 Goods"
+            },
+            {
+              "range": "10+",
+              "text": "Swap up to 5 Goods. You may swap any type of Goods for any other type. --Full Stop"
+            }
+          ]
         }
       ],
       "type": "Opportunity",
@@ -948,11 +1130,39 @@
       "options": [
         {
           "name": "Finagle the Lion's Share",
-          "details": "Talk 6; 1-5 Load 1 Goods; 6+ SALVAGE OP: Load 3 Goods. -- Full Stop."
+          "details": "Talk 6; 1-5 Load 1 Goods; 6+ SALVAGE OP: Load 3 Goods. -- Full Stop.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-5",
+              "text": "Load 1 Goods;"
+            },
+            {
+              "range": "6+",
+              "text": "SALVAGE OP: Load 3 Goods. -- Full Stop"
+            }
+          ]
         },
         {
           "name": "Winner Takes All",
-          "details": "Fight 10; 1-9 Load no Goods. 10+ SALVAGE OP: Load 4 Goods. --Full Stop."
+          "details": "Fight 10; 1-9 Load no Goods. 10+ SALVAGE OP: Load 4 Goods. --Full Stop.",
+          "skillCheck": {
+            "skill": "Fight",
+            "target": 10
+          },
+          "bands": [
+            {
+              "range": "1-9",
+              "text": "Load no Goods"
+            },
+            {
+              "range": "10+",
+              "text": "SALVAGE OP: Load 4 Goods. --Full Stop"
+            }
+          ]
         }
       ],
       "type": "Salvage Op",
@@ -976,7 +1186,21 @@
         },
         {
           "name": "Goin' Pirate!",
-          "details": "--Moral Crew become Disgruntled. Fight 8; 1-7 Kill a Crew. Full Stop. 8+ Load 3 Contraband. Full Stop."
+          "details": "--Moral Crew become Disgruntled. Fight 8; 1-7 Kill a Crew. Full Stop. 8+ Load 3 Contraband. Full Stop.",
+          "skillCheck": {
+            "skill": "Fight",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Kill a Crew. Full Stop"
+            },
+            {
+              "range": "8+",
+              "text": "Load 3 Contraband. Full Stop"
+            }
+          ]
         }
       ],
       "type": "Opportunity",
@@ -1024,7 +1248,25 @@
         },
         {
           "name": "Stop and Take a Look",
-          "details": "Tech 6 Salvage Op 1-3 Full Stop. 4-5 Load 1 Cargo, Full Stop. 6+ Load 2 Cargo, Full Stop."
+          "details": "Tech 6 Salvage Op 1-3 Full Stop. 4-5 Load 1 Cargo, Full Stop. 6+ Load 2 Cargo, Full Stop.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-3",
+              "text": "Full Stop"
+            },
+            {
+              "range": "4-5",
+              "text": "Load 1 Cargo, Full Stop"
+            },
+            {
+              "range": "6+",
+              "text": "Load 2 Cargo, Full Stop"
+            }
+          ]
         }
       ],
       "type": "Hazard",
@@ -1048,7 +1290,21 @@
         },
         {
           "name": "Recalibrate on the Fly",
-          "details": "Requires Mechanic: Tech 7 Breakdown; 1-6 Full Stop. 7+ Keep Flying."
+          "details": "Requires Mechanic: Tech 7 Breakdown; 1-6 Full Stop. 7+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 7
+          },
+          "bands": [
+            {
+              "range": "1-6",
+              "text": "Full Stop"
+            },
+            {
+              "range": "7+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Breakdown",
@@ -1072,7 +1328,21 @@
         },
         {
           "name": "Shakedown",
-          "details": "Talk 10  1-9 [Fight 8  1-7 Lose 3 Goods. Full Stop. 8+ Evade.] 10+ Keep Flying."
+          "details": "Talk 10  1-9 [Fight 8  1-7 Lose 3 Goods. Full Stop. 8+ Evade.] 10+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 10
+          },
+          "bands": [
+            {
+              "range": "1-9",
+              "text": "[Fight 8  1-7 Lose 3 Goods. Full Stop. 8+ Evade.]"
+            },
+            {
+              "range": "10+",
+              "text": "Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Contact-related",
@@ -1144,7 +1414,21 @@
         },
         {
           "name": "We'll Just Help Ourselves",
-          "details": "--Moral Crew become Disgruntled. --Fight 6  1-5 Kill 1 Crew. Full Stop.  6+ Load 2 Cargo. Full Stop."
+          "details": "--Moral Crew become Disgruntled. --Fight 6  1-5 Kill 1 Crew. Full Stop.  6+ Load 2 Cargo. Full Stop.",
+          "skillCheck": {
+            "skill": "Fight",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-5",
+              "text": "Kill 1 Crew. Full Stop"
+            },
+            {
+              "range": "6+",
+              "text": "Load 2 Cargo. Full Stop"
+            }
+          ]
         }
       ],
       "type": "Moral Compass",
@@ -1192,7 +1476,21 @@
         },
         {
           "name": "Shanghai Surprise!",
-          "details": "Talk 7  Talk 1-6 [Fight 8  1-7 Kill a Crew. Full Stop.  8+ Full Stop,] 7+ Take 1 Crew from Regina's Discard Pile. Keep Flying."
+          "details": "Talk 7  Talk 1-6 [Fight 8  1-7 Kill a Crew. Full Stop.  8+ Full Stop,] 7+ Take 1 Crew from Regina's Discard Pile. Keep Flying.",
+          "skillCheck": {
+            "skill": "Talk",
+            "target": 7
+          },
+          "bands": [
+            {
+              "range": "1-6",
+              "text": "[Fight 8  1-7 Kill a Crew. Full Stop.  8+ Full Stop,]"
+            },
+            {
+              "range": "7+",
+              "text": "Take 1 Crew from Regina's Discard Pile. Keep Flying"
+            }
+          ]
         }
       ],
       "type": "Contact-related",
@@ -1349,7 +1647,21 @@
       "options": [
         {
           "name": "If We're Very Lucky\u2026",
-          "details": "Player to your right moves a Reaver Cutter to your Sector. Kill all Passengers & Fugitives. Fight 8; 1-7 Kill 2 Crew, Evade. 8+ Kill 1 Crew Evade."
+          "details": "Player to your right moves a Reaver Cutter to your Sector. Kill all Passengers & Fugitives. Fight 8; 1-7 Kill 2 Crew, Evade. 8+ Kill 1 Crew Evade.",
+          "skillCheck": {
+            "skill": "Fight",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Kill 2 Crew, Evade"
+            },
+            {
+              "range": "8+",
+              "text": "Kill 1 Crew Evade"
+            }
+          ]
         },
         {
           "name": "Crazy Ivan!",
@@ -1457,7 +1769,21 @@
       "options": [
         {
           "name": "See What's Ailin' Her",
-          "details": "Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying."
+          "details": "Tech 8 Breakdown; 1-7 Full Stop. 8+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Full Stop"
+            },
+            {
+              "range": "8+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Tell Me We Got a Spare\u2026",
@@ -1481,7 +1807,21 @@
       "options": [
         {
           "name": "Slip the Net",
-          "details": "Tech 5; 1-4 Discard 1 Ship Upgrade. Full Stop. 5+ Keep Flying."
+          "details": "Tech 5; 1-4 Discard 1 Ship Upgrade. Full Stop. 5+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 5
+          },
+          "bands": [
+            {
+              "range": "1-4",
+              "text": "Discard 1 Ship Upgrade. Full Stop"
+            },
+            {
+              "range": "5+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Take 'em Head On!",
@@ -1576,7 +1916,21 @@
       "options": [
         {
           "name": "Premium Salvage",
-          "details": "Tech 8 Salvage Op; 1-7 Load 2 Parts. Full Stop. 8+ Take 1 Ship Upgrade from any discard pile. Full Stop."
+          "details": "Tech 8 Salvage Op; 1-7 Load 2 Parts. Full Stop. 8+ Take 1 Ship Upgrade from any discard pile. Full Stop.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 8
+          },
+          "bands": [
+            {
+              "range": "1-7",
+              "text": "Load 2 Parts. Full Stop"
+            },
+            {
+              "range": "8+",
+              "text": "Take 1 Ship Upgrade from any discard pile. Full Stop"
+            }
+          ]
         },
         {
           "name": "No Time to Dilly Dally",
@@ -1624,7 +1978,21 @@
       "options": [
         {
           "name": "Could Be Bumpy",
-          "details": "Requires Pilot: --Tech 7 Breakdown  1-6 Kill a Crew. Keep Flying.  7+ Keep Flying."
+          "details": "Requires Pilot: --Tech 7 Breakdown  1-6 Kill a Crew. Keep Flying.  7+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 7
+          },
+          "bands": [
+            {
+              "range": "1-6",
+              "text": "Kill a Crew. Keep Flying"
+            },
+            {
+              "range": "7+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Pass Through Soon Enough",
@@ -1692,7 +2060,21 @@
       "options": [
         {
           "name": "That Doesn't Sound Good\u2026",
-          "details": "Tech 6 Breakdown; 1-5 Full Stop. 6+ Keep Flying."
+          "details": "Tech 6 Breakdown; 1-5 Full Stop. 6+ Keep Flying.",
+          "skillCheck": {
+            "skill": "Tech",
+            "target": 6
+          },
+          "bands": [
+            {
+              "range": "1-5",
+              "text": "Full Stop"
+            },
+            {
+              "range": "6+",
+              "text": "Keep Flying"
+            }
+          ]
         },
         {
           "name": "Gorram Parts Ain't Free",
