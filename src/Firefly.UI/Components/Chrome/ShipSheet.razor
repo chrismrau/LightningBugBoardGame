@@ -202,6 +202,15 @@
                                                 <PortraitPlate Src="@gear.PortraitUrl" Alt="@gear.Name" Compact="true" />
                                                 <span>@gear.Name</span>
                                             </button>
+                                            @if (AllowGearAssign)
+                                            {
+                                                <button type="button"
+                                                        class="gear-stow"
+                                                        title="Return @gear.Name to Onboard Ship"
+                                                        @onclick="() => UnassignGear(gear.Id)">
+                                                    Stow
+                                                </button>
+                                            }
                                         </li>
                                     }
                                 </ul>
@@ -221,6 +230,18 @@
                                         <PortraitPlate Src="@gear.PortraitUrl" Alt="@gear.Name" Compact="true" />
                                         <span>@gear.Name</span>
                                     </button>
+                                    @if (AllowGearAssign)
+                                    {
+                                        <select class="gear-assign"
+                                                aria-label="Carry @gear.Name"
+                                                @onchange="e => AssignGear(gear.Id, e.Value?.ToString())">
+                                            <option value="">Carry…</option>
+                                            @foreach (var crew in Sheet.Crew)
+                                            {
+                                                <option value="@crew.Id">@crew.Name</option>
+                                            }
+                                        </select>
+                                    }
                                 </li>
                             }
                         </ul>
@@ -364,6 +385,10 @@
     [Parameter] public string? TabLabel { get; set; }
     [Parameter] public bool HideTab { get; set; }
     [Parameter] public EventCallback<CardInspectRequest> InspectRequested { get; set; }
+    /// <summary>Own sheet only: FAQ 4.1 p.2 Gear carriage so carried Skill Points count.</summary>
+    [Parameter] public bool AllowGearAssign { get; set; }
+    [Parameter] public EventCallback<GearAssignRequest> AssignGearRequested { get; set; }
+    [Parameter] public EventCallback<string> UnassignGearRequested { get; set; }
 
     private string EdgeCss => Edge == ShipSheetEdge.Right ? "right" : "left";
 
@@ -372,6 +397,16 @@
 
     private Task Inspect(CardFaceKind kind, string id) =>
         InspectRequested.InvokeAsync(new CardInspectRequest(kind, id));
+
+    private Task AssignGear(string gearId, string? crewId)
+    {
+        if (string.IsNullOrWhiteSpace(crewId))
+            return Task.CompletedTask;
+        return AssignGearRequested.InvokeAsync(new GearAssignRequest(gearId, crewId));
+    }
+
+    private Task UnassignGear(string gearId) =>
+        UnassignGearRequested.InvokeAsync(gearId);
 
     private static string CssKind(HoldCellKind kind) => kind.ToString().ToLowerInvariant();
 

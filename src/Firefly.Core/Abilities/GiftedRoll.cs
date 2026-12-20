@@ -138,7 +138,10 @@ namespace Firefly.Core.Abilities
                 pending.Die, pending.Bonus, GiftedOutcome.AnySkill, chosen, amount, needsSkillChoice: false);
         }
 
-        /// <summary>Extra dice this Gifted result adds to a matching Skill Test.</summary>
+        /// <summary>
+        /// Extra Skill Points this Gifted result adds to a matching Skill Test
+        /// (Director's Cut p.14: add available Skill Points to the die).
+        /// </summary>
         public static int ExtraDiceFor(GiftedRollResult? gifted, Skill testSkill)
         {
             if (gifted == null || gifted.NeedsSkillChoice || gifted.Skill == null)

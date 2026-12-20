@@ -274,7 +274,7 @@ namespace Firefly.Core.Tests
             // Attack die low, defend high → lose showdown.
             Assert.True(new PiracyAction().TryPirate(
                 game, "p1", ContractJumper, Choice("p2"),
-                ScriptedRng.FromDieFaces(6, 6, 6, 6, 6, 1, 6),
+                ScriptedRng.FromDieFaces(5, 1, 6),
                 out var result, out var error), error);
             Assert.True(result!.ShowdownLost);
             Assert.Equal(1, result.WarrantsIssued);
@@ -292,10 +292,10 @@ namespace Firefly.Core.Tests
             mal.JobHand.Add(Pilfer);
             mal.TalkBonus = 1;
             Assert.True(mal.Roster.TryHire(game.Crew!.Get("crew_kaylee"), out _));
-            // Boarding Negotiate 1d6=6; showdown attack 1 vs defend 6; no Medic → kill die unused.
+            // Boarding Negotiate d6 5 + Talk 1 = 6; showdown attack 1 vs defend 6.
             Assert.True(new PiracyAction().TryPirate(
                 game, "p1", Pilfer, Choice("p2", board: Skill.Talk),
-                ScriptedRng.FromDieFaces(6, 1, 6),
+                ScriptedRng.FromDieFaces(5, 1, 6),
                 out var result, out var error), error);
             Assert.True(result!.ShowdownLost);
             Assert.Equal(1, result.CrewKilled);
@@ -368,7 +368,7 @@ namespace Firefly.Core.Tests
 
             Assert.True(new BountyAction().TryApprehendRival(
                 game, "p1", "bounty_billy", "p2", "crew_billy",
-                Skill.Fight, Skill.Talk, Skill.Talk, ScriptedRng.FromDieFaces(6, 6, 1),
+                Skill.Fight, Skill.Talk, Skill.Talk, ScriptedRng.FromDieFaces(5, 6, 1),
                 out var ok, out error), error);
             Assert.True(ok!.Success);
         }

@@ -121,6 +121,9 @@ public sealed record GearSheetEntry(
     string CarrierLabel,
     string? PortraitUrl);
 
+/// <summary>Own-sheet Gear carry assignment (FAQ 4.1 p.2).</summary>
+public readonly record struct GearAssignRequest(string GearId, string CrewId);
+
 public sealed record JobSheetEntry(
     string Id,
     string Name,

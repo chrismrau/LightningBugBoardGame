@@ -7,7 +7,7 @@ namespace Firefly.Core.Actions
     /// PBH p.3 / Director's Cut: Boarding Rival Ships.
     /// "The player may choose to use either TECH or NEGOTIATE skill."
     /// FAQ 4.1 p.9: Boarding is a prerequisite — not convertible to Fight (Stitch).
-    /// Printed piracy cards: Tech 6 or Negotiate 6 (Skill Test, N dice).
+    /// Printed piracy cards: Tech 6 or Negotiate 6 (Skill Test: d6 + Skill Points).
     /// Cortland: Negotiate Boarding is a Negotiate Test (not a Showdown) — Bribes apply.
     /// </summary>
     public static class BoardingTest

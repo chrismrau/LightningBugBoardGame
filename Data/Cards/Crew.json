@@ -338,6 +338,12 @@
       "count": 1,
       "specialAbilityType": "Downside",
       "ability": "-1",
+      "abilities": [
+        {
+          "type": "noHeroicsOnTech",
+          "mandatory": true
+        }
+      ],
       "id": "crew_bester"
     },
     {

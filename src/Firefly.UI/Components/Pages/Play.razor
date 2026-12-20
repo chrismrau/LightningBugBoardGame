@@ -78,6 +78,9 @@
                        IsOpenChanged="OnShipSheetOpenChanged"
                        ShowJobHand="true"
                        Edge="ShipSheetEdge.Left"
+                       AllowGearAssign="true"
+                       AssignGearRequested="OnAssignGear"
+                       UnassignGearRequested="OnUnassignGear"
                        InspectRequested="OnCardInspect" />
             <RivalSheets Rivals="_snap.RivalSheets"
                          OpenPlayerId="@_openRivalId"
@@ -893,6 +896,22 @@
     }
 
     private void OpenShipSheet() => _shipSheetOpen = true;
+
+    private void OnAssignGear(GearAssignRequest request)
+    {
+        if (!Session.TryAssignGear(request.GearId, request.CrewId, out var error))
+            _toast = error;
+        else
+            _toast = null;
+    }
+
+    private void OnUnassignGear(string gearId)
+    {
+        if (!Session.TryUnassignGear(gearId, out var error))
+            _toast = error;
+        else
+            _toast = null;
+    }
 
     private void OnCardInspect(CardInspectRequest request)
     {

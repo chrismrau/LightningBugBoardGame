@@ -20,14 +20,15 @@ public sealed class NavSkillTestUxTests
     public void SkillCheckView_compact_summary_is_faces_total_band()
     {
         var check = new SkillCheck(Skill.Talk, 7);
-        var result = new SkillCheckResult(check, new DiceRoll(new[] { 6, 1, 2 }), success: true);
+        var result = new SkillCheckResult(
+            check, new DiceRoll(new[] { 4 }), success: true, skillPoints: 5);
         var view = SkillCheckView.From(result, "Keep Flying");
         Assert.NotNull(view);
         Assert.Equal("Talk", view!.Skill);
         Assert.Equal(7, view.Target);
         Assert.Equal(9, view.Total);
-        Assert.Equal("6+1+2", view.FacesText);
-        Assert.Equal("Talk 7 → rolled 9 (6+1+2) → Keep Flying", view.CompactSummary);
+        Assert.Equal("4", view.FacesText);
+        Assert.Equal("Talk 7 → rolled 9 (4 + 5 skill) → Keep Flying", view.CompactSummary);
     }
 
     [Fact]
@@ -36,15 +37,15 @@ public sealed class NavSkillTestUxTests
         var session = SeedKayleeTechRerollPending();
         Assert.Equal(PendingChoiceKinds.SkillReroll, session.Game.PendingChoice!.Kind);
         Assert.NotNull(session.LastNavSkillCheck);
-        Assert.Equal(new[] { 1, 1, 1 }, session.LastNavSkillCheck!.Roll.Faces);
+        Assert.Equal(new[] { 1 }, session.LastNavSkillCheck!.Roll.Faces);
 
         var skill = SkillCheckView.From(session.LastNavSkillCheck, session.LastNavSkillBandText);
         var pending = PendingHostBuilder.From(session.Game, session.NavFaceUp, skill);
         Assert.True(pending.HasPending);
         Assert.Equal(PendingQueueKind.Choice, pending.QueueKind);
         Assert.NotNull(pending.LastSkill);
-        Assert.Equal(3, pending.LastSkill!.Total);
-        Assert.Equal("1+1+1", pending.LastSkill.FacesText);
+        Assert.Equal(4, pending.LastSkill!.Total);
+        Assert.Equal("1", pending.LastSkill.FacesText);
         Assert.Contains("Tech", pending.LastSkill.CompactSummary);
 
         // Snapshot carries the same roll — UI must not invent a new one.
@@ -60,7 +61,7 @@ public sealed class NavSkillTestUxTests
         var session = SeedKayleeTechRerollPending();
         // Strip visible mid-reroll (same test).
         Assert.NotNull(session.LastNavSkillCheck);
-        Assert.Equal(3, session.LastNavSkillCheck!.Total);
+        Assert.Equal(4, session.LastNavSkillCheck!.Total);
 
         Assert.True(
             session.TrySubmitChoice(
@@ -71,12 +72,12 @@ public sealed class NavSkillTestUxTests
         // Keep the first roll, then confirm the printed Full Stop before the move ends.
         Assert.Equal(PendingChoiceKinds.NavSkillResult, session.Game.PendingChoice!.Kind);
         Assert.NotNull(session.LastNavSkillCheck);
-        Assert.Equal(3, session.LastNavSkillCheck!.Total);
+        Assert.Equal(4, session.LastNavSkillCheck!.Total);
         Assert.Contains(NavSkillResultOptions.FullStop, session.Game.PendingChoice.Options!);
 
         var confirmSnap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.NotNull(confirmSnap.Pending.LastSkill);
-        Assert.Equal("1+1+1", confirmSnap.Pending.LastSkill!.FacesText);
+        Assert.Equal("1", confirmSnap.Pending.LastSkill!.FacesText);
 
         Assert.True(
             session.TrySubmitChoice(
@@ -110,14 +111,15 @@ public sealed class NavSkillTestUxTests
         var fakeSkill = SkillCheckView.From(
             new SkillCheckResult(
                 new SkillCheck(Skill.Talk, 7),
-                new DiceRoll(new[] { 6, 1, 2 }),
-                success: true),
+                new DiceRoll(new[] { 4 }),
+                success: true,
+                skillPoints: 5),
             "Evade");
         var pending = PendingHostBuilder.From(session.Game, session.NavFaceUp, fakeSkill);
         Assert.False(pending.HasPending);
         Assert.Null(pending.Choice);
         Assert.NotNull(pending.LastSkill);
-        Assert.Equal("Talk 7 → rolled 9 (6+1+2) → Evade", pending.LastSkill!.CompactSummary);
+        Assert.Equal("Talk 7 → rolled 9 (4 + 5 skill) → Evade", pending.LastSkill!.CompactSummary);
     }
 
     [Fact]
@@ -147,7 +149,7 @@ public sealed class NavSkillTestUxTests
     public void FullBurn_hop_skill_shows_roll_then_confirms_before_FullStop()
     {
         const string pelorum = "alliance-lux-r1-02";
-        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1, 1, 1, 1, 1, 1));
+        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1, 1));
         session.Game.CurrentPlayer.TechBonus = 1;
         session.Game.Decks!.Alliance.PlaceOnTop(
             session.Game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
@@ -181,7 +183,7 @@ public sealed class NavSkillTestUxTests
     private static HotseatGameSession SeedKayleeTechRerollPending()
     {
         // Scripted faces so Kaylee's Tech re-roll suspends with a known first roll.
-        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1, 1, 1));
+        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1));
         var game = session.Game;
         var crew = CrewCatalog.LoadDefault();
         Assert.True(game.CurrentPlayer.Roster.TryHire(crew.Get("crew_kaylee"), out _));

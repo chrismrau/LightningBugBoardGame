@@ -167,6 +167,11 @@ namespace Firefly.Core.Actions
         /// <summary>Skill-test Bribes; null BribeDollars suspends when affordable.</summary>
         public SkillCheckChoice? SkillCheck { get; set; }
         /// <summary>
+        /// River Gifted band 6: Fight / Tech / Talk. Null suspends
+        /// <see cref="PendingChoiceKinds.GiftedSkill"/> when the Gifted die is 6.
+        /// </summary>
+        public Skill? GiftedSkill { get; set; }
+        /// <summary>
         /// Harken Solid — Your Papers are in Order (may ignore Customs Inspection).
         /// Requires CountsAsSolidWith Harken (Privilege Suspension blocks).
         /// </summary>
@@ -298,6 +303,7 @@ namespace Firefly.Core.Actions
             var card = game.Decks.For(pending.Region).Draw();
             ClearLastSkill();
             ClearSkillResultConfirm();
+            _session.ClearGifted();
             FaceUp = new DrawnNav(card, pending.Region, pending.SectorId);
             return FaceUp;
         }
@@ -2839,6 +2845,12 @@ namespace Firefly.Core.Actions
             else if (!SkillCheck.TryParse(option.Details, out skillCheck))
                 return true;
 
+            // FAQ 4.1 p.1: River Gifted after choosing the option, before the test.
+            if (!TryEnsureNavGifted(
+                    game, player, optionIndex, skillCheck, choice, rng,
+                    out var giftedExtraSkill, out var giftedCrewIds, out error))
+                return false;
+
             // GF9 p.6 / Cortland: choose Bribes before rolling when Bribes are allowed.
             skillCheck = SkillCheck.WithAbilityBribes(skillCheck, player);
             if (SkillCheck.NeedsBribeChoice(player, skillCheck, choice?.SkillCheck))
@@ -2873,7 +2885,8 @@ namespace Firefly.Core.Actions
                     }
                     check = _session.PendingRerollResult.Check.RerollKeepingBribes(
                         player, rng ?? new SystemRng(), _session.PendingRerollResult,
-                        game, AbilityContext.Flying);
+                        game, AbilityContext.Flying, onlyCrewIds: giftedCrewIds,
+                        extraDice: giftedExtraSkill);
                 }
                 else
                     check = _session.PendingRerollResult;
@@ -2887,7 +2900,8 @@ namespace Firefly.Core.Actions
                 check = acceptReroll
                     ? _session.PendingRerollResult.Check.RerollKeepingBribes(
                         player, rng ?? new SystemRng(), _session.PendingRerollResult,
-                        game, AbilityContext.Flying)
+                        game, AbilityContext.Flying, onlyCrewIds: giftedCrewIds,
+                        extraDice: giftedExtraSkill)
                     : _session.PendingRerollResult;
                 _session.PendingRerollResult = null;
                 RememberSkill(check);
@@ -2920,7 +2934,9 @@ namespace Firefly.Core.Actions
                     out error,
                     choice?.SkillCheck,
                     game,
-                    AbilityContext.Flying))
+                    AbilityContext.Flying,
+                    onlyCrewIds: giftedCrewIds,
+                    extraDice: giftedExtraSkill))
                     return false;
 
                 RememberSkill(check);
@@ -3013,6 +3029,7 @@ namespace Firefly.Core.Actions
             bandEffects = null;
             error = null;
 
+            var enteringNested = _session.NestedSkillTreeDetails == null;
             var nestedDetails = _session.NestedSkillTreeDetails
                 ?? SkillCheck.UnwrapNestedSkillTree(nestedBandStub);
             _session.NestedSkillTreeDetails = nestedDetails;
@@ -3023,6 +3040,14 @@ namespace Firefly.Core.Actions
                 _session.NestedSkillTreeDetails = null;
                 return false;
             }
+
+            // Nested Skill Test is a new Test — River Gifted rolls again (card: Before each Test).
+            if (enteringNested)
+                _session.ClearGifted();
+            if (!TryEnsureNavGifted(
+                    game, player, optionIndex, nestedSkill, choice, rng,
+                    out var giftedExtraSkill, out var giftedCrewIds, out error))
+                return false;
 
             nestedSkill = SkillCheck.WithAbilityBribes(nestedSkill, player);
             if (SkillCheck.NeedsBribeChoice(player, nestedSkill, choice?.SkillCheck))
@@ -3061,7 +3086,8 @@ namespace Firefly.Core.Actions
                     }
                     check = _session.PendingRerollResult.Check.RerollKeepingBribes(
                         player, rng ?? new SystemRng(), _session.PendingRerollResult,
-                        game, AbilityContext.Flying);
+                        game, AbilityContext.Flying, onlyCrewIds: giftedCrewIds,
+                        extraDice: giftedExtraSkill);
                 }
                 else
                     check = _session.PendingRerollResult;
@@ -3075,7 +3101,8 @@ namespace Firefly.Core.Actions
                 check = acceptReroll
                     ? _session.PendingRerollResult.Check.RerollKeepingBribes(
                         player, rng ?? new SystemRng(), _session.PendingRerollResult,
-                        game, AbilityContext.Flying)
+                        game, AbilityContext.Flying, onlyCrewIds: giftedCrewIds,
+                        extraDice: giftedExtraSkill)
                     : _session.PendingRerollResult;
                 _session.PendingRerollResult = null;
                 RememberSkill(check);
@@ -3109,7 +3136,9 @@ namespace Firefly.Core.Actions
                     out error,
                     choice?.SkillCheck,
                     game,
-                    AbilityContext.Flying))
+                    AbilityContext.Flying,
+                    onlyCrewIds: giftedCrewIds,
+                    extraDice: giftedExtraSkill))
                 {
                     _session.NestedSkillTreeDetails = null;
                     return false;
@@ -3181,6 +3210,200 @@ namespace Firefly.Core.Actions
             if (!kill.Success)
                 return 0;
             return kill.Groups[1].Success ? int.Parse(kill.Groups[1].Value) : 1;
+        }
+
+        /// <summary>
+        /// Resume after <see cref="PendingChoiceKinds.GiftedSkill"/> on a Nav Skill Test.
+        /// FAQ 4.1 p.1: Gifted after the option, before the test.
+        /// </summary>
+        public bool TryResumeGiftedSkill(
+            GameState game,
+            ChoiceSubmission submission,
+            out NavResolution? resolution,
+            out string? error,
+            IRng? rng = null)
+        {
+            resolution = null;
+            error = null;
+            if (FaceUp == null)
+            {
+                error = "No Nav card is face up.";
+                return false;
+            }
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.GiftedSkill,
+                    StringComparison.Ordinal))
+            {
+                error = "No Gifted skill choice is pending.";
+                return false;
+            }
+
+            if (!TryParseGiftedSkillOption(submission.SelectedOptionId, out var skill))
+            {
+                error = "Choose Fight, Tech, or Negotiate for River's Gifted roll.";
+                return false;
+            }
+
+            var optionIndex = _session.PendingGiftedOptionIndex;
+            if (optionIndex < 0)
+            {
+                error = "Nav Gifted context is missing the option index.";
+                return false;
+            }
+
+            var choice = _session.PendingGiftedResolveChoice ?? new NavResolveChoice();
+            choice.GiftedSkill = skill;
+
+            if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission, out _, out error))
+                return false;
+
+            _session.PendingGiftedOptionIndex = -1;
+            _session.PendingGiftedResolveChoice = null;
+            _session.ResumingGifted = true;
+            try
+            {
+                return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
+            }
+            finally
+            {
+                _session.ResumingGifted = false;
+            }
+        }
+
+        /// <summary>
+        /// FAQ 4.1 p.1 / River card: Before each Test, roll Gifted.
+        /// Band 1–2 Returns River to Ship for this test (her skills and carried Gear do not count).
+        /// </summary>
+        private bool TryEnsureNavGifted(
+            GameState game,
+            PlayerState player,
+            int optionIndex,
+            SkillCheck skillCheck,
+            NavResolveChoice? choice,
+            IRng? rng,
+            out int extraSkill,
+            out IReadOnlyCollection<string>? onlyCrewIds,
+            out string? error)
+        {
+            extraSkill = 0;
+            onlyCrewIds = GiftedCrewFilter(player);
+            error = null;
+            choice ??= new NavResolveChoice();
+
+            if (_session.FrozenGifted != null)
+            {
+                if (_session.FrozenGifted.NeedsSkillChoice)
+                {
+                    if (choice.GiftedSkill == null)
+                    {
+                        if (!TrySuspendNavGiftedSkill(game, player, optionIndex, choice, out error))
+                            return false;
+                        error = "Choose a Skill for River's Gifted roll.";
+                        return false;
+                    }
+                    _session.FrozenGifted = GiftedRoll.WithChosenSkill(
+                        _session.FrozenGifted, choice.GiftedSkill.Value);
+                }
+                extraSkill = GiftedRoll.ExtraDiceFor(_session.FrozenGifted, skillCheck.Skill);
+                onlyCrewIds = GiftedCrewFilter(player);
+                return true;
+            }
+
+            if (!GiftedRoll.IsGiftedCrewOnJob(player))
+                return true;
+
+            var gifted = GiftedRoll.Roll(
+                player,
+                rng ?? new SystemRng(),
+                choice.GiftedSkill,
+                GiftedRoll.RiverTamName,
+                AbilityContext.Flying);
+            if (gifted.Outcome == GiftedOutcome.ReturnToShip)
+            {
+                _session.FrozenGifted = gifted;
+                _session.GiftedRiverReturned = true;
+                onlyCrewIds = GiftedCrewFilter(player);
+                return true;
+            }
+
+            if (gifted.NeedsSkillChoice)
+            {
+                _session.FrozenGifted = gifted;
+                if (!TrySuspendNavGiftedSkill(game, player, optionIndex, choice, out error))
+                    return false;
+                error = "Choose a Skill for River's Gifted roll.";
+                return false;
+            }
+
+            _session.FrozenGifted = gifted;
+            extraSkill = GiftedRoll.ExtraDiceFor(gifted, skillCheck.Skill);
+            return true;
+        }
+
+        private IReadOnlyCollection<string>? GiftedCrewFilter(PlayerState player)
+        {
+            if (!_session.GiftedRiverReturned)
+                return null;
+            var ids = new List<string>();
+            foreach (var member in player.Roster.Members)
+            {
+                if (string.Equals(member.Id, GiftedRoll.RiverTamId, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(member.Name, GiftedRoll.RiverTamName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                ids.Add(member.Id);
+            }
+            return ids;
+        }
+
+        private bool TrySuspendNavGiftedSkill(
+            GameState game,
+            PlayerState player,
+            int optionIndex,
+            NavResolveChoice choice,
+            out string? error)
+        {
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.GiftedSkill,
+                contextId: BuildNavPayContext(FaceUp!.Card.Id, optionIndex),
+                options: new[]
+                {
+                    GiftedSkillOptions.Fight,
+                    GiftedSkillOptions.Tech,
+                    GiftedSkillOptions.Negotiate
+                },
+                prompt: "River Gifted: choose Fight, Tech, or Negotiate.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _session.PendingGiftedOptionIndex = optionIndex;
+            _session.PendingGiftedResolveChoice = choice;
+            return true;
+        }
+
+        private static bool TryParseGiftedSkillOption(string? optionId, out Skill skill)
+        {
+            skill = default;
+            if (string.IsNullOrWhiteSpace(optionId))
+                return false;
+            if (string.Equals(optionId, GiftedSkillOptions.Fight, StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Skill.Fight;
+                return true;
+            }
+            if (string.Equals(optionId, GiftedSkillOptions.Tech, StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Skill.Tech;
+                return true;
+            }
+            if (string.Equals(optionId, GiftedSkillOptions.Negotiate, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(optionId, "Talk", StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Skill.Talk;
+                return true;
+            }
+            return false;
         }
 
         private static string BuildNavPayContext(string cardId, int optionIndex) =>

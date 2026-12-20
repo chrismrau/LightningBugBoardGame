@@ -48,14 +48,16 @@ public sealed record NavOptionView(
 
 /// <summary>
 /// Compact skill-test chrome (prefs v1: faces + total + band).
+/// Faces are the Skill Test d6 (and Thrillin' Heroics Bonus Rolls), not one face per Skill Point.
 /// Built from kernel <see cref="SkillCheckResult"/> — never re-rolls.
-/// Example: "Talk 7 → rolled 9 (6+1+2) → Keep Flying".
+/// Example: "Talk 7 → rolled 9 (6 + 3 skill) → Keep Flying".
 /// </summary>
 public sealed record SkillCheckView(
     string Skill,
     int Target,
     IReadOnlyList<int> Faces,
     int Total,
+    int SkillPoints,
     int BribeBonus,
     int BribeDollarsPaid,
     bool Success,
@@ -64,12 +66,24 @@ public sealed record SkillCheckView(
     public string FacesText =>
         Faces.Count == 0 ? "—" : string.Join("+", Faces);
 
+    /// <summary>Die faces plus Skill Points (and Bribes when paid) so the total is readable.</summary>
+    public string RollBreakdown
+    {
+        get
+        {
+            var parts = new List<string> { FacesText, $"{SkillPoints} skill" };
+            if (BribeBonus > 0)
+                parts.Add($"{BribeBonus} bribes");
+            return string.Join(" + ", parts);
+        }
+    }
+
     /// <summary>Compact one-liner for PendingHost strip.</summary>
     public string CompactSummary
     {
         get
         {
-            var core = $"{Skill} {Target} → rolled {Total} ({FacesText})";
+            var core = $"{Skill} {Target} → rolled {Total} ({RollBreakdown})";
             if (!string.IsNullOrWhiteSpace(BandText))
                 return $"{core} → {BandText.Trim()}";
             return core;
@@ -85,6 +99,7 @@ public sealed record SkillCheckView(
             result.Check.Target,
             result.Roll.Faces.ToList(),
             result.Total,
+            result.SkillPoints,
             result.BribeBonus,
             result.BribeDollarsPaid,
             result.Success,
@@ -382,6 +397,9 @@ public static class NavChoiceResume
 
         if (string.Equals(kind, PendingChoiceKinds.SkillReroll, StringComparison.Ordinal))
             return nav.TryResumeSkillReroll(game, submission, out _, out error, rng);
+
+        if (string.Equals(kind, PendingChoiceKinds.GiftedSkill, StringComparison.Ordinal))
+            return nav.TryResumeGiftedSkill(game, submission, out _, out error, rng);
 
         if (string.Equals(kind, PendingChoiceKinds.DiscardToReroll, StringComparison.Ordinal))
             return nav.TryResumeDiscardToReroll(game, submission, out _, out error, rng);

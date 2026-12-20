@@ -173,7 +173,7 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // die 5 + bribe +3 = 8 → Warrant Issued (structured), Job abandoned.
+            // die 4 + Talk 1 + bribe +3 = 8 → Warrant Issued (Roll+Skill+Bribes).
             Assert.True(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice
@@ -182,7 +182,7 @@ namespace Firefly.Core.Tests
                     SkillCheck = new SkillCheckChoice { BribeDollars = 300 }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(5)), error);
+                ScriptedRng.FromDieFaces(4)), error);
             Assert.True(resolution!.Option!.SkillCheck!.BribesAllowed);
             Assert.Equal(1, resolution.WarrantsIssued);
             Assert.Equal(MisbehaveOutcome.Botched, resolution.Outcome);
@@ -285,7 +285,7 @@ namespace Firefly.Core.Tests
                     SkillCheck = new SkillCheckChoice { AcceptReroll = false }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(3, 3, 2, 1)), error);
+                ScriptedRng.FromDieFaces(5)), error);
             Assert.True(resolution!.SkillCheck!.Check.Kosherized);
             Assert.Equal(9, resolution.SkillCheck.Total);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution.Outcome);
@@ -306,7 +306,7 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // Non-Kosherized Fight 4 (Jayne+Zoe); 3+3+2+1 = 9 Proceed + Disgruntle Moral.
+            // Non-Kosherized Fight 4 (Jayne+Zoe); die 5 + 4 = 9 Proceed + Disgruntle Moral.
             Assert.True(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice
@@ -315,7 +315,7 @@ namespace Firefly.Core.Tests
                     SkillCheck = new SkillCheckChoice { AcceptReroll = false }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(3, 3, 2, 1)), error);
+                ScriptedRng.FromDieFaces(5)), error);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution!.Outcome);
             Assert.True(game.CurrentPlayer.Roster.Find("crew_kaylee")!.Disgruntled);
         }
@@ -335,7 +335,7 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // crew Fight 4; dice 2+2+2+2 = 8 → Wanted all non-Leader + Proceed
+            // crew Fight 4; die 4 + 4 = 8 → Wanted all non-Leader + Proceed
             // Director's Cut C&P p.49: "add a Wanted Token to each of your Crew … other than your Leader."
             Assert.True(resolver.TryResolve(
                 game, "p1",
@@ -345,7 +345,7 @@ namespace Firefly.Core.Tests
                     SkillCheck = new SkillCheckChoice { AcceptReroll = false }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(2, 2, 2, 2)), error);
+                ScriptedRng.FromDieFaces(4)), error);
             Assert.True(resolution!.SkillCheck!.Check.Kosherized);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution.Outcome);
             Assert.True(game.CurrentPlayer.Roster.Find("crew_kaylee")!.Wanted);
@@ -628,7 +628,7 @@ namespace Firefly.Core.Tests
             Assert.Equal(PendingChoiceKinds.BribeAmount, game.PendingChoice!.Kind);
             Assert.Contains("Bribes", bribeError);
 
-            // Wash Talk 1 + bribe $700 = 1+7 → 8 Proceed (was a gap under literal 9+)
+            // die 1 + Wash Talk 1 + bribe $700 = 9 Proceed (Roll+Skill+Bribes).
             Assert.True(resolver.TryResumeBribeAmount(
                 game, "p1",
                 new ChoiceSubmission { Amount = 700 },
@@ -636,7 +636,7 @@ namespace Firefly.Core.Tests
                 out var resolution, out var error,
                 ScriptedRng.FromDieFaces(1)), error);
             Assert.Equal(MisbehaveOutcome.Proceed, resolution!.Outcome);
-            Assert.Equal(8, resolution.SkillCheck!.Total);
+            Assert.Equal(9, resolution.SkillCheck!.Total);
         }
 
         [Fact]
@@ -656,22 +656,22 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // FIRST Tech 7: Fess Tech 2 → 7+ Continue (no nextFightKosherized)
+            // FIRST Tech 7: die 5 + Fess Tech 2 → 7 Continue (no nextFightKosherized)
             Assert.False(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 0 },
                 out _, out var firstError,
-                ScriptedRng.FromDieFaces(4, 3)));
+                ScriptedRng.FromDieFaces(5)));
             Assert.Contains("next", firstError, StringComparison.OrdinalIgnoreCase);
             Assert.False(game.PendingMisbehave!.NextFightKosherized);
 
-            // NEXT Fight 10: Jayne Fight 2 → 10 → Take 2 Goods → GoodsMix
+            // NEXT Fight 10: Heroics 6+2 + Jayne Fight 2 → 10 → Take 2 Goods → GoodsMix
             Assert.False(resolver.TryResumeMisbehaveOption(
                 game, "p1",
                 new ChoiceSubmission { SelectedOptionId = MisbehaveSteps.StepOptionId(1) },
                 new MisbehaveChoice { OptionIndex = 0 },
                 out _, out var goodsError,
-                ScriptedRng.FromDieFaces(5, 5)));
+                ScriptedRng.FromDieFaces(6, 2)));
             Assert.Contains("Goods", goodsError, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.Equal(GoodsMixContexts.Load(2), game.PendingChoice.ContextId);

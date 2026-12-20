@@ -16,6 +16,11 @@ namespace Firefly.Core.Abilities
         public const string GiftedRollBonus = "giftedRollBonus";
 
         /// <summary>
+        /// Bester Genius Mechanic: On Tech Tests, Thrillin' Heroics bonus dice do not apply.
+        /// </summary>
+        public const string NoHeroicsOnTech = "noHeroicsOnTech";
+
+        /// <summary>
         /// Passive skill addend (Fight/Tech/Talk) while the source is usable.
         /// Optional <see cref="AbilityDefinition.Location"/> = Alliance | Border | Rim
         /// (ship's current sector Nav region; Sheriff Bourne).

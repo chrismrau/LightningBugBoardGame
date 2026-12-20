@@ -57,16 +57,17 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // Gifted 3 → Fight 2; two Fight dice → Ambush 8+ Botched.
+            // Gifted 3 → Fight +2; Firefly 6 + Heroics 1 + 2 = 9 → Ambush 8+ Botched.
             Assert.True(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice { OptionIndex = 0 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(3, 6, 6)), error);
+                ScriptedRng.FromDieFaces(3, 6, 1)), error);
 
             Assert.False(game.CurrentPlayer.FindActive(Crime)!.IsReturnedToShip("crew_river-tam"));
-            Assert.Equal(2, resolution!.SkillCheck!.Roll.Faces.Count);
-            Assert.Equal(12, resolution.SkillCheck.Total);
+            Assert.Equal(new[] { 6, 1 }, resolution!.SkillCheck!.Roll.Faces);
+            Assert.Equal(2, resolution.SkillCheck.SkillPoints);
+            Assert.Equal(9, resolution.SkillCheck.Total);
             Assert.Equal(MisbehaveOutcome.Botched, resolution.Outcome);
         }
 
@@ -81,7 +82,7 @@ namespace Firefly.Core.Tests
             var resolver = new MisbehaveResolver();
             resolver.DrawNext(game);
 
-            // Gifted 3 → 2 Fight + Simon 2 = 4 dice.
+            // Gifted 3 → 2 Fight + Simon 2 = +4 Skill; die 1 → total 5 Kill band.
             Assert.True(resolver.TryResolve(
                 game, "p1",
                 new MisbehaveChoice
@@ -90,10 +91,11 @@ namespace Firefly.Core.Tests
                     Kill = new KillChoice { VictimCrewIds = new List<string> { "crew_simon-tam" } }
                 },
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(3, 1, 1, 1, 1)), error);
+                ScriptedRng.FromDieFaces(3, 1)), error);
 
-            Assert.Equal(4, resolution!.SkillCheck!.Roll.Faces.Count);
-            Assert.Equal(4, resolution.SkillCheck.Total);
+            Assert.Equal(new[] { 1 }, resolution!.SkillCheck!.Roll.Faces);
+            Assert.Equal(4, resolution.SkillCheck.SkillPoints);
+            Assert.Equal(5, resolution.SkillCheck.Total);
             Assert.Equal(1, resolution.WarrantsIssued);
         }
 
@@ -121,10 +123,11 @@ namespace Firefly.Core.Tests
                 new ChoiceSubmission { SelectedOptionId = GiftedSkillOptions.Fight },
                 new MisbehaveChoice { OptionIndex = 0 },
                 out var resolution, out error,
-                ScriptedRng.FromDieFaces(6, 6, 6)), error);
+                ScriptedRng.FromDieFaces(5)), error);
 
-            Assert.Equal(3, resolution!.SkillCheck!.Roll.Faces.Count);
-            Assert.Equal(18, resolution.SkillCheck.Total);
+            Assert.Equal(new[] { 5 }, resolution!.SkillCheck!.Roll.Faces);
+            Assert.Equal(3, resolution.SkillCheck.SkillPoints);
+            Assert.Equal(8, resolution.SkillCheck.Total);
             Assert.Equal(MisbehaveOutcome.Botched, resolution.Outcome);
         }
 

@@ -38,7 +38,7 @@ namespace Firefly.Core.Tests
             Assert.Contains("Full Stop", error);
             Assert.NotNull(resolver.LastSkillCheck);
             Assert.Equal(new[] { 1 }, resolver.LastSkillCheck!.Roll.Faces);
-            Assert.Equal(1, resolver.LastSkillCheck.Total);
+            Assert.Equal(2, resolver.LastSkillCheck.Total);
             Assert.False(string.IsNullOrWhiteSpace(resolver.LastSkillBandText));
             Assert.NotNull(resolver.FaceUp);
             Assert.Equal(3, player.Fuel); // Full Burn initiate spent 1 Fuel
@@ -67,7 +67,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(resolver.TryResolve(
-                game, 0, out _, out _, ScriptedRng.FromDieFaces(5, 5, 5, 5, 5)));
+                game, 0, out _, out _, ScriptedRng.FromDieFaces(5)));
             Assert.Equal(PendingChoiceKinds.NavSkillResult, game.PendingChoice!.Kind);
             Assert.Contains(NavSkillResultOptions.KeepFlying, game.PendingChoice.Options!);
             Assert.NotNull(resolver.LastSkillCheck);
@@ -158,7 +158,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(resolver.TryResolve(
-                game, 0, out _, out _, ScriptedRng.FromDieFaces(1, 1, 1)));
+                game, 0, out _, out _, ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.NotNull(resolver.LastSkillCheck);
 
@@ -167,9 +167,9 @@ namespace Firefly.Core.Tests
                 new ChoiceSubmission { SelectedOptionId = SkillRerollOptions.Keep },
                 out _,
                 out _,
-                ScriptedRng.FromDieFaces(6, 6, 6)));
+                ScriptedRng.FromDieFaces(5)));
             Assert.Equal(PendingChoiceKinds.NavSkillResult, game.PendingChoice!.Kind);
-            Assert.Equal(new[] { 1, 1, 1 }, resolver.LastSkillCheck!.Roll.Faces);
+            Assert.Equal(new[] { 1 }, resolver.LastSkillCheck!.Roll.Faces);
             Assert.NotNull(resolver.FaceUp);
 
             Assert.True(resolver.TryResumeSkillResult(

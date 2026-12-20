@@ -75,8 +75,8 @@ namespace Firefly.Core.Tests
             Assert.Equal(300, player.Cash);
             Assert.Equal(200, result.BribeDollarsPaid);
             Assert.Equal(2, result.BribeBonus);
-            Assert.Equal(5, result.Total); // die 3 + bribe +2
-            Assert.False(result.Success);
+            Assert.Equal(6, result.Total); // die 3 + Talk 1 + bribe +2
+            Assert.True(result.Success);
         }
 
         [Fact]
@@ -180,12 +180,12 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_local-tariff-patrol"));
             resolver.DrawNext(game);
 
-            // Talk 9 Bribes: die 6 + bribe +3 = 9 Keep Flying.
+            // Talk 9 Bribes: die 5 + Talk 1 + bribe +3 = 9 Keep Flying (Roll+Skill+Bribes).
             Assert.True(NavSkillTestResolve.TryResolve(
                 resolver,
                 game, 0,
                 out var resolution, out var error,
-                ScriptedRng.FromDieFaces(6),
+                ScriptedRng.FromDieFaces(5),
                 new NavResolveChoice { SkillCheck = new SkillCheckChoice { BribeDollars = 300 } }),
                 error);
             Assert.NotNull(resolution!.SkillCheck);
