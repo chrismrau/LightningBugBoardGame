@@ -1244,7 +1244,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Londinium, NavRegion.Alliance));
             var resolver = new NavResolver();
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
-            Assert.False(resolver.TryAutoResolve(
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var error,

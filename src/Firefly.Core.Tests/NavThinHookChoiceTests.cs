@@ -29,7 +29,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_a-rogue-trader"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out var suspendErr));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var suspendErr));
             Assert.Contains("Decline", suspendErr);
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.True(GoodsMixContexts.TryParseOpportunityBuy(game.PendingChoice.ContextId, out var contra));
@@ -65,7 +65,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             var choice = new NavResolveChoice { BuyFuel = 1, BuyParts = 1, BuyContraband = 2 };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Null(game.PendingChoice);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1, player.Fuel);
@@ -80,7 +80,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_freighter-convoy"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.True(GoodsMixContexts.TryParseOpportunityBuy(game.PendingChoice!.ContextId, out var contra));
             Assert.False(contra);
 
@@ -104,7 +104,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_outbound-colonists"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(PendingChoiceKinds.NavSellParts, game.PendingChoice!.Kind);
             Assert.Contains(NavSellPartsOptions.Decline, game.PendingChoice.Options!);
             Assert.Contains("3", game.PendingChoice.Options!);
@@ -132,7 +132,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_damaged-spy-satellite"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
             Assert.Equal(PendingChoiceKinds.NavDiscardGrab, game.PendingChoice!.Kind);
             Assert.Contains(cry.Id, game.PendingChoice.Options!);
             Assert.Contains(NavDiscardGrabOptions.Decline, game.PendingChoice.Options!);
@@ -160,7 +160,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_damaged-spy-satellite"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
             Assert.True(
                 resolver.TryResumeDiscardGrab(
                     game,
@@ -185,7 +185,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_objects-in-space"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(PendingChoiceKinds.NavDiscardGrab, game.PendingChoice!.Kind);
             Assert.Contains(crewCard.Id, game.PendingChoice.Options!);
             Assert.DoesNotContain(NavDiscardGrabOptions.Decline, game.PendingChoice.Options!);
@@ -221,7 +221,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ship-graveyard"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -255,7 +255,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_customs-inspection"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.True(GoodsMixContexts.TryParseStashKeep(game.PendingChoice.ContextId, out var keep));
             Assert.Equal(4, keep);
@@ -299,7 +299,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             // Decline Cry Baby grab, then Mag-Grappler Tech 8+ pick among upgrades.
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out _,
@@ -333,7 +333,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var error));
             Assert.Contains("Pay", error);
             Assert.Equal(PendingChoiceKinds.NavPayOrDecline, game.PendingChoice!.Kind);
             Assert.Equal(1, player.Parts);

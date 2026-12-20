@@ -174,7 +174,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_local-tariff-patrol"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out _, out var suspendError, ScriptedRng.FromDieFaces(6)));
             Assert.Contains("Bribes", suspendError);
             Assert.Equal(PendingChoiceKinds.BribeAmount, game.PendingChoice!.Kind);

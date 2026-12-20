@@ -74,7 +74,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ifn-the-coil-busts-were-driftin"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out _, ScriptedRng.FromDieFaces(6, 6)));
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out _, ScriptedRng.FromDieFaces(6, 6)));
             Assert.NotNull(resolution!.SkillCheck);
             Assert.True(resolution.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.KeepFlying, resolution.Outcome);
@@ -90,7 +90,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ifn-the-coil-busts-were-driftin"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out _, ScriptedRng.FromDieFaces(1)));
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out _, ScriptedRng.FromDieFaces(1)));
             Assert.False(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.FullStop, resolution.Outcome);
             Assert.True(resolution.Stopped);

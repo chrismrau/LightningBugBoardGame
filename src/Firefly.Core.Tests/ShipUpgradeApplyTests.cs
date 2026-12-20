@@ -189,7 +189,7 @@ namespace Firefly.Core.Tests
             var nav = new NavResolver();
             var drawn = nav.DrawNext(game);
             Assert.Contains("Breakdown", drawn.Card.Type ?? "", System.StringComparison.OrdinalIgnoreCase);
-            Assert.True(nav.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(nav, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(nav.FaceUp);
         }
@@ -257,7 +257,7 @@ namespace Firefly.Core.Tests
 
             var nav = new NavResolver();
             nav.DrawNext(game);
-            Assert.True(nav.TryResolve(game, 0, out _, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(nav, game, 0, out _, out var error), error);
             Assert.Equal(500, player.Cash);
             Assert.True(player.Contraband >= 3); // 2 salvage + 1 Chop Shop
         }

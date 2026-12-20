@@ -40,7 +40,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.NotNull(game.PendingChoice);
             Assert.Equal(SectorDestinationContexts.CruiserPatrol, game.PendingChoice!.ContextId);
             Assert.NotNull(game.PendingChoice.Options);
@@ -67,7 +67,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             // Option 0 = Wild Gosling Chase (not occupied by a Firefly).
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(SectorDestinationContexts.AllianceEntanglements, game.PendingChoice!.ContextId);
             Assert.NotNull(game.PendingChoice.Options);
             Assert.DoesNotContain(Pelorum, game.PendingChoice.Options!);
@@ -94,7 +94,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(SectorDestinationContexts.ReaverCutter, game.PendingChoice!.ContextId);
             Assert.Equal("p2", game.PendingChoice.PlayerId);
             Assert.NotNull(game.PendingChoice.Options);

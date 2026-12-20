@@ -63,6 +63,7 @@ public static class ChoiceWidgetRegistry
             [PendingChoiceKinds.MagGrapplerUpgrade] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.NavDiscardGrab] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.NavSellParts] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.NavSkillResult] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.MisbehaveWarrantOrWanted] = ChoiceWidgetMode.Options,
 
             // Amount

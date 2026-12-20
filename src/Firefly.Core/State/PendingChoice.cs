@@ -265,6 +265,24 @@ namespace Firefly.Core.State
         /// or a count string.
         /// </summary>
         public const string NavSellParts = "nav-sell-parts";
+        /// <summary>
+        /// After a Nav Skill Test roll: show faces / total / printed band, then confirm the
+        /// printed result (Keep Flying, Full Stop, Evade, Nested Skill Test, or a card action)
+        /// before applying it. A single remaining outcome still requires Confirm.
+        /// Options: <see cref="NavSkillResultOptions"/>.
+        /// GF9 p.6 / Director's Cut p.14: "Compare your total to the results of the Skill Test."
+        /// </summary>
+        public const string NavSkillResult = "nav-skill-result";
+    }
+
+    /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavSkillResult"/>.</summary>
+    public static class NavSkillResultOptions
+    {
+        public const string Confirm = "confirm";
+        public const string KeepFlying = "keep-flying";
+        public const string FullStop = "full-stop";
+        public const string Evade = "evade";
+        public const string NestedSkillTest = "nested-skill-test";
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavDiscardGrab"/>.</summary>

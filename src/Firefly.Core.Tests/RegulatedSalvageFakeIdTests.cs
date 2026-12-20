@@ -27,7 +27,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Null(game.PendingChoice);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.True(resolution.Stopped);
@@ -47,7 +47,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out var resolution, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error));
             Assert.Null(resolution);
             Assert.Contains("FAKE ID", error);
             Assert.NotNull(game.PendingChoice);
@@ -72,7 +72,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.True(
                 resolver.TryResumeFakeIdSalvage(
                     game,
@@ -100,7 +100,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.True(
                 resolver.TryResumeFakeIdSalvage(
                     game,
@@ -128,7 +128,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out var resolution,
@@ -157,7 +157,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out var resolution,
@@ -182,7 +182,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Null(game.PendingChoice);
             Assert.Equal(3, player.Contraband);
             Assert.Equal(1, resolution!.WarrantsIssued);
@@ -195,7 +195,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get(RegulatedSalvageId));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal("More Trouble Than it's Worth", resolution.Option.Name);
             Assert.Equal(0, resolution.GoodsLoaded);

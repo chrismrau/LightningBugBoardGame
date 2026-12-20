@@ -92,13 +92,13 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out _, out var needSolid,
                 choice: new NavResolveChoice { IgnoreCustomsInspection = true }));
             Assert.Contains("Harken", needSolid);
 
             ContactSolidBenefits.BecomeSolid(game, player, "contact_harken");
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out var ignored, out var error,
                 choice: new NavResolveChoice { IgnoreCustomsInspection = true }), error);
             Assert.Equal(FlightOutcome.KeepFlying, ignored!.Outcome);
@@ -124,7 +124,7 @@ namespace Firefly.Core.Tests
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_customs-inspection"));
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out _, out var error,
                 choice: new NavResolveChoice { IgnoreCustomsInspection = true }));
             Assert.Contains("Harken", error);

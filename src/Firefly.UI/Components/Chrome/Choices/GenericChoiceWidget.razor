@@ -44,6 +44,22 @@
         });
     }
 
-    private static string FormatLabel(string id) =>
-        id.Replace('-', ' ').Replace('_', ' ');
+    private string FormatLabel(string id)
+    {
+        if (string.Equals(Choice.Kind, PendingChoiceKinds.NavSkillResult, StringComparison.Ordinal))
+        {
+            if (string.Equals(id, NavSkillResultOptions.KeepFlying, StringComparison.Ordinal))
+                return "Keep Flying";
+            if (string.Equals(id, NavSkillResultOptions.FullStop, StringComparison.Ordinal))
+                return "Full Stop";
+            if (string.Equals(id, NavSkillResultOptions.Evade, StringComparison.Ordinal))
+                return "Evade";
+            if (string.Equals(id, NavSkillResultOptions.NestedSkillTest, StringComparison.Ordinal))
+                return "Nested Skill Test";
+            if (string.Equals(id, NavSkillResultOptions.Confirm, StringComparison.Ordinal))
+                return "Confirm";
+        }
+
+        return id.Replace('-', ' ').Replace('_', ' ');
+    }
 }

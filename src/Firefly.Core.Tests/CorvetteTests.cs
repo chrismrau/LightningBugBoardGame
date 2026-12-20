@@ -112,7 +112,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(CorvetteStart, NavRegion.Rim));
 
             var choice = new NavResolveChoice { OperativeCorvetteToSectorId = AdjacentPlanet };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
             Assert.Null(resolution.CorvetteContact);
@@ -139,7 +139,7 @@ namespace Firefly.Core.Tests
                 OperativeCorvetteToSectorId = CorvetteStart,
                 CorvetteContact = new CorvetteContactChoice { RemoveWantedCrewId = "crew_jayne" }
             };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.True(resolution.Stopped);
             Assert.NotNull(resolution.CorvetteContact);
@@ -157,7 +157,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             // Too far / zero: stay put rejected
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -165,7 +165,7 @@ namespace Firefly.Core.Tests
                 choice: new NavResolveChoice { OperativeCorvetteToSectorId = CorvetteStart }));
             Assert.Contains("1 or 2", error);
 
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -216,7 +216,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Rim.PlaceOnTop(game.Decks.Catalog.Get("nav_reaver-cutter"));
             var drawBefore = game.Decks.Rim.DrawCount;
 
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error), error);
             Assert.True(resolution!.ReaverCutterBlockedByCorvette);
             Assert.Equal(FlightOutcome.KeepFlying, resolution.Outcome);
             Assert.Null(resolution.ReaverContact);

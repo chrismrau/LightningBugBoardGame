@@ -166,7 +166,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out var resolution,
@@ -208,7 +208,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out var resolution,
