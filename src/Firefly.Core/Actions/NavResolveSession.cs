@@ -56,6 +56,13 @@ namespace Firefly.Core.Actions
         public bool ResumingSellParts { get; set; }
         public int PendingSellPartsOptionIndex { get; set; } = -1;
         public NavResolveChoice? PendingSellPartsResolveChoice { get; set; }
+        /// <summary>Skill Test rolled; waiting for the player to confirm the printed result.</summary>
+        public bool ResumingSkillResult { get; set; }
+        public bool SkillResultConfirmed { get; set; }
+        public int PendingSkillResultOptionIndex { get; set; } = -1;
+        public NavResolveChoice? PendingSkillResultResolveChoice { get; set; }
+        /// <summary>Printed result the player confirmed (keep-flying / full-stop / evade / nested).</summary>
+        public string? ConfirmedSkillResultOption { get; set; }
         /// <summary>
         /// Outer Talk/Negotiate finished; Nested Skill Test (Fight …) in progress / awaiting reroll.
         /// Director's Cut Kalidasa Nested Skill Tests.
@@ -73,7 +80,8 @@ namespace Firefly.Core.Actions
             || ResumingFakeIdSalvage
             || ResumingDiscardShipUpgrade
             || ResumingDiscardGrab
-            || ResumingSellParts;
+            || ResumingSellParts
+            || ResumingSkillResult;
 
         public void FreezeSkill(
             SkillCheckResult? check,

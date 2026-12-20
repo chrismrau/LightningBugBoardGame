@@ -143,7 +143,7 @@ namespace Firefly.Core.Tests
             Assert.True(fly.TryFullBurnHop(game, "p1", Pelorum, out _, out var hopErr), hopErr);
             Assert.Single(game.PendingNavDraws);
             nav.DrawNext(game);
-            Assert.True(nav.TryResolve(game, 0, out var resolution, out var resolveErr), resolveErr);
+            Assert.True(NavSkillTestResolve.TryResolve(nav, game, 0, out var resolution, out var resolveErr), resolveErr);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(4, game.FullBurnRangeRemaining);
             Assert.NotNull(game.PendingChoice);
@@ -167,7 +167,7 @@ namespace Firefly.Core.Tests
 
             Assert.True(fly.TryFullBurnHop(game, "p1", Pelorum, out _, out _), "hop");
             nav.DrawNext(game);
-            Assert.True(nav.TryResolve(game, 0, out var resolution, out var err), err);
+            Assert.True(NavSkillTestResolve.TryResolve(nav, game, 0, out var resolution, out var err), err);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(0, game.FullBurnRangeRemaining);
             Assert.Null(game.PendingChoice);

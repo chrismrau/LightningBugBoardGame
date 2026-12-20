@@ -29,7 +29,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_customs-inspection"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var error));
             Assert.Contains("Evade", error);
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
             Assert.Equal(SectorDestinationContexts.Evade, game.PendingChoice.ContextId);
@@ -50,7 +50,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_customs-inspection"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
             Assert.True(
                 resolver.TryResumeSectorDestination(
                     game,
@@ -73,7 +73,7 @@ namespace Firefly.Core.Tests
             var (game, resolver, _) = GameWithQueuedDraws(1);
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_customs-inspection"));
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
 
             Assert.False(
                 resolver.TryResumeSectorDestination(
@@ -94,7 +94,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     1,
                     out var resolution,
@@ -116,7 +116,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     1,
                     out _,
@@ -169,7 +169,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             Assert.False(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out _,
@@ -216,7 +216,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             Assert.False(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out _,

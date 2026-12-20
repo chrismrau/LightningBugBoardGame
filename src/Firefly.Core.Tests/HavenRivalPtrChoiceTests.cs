@@ -200,7 +200,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("Player to the right", error);
             Assert.NotNull(game.PendingChoice);
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
@@ -227,7 +227,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
 
             Assert.True(
                 resolver.TryResumeSectorDestination(
@@ -271,7 +271,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("Safe Harbor", error);
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
             Assert.Equal("p2", game.PendingChoice.PlayerId);
@@ -309,7 +309,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("two-Sector", error);
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
             Assert.Equal("p2", game.PendingChoice.PlayerId);
@@ -335,7 +335,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             Assert.False(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     0,
                     out _,
@@ -374,7 +374,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("Alliance Sector", error);
             Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
             Assert.Equal("p1", game.PendingChoice.PlayerId);

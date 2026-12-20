@@ -211,7 +211,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             // Fail Fight 8 → Kill 2 of 4 (Leader+3) → PendingChoice.
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -257,7 +257,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var err));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var err));
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.StartsWith("load:", game.PendingChoice.ContextId);
 

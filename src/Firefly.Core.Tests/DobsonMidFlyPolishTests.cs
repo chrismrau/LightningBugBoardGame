@@ -127,11 +127,11 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
 
             var nav = new NavResolver();
-            Assert.True(nav.TryAutoResolve(game, out _, out var error, rng: new SystemRng(1)), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(nav, game, out _, out var error, rng: new SystemRng(1)), error);
             Assert.Equal(1, game.ConsecutiveBigBlackNavThisFly);
             Assert.Null(game.PendingChoice);
 
-            Assert.False(nav.TryAutoResolve(game, out _, out error, rng: new SystemRng(1)));
+            Assert.False(NavSkillTestResolve.TryAutoResolve(nav, game, out _, out error, rng: new SystemRng(1)));
             Assert.Equal(PendingChoiceKinds.EmissionsFuel, game.PendingChoice!.Kind);
             Assert.Equal(2, player.Fuel);
 
@@ -164,8 +164,8 @@ namespace Firefly.Core.Tests
 
             var nav = new NavResolver();
             var choice = new NavResolveChoice { TakeEmissionsFuel = true };
-            Assert.True(nav.TryAutoResolve(game, out _, out _, rng: new SystemRng(1), choice: choice));
-            Assert.True(nav.TryAutoResolve(
+            Assert.True(NavSkillTestResolve.TryAutoResolve(nav, game, out _, out _, rng: new SystemRng(1), choice: choice));
+            Assert.True(NavSkillTestResolve.TryAutoResolve(nav, 
                 game, out _, out var error, rng: new SystemRng(1), choice: choice), error);
             Assert.Equal(2, player.Fuel);
             Assert.True(game.EmissionsFuelTakenThisFly);

@@ -337,7 +337,7 @@ namespace Firefly.Core.Tests
                 game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out _, out var suspendError, ScriptedRng.FromDieFaces(1, 1, 1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.Contains("re-roll", suspendError, System.StringComparison.OrdinalIgnoreCase);

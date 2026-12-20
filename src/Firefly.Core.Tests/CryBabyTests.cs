@@ -82,7 +82,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var error,

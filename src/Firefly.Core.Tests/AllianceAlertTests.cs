@@ -177,7 +177,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-cruiser"));
 
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error), error);
             Assert.True(resolution!.Stopped);
             Assert.NotNull(game.AllianceAlertDeck.Active);
             Assert.NotEqual(first!.Id, game.AllianceAlertDeck.Active!.Id);
@@ -634,7 +634,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Persephone, NavRegion.Alliance));
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-cruiser"));
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error), error);
             Assert.Equal(Persephone, game.Tokens.AllianceCruiserSectorId);
             Assert.Equal(TokenKind.AllianceCruiser, game.PendingEncounter);
         }
@@ -651,7 +651,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out var resolution,
                 out var error,
@@ -673,7 +673,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var resolver = new NavResolver();
-            Assert.False(resolver.TryAutoResolve(
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var error,
@@ -694,7 +694,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var resolver = new NavResolver();
-            Assert.False(resolver.TryAutoResolve(
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var error,
@@ -745,7 +745,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Rim.PlaceOnTop(game.Decks.Catalog.Get("nav_persistent-pursuit"));
 
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out var resolution,
                 out var error,

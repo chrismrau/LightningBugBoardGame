@@ -68,6 +68,22 @@ public sealed class NavSkillTestUxTests
                 out var error),
             error);
 
+        // Keep the first roll, then confirm the printed Full Stop before the move ends.
+        Assert.Equal(PendingChoiceKinds.NavSkillResult, session.Game.PendingChoice!.Kind);
+        Assert.NotNull(session.LastNavSkillCheck);
+        Assert.Equal(3, session.LastNavSkillCheck!.Total);
+        Assert.Contains(NavSkillResultOptions.FullStop, session.Game.PendingChoice.Options!);
+
+        var confirmSnap = PlayViewSnapshot.From(session, session.Game.Map);
+        Assert.NotNull(confirmSnap.Pending.LastSkill);
+        Assert.Equal("1+1+1", confirmSnap.Pending.LastSkill!.FacesText);
+
+        Assert.True(
+            session.TrySubmitChoice(
+                new ChoiceSubmission { SelectedOptionId = NavSkillResultOptions.FullStop },
+                out var confirmError),
+            confirmError);
+
         // Full Stop ends the move — prefs LastSkill strip clears for the next hop/card.
         Assert.Null(session.Game.PendingChoice);
         Assert.Null(session.LastNavSkillCheck);
@@ -119,6 +135,47 @@ public sealed class NavSkillTestUxTests
         Assert.Equal(
             ChoiceWidgetMode.AcceptDecline,
             ChoiceWidgetRegistry.ModeFor(PendingChoiceKinds.DiscardToReroll, null));
+        Assert.Equal(
+            ChoiceWidgetMode.Options,
+            ChoiceWidgetRegistry.ModeFor(
+                PendingChoiceKinds.NavSkillResult,
+                new[] { NavSkillResultOptions.FullStop }));
+        Assert.Contains(PendingChoiceKinds.NavSkillResult, ChoiceWidgetRegistry.RegisteredKinds);
+    }
+
+    [Fact]
+    public void FullBurn_hop_skill_shows_roll_then_confirms_before_FullStop()
+    {
+        const string pelorum = "alliance-lux-r1-02";
+        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1, 1, 1, 1, 1, 1));
+        session.Game.CurrentPlayer.TechBonus = 1;
+        session.Game.Decks!.Alliance.PlaceOnTop(
+            session.Game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
+
+        Assert.True(session.TryFullBurnHop(pelorum, out var hopError), hopError);
+        Assert.True(session.TryDrawNav(out var drawError), drawError);
+        Assert.True(session.TryResolveNavOption(0, out var resolveError), resolveError);
+
+        Assert.Equal(PendingChoiceKinds.NavSkillResult, session.Game.PendingChoice!.Kind);
+        Assert.NotNull(session.LastNavSkillCheck);
+        Assert.NotNull(session.NavFaceUp);
+        Assert.Contains("Full Stop", session.Game.PendingChoice.Prompt ?? "");
+
+        var skill = SkillCheckView.From(session.LastNavSkillCheck, session.LastNavSkillBandText);
+        var pending = PendingHostBuilder.From(session.Game, session.NavFaceUp, skill);
+        Assert.True(pending.HasPending);
+        Assert.Equal(PendingQueueKind.Choice, pending.QueueKind);
+        Assert.NotNull(pending.LastSkill);
+        Assert.False(string.IsNullOrWhiteSpace(pending.LastSkill!.FacesText));
+        Assert.Equal(ChoiceWidgetMode.Options, pending.Choice!.WidgetMode);
+
+        var option = session.Game.PendingChoice.Options![0];
+        Assert.True(
+            session.TrySubmitChoice(new ChoiceSubmission { SelectedOptionId = option }, out var confirmError),
+            confirmError);
+        Assert.Null(session.NavFaceUp);
+        Assert.Null(session.LastNavSkillCheck);
+        Assert.Equal(0, session.Game.FullBurnRangeRemaining);
     }
 
     private static HotseatGameSession SeedKayleeTechRerollPending()

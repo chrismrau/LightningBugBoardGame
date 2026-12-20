@@ -50,7 +50,7 @@ namespace Firefly.Core.Tests
             var (game, resolver, player) = GameWithQueuedDraws(2);
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_the-big-black"));
 
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error));
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error));
             Assert.Null(error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
@@ -65,7 +65,7 @@ namespace Firefly.Core.Tests
             player.SectorId = "rim-blue-sun-r3-01";
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-cruiser"));
 
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out _));
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out _));
             Assert.True(resolution!.Stopped);
             Assert.Equal(Pelorum, player.SectorId);
             Assert.Empty(game.PendingNavDraws);
@@ -81,7 +81,7 @@ namespace Firefly.Core.Tests
             Assert.False(AlertTokenRules.IsOutlawShip(player));
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-cruiser"));
 
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error), error);
             Assert.True(resolution!.Stopped);
             Assert.Equal(TokenKind.AllianceCruiser, game.PendingEncounter);
             Assert.Equal(Pelorum, game.Tokens.AllianceCruiserSectorId);
@@ -129,10 +129,10 @@ namespace Firefly.Core.Tests
             var (game, resolver, _) = GameWithQueuedDraws(1);
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ifn-the-coil-busts-were-driftin"));
 
-            Assert.False(resolver.TryAutoResolve(game, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, game, out _, out var error));
             Assert.Contains("option choice", error);
             Assert.NotNull(resolver.FaceUp);
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out _));
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out _));
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal("Replace the Whole Damn Mess", resolution.Option.Name);
         }
@@ -145,7 +145,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var choice = new NavResolveChoice { AllianceCruiserToSectorId = Bernadette };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
             Assert.Equal(Bernadette, game.Tokens.AllianceCruiserSectorId);
@@ -161,14 +161,14 @@ namespace Firefly.Core.Tests
             game.Tokens = game.Tokens.WithAllianceCruiser(Londinium);
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
-            Assert.False(resolver.TryAutoResolve(
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var farError,
                 choice: new NavResolveChoice { AllianceCruiserToSectorId = Pelorum }));
             Assert.Contains("1 Sector", farError);
 
-            Assert.False(resolver.TryAutoResolve(
+            Assert.False(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out _,
                 out var borderError,
@@ -185,7 +185,7 @@ namespace Firefly.Core.Tests
 
             var drawn = resolver.DrawNext(game);
             Assert.Equal("nav_alliance-entanglements", drawn.Card.Id);
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -206,7 +206,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-entanglements"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -225,7 +225,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-entanglements"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out _,
@@ -235,7 +235,7 @@ namespace Firefly.Core.Tests
             Assert.Equal(Londinium, game.Tokens.AllianceCruiserSectorId);
 
             player.BecomeSolid("contact_harken");
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out var resolution,
@@ -265,7 +265,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_cruiser-patrol"));
 
             var resolver = new NavResolver();
-            Assert.True(resolver.TryAutoResolve(
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, 
                 game,
                 out var resolution,
                 out var error,
@@ -309,7 +309,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out var resolution,
@@ -331,7 +331,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-entanglements"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out _,
@@ -348,7 +348,7 @@ namespace Firefly.Core.Tests
             player.SectorId = "rim-blue-sun-r3-01";
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-cruiser"));
 
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error), error);
             Assert.True(resolution!.Stopped);
             Assert.Equal(Pelorum, player.SectorId);
             Assert.Equal(TokenKind.AllianceCruiser, game.PendingEncounter);
@@ -364,7 +364,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ifn-the-coil-busts-were-driftin"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Null(game.PendingChoice);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
@@ -380,7 +380,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ifn-the-coil-busts-were-driftin"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var error));
             Assert.Contains("Parts", error);
             Assert.Equal(1, player.Parts);
             Assert.NotNull(resolver.FaceUp);
@@ -395,7 +395,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var stopped, out var stopError), stopError);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var stopped, out var stopError), stopError);
             Assert.Equal(FlightOutcome.FullStop, stopped!.Outcome);
             Assert.True(stopped.Stopped);
             Assert.Equal(0, player.Parts);
@@ -411,7 +411,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out var resolution, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error));
             Assert.Null(resolution);
             Assert.Contains("Pay Nav cost", error);
             Assert.NotNull(game.PendingChoice);
@@ -432,7 +432,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
             Assert.True(
                 resolver.TryResumeNavPayOrDecline(
                     game,
@@ -455,7 +455,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out _));
             Assert.True(
                 resolver.TryResumeNavPayOrDecline(
                     game,
@@ -479,7 +479,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     1,
                     out var resolution,
@@ -500,7 +500,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game,
                     1,
                     out var resolution,
@@ -521,12 +521,12 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_shes-tore-up-plenty"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var error));
             Assert.Contains("Mechanic", error);
             Assert.Equal(2, player.Parts);
 
             Assert.True(player.Roster.TryHire(CrewCatalog.LoadDefault().Get("crew_kaylee"), out _));
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var ok), ok);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var ok), ok);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1, player.Parts);
         }
@@ -539,11 +539,11 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_badgers-boys"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out var needSolid));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var needSolid));
             Assert.Contains("Badger", needSolid);
 
             player.BecomeSolid("contact_badger");
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
         }
 
@@ -554,11 +554,11 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_failure-to-communicate"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("Soldier", error);
 
             Assert.True(player.Roster.TryHire(CrewCatalog.LoadDefault().Get("crew_zoe"), out _));
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var ok), ok);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var ok), ok);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
         }
 
@@ -570,7 +570,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_nav-hazard-asteroid"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var noPilot, out var err1), err1);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var noPilot, out var err1), err1);
             Assert.Equal(FlightOutcome.KeepFlying, noPilot!.Outcome);
             Assert.Equal(1, player.Fuel);
 
@@ -578,7 +578,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_nav-hazard-asteroid"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var withPilot, out var err2), err2);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var withPilot, out var err2), err2);
             Assert.Equal(FlightOutcome.KeepFlying, withPilot!.Outcome);
             Assert.Equal(1, player.Fuel);
         }
@@ -592,14 +592,14 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { EvadeToSectorId = CutterAdjacent };
 
-            Assert.False(resolver.TryResolve(game, 1, out _, out var needCrew, choice: choice));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var needCrew, choice: choice));
             Assert.Contains("Pilot and Mechanic", needCrew);
             Assert.Equal(1, player.Fuel);
 
             var catalog = CrewCatalog.LoadDefault();
             Assert.True(player.Roster.TryHire(catalog.Get("crew_wash"), out _));
             Assert.True(player.Roster.TryHire(catalog.Get("crew_kaylee"), out _));
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.Evade, resolution!.Outcome);
             Assert.Equal(0, player.Fuel);
         }
@@ -613,7 +613,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
             Assert.False(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.FullStop, resolution.Outcome);
             Assert.Equal(2, resolution.FuelLost);
@@ -630,7 +630,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.KeepFlying, resolution.Outcome);
             Assert.Equal(0, resolution.FuelLost);
@@ -662,7 +662,7 @@ namespace Firefly.Core.Tests
             Assert.True(fly.TryFullBurnHop(game, "p1", Pelorum, out _, out var hopErr), hopErr);
             Assert.Single(game.PendingNavDraws);
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(5, 5)), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.NotNull(game.PendingChoice);
             Assert.Equal(SectorDestinationContexts.FullBurnHop, game.PendingChoice!.ContextId);
@@ -677,7 +677,7 @@ namespace Firefly.Core.Tests
             player.TechBonus = 1;
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.NotNull(resolution.SkillCheck);
             Assert.Null(resolver.LastSkillCheck);
@@ -692,7 +692,7 @@ namespace Firefly.Core.Tests
             player.TechBonus = 1;
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_punctured-fuel-lines"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out _, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error, ScriptedRng.FromDieFaces(2)), error);
             Assert.Null(resolver.LastSkillCheck);
 
             // Full Stop cleared pending draws — queue a fresh hop card.
@@ -713,7 +713,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 0, out _, out _, ScriptedRng.FromDieFaces(1, 1, 1)));
             Assert.Equal(PendingChoiceKinds.SkillReroll, game.PendingChoice!.Kind);
             Assert.NotNull(resolver.LastSkillCheck);
@@ -742,7 +742,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ghost-ship"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game, 1, out _, out var suspendError, ScriptedRng.FromDieFaces(1),
                 new NavResolveChoice
                 {
@@ -788,7 +788,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ghost-ship"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 1,
                 out var resolution,
@@ -817,7 +817,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ghost-ship"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(6, 6)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(6, 6)), error);
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.FullStop, resolution.Outcome);
             Assert.Equal(0, resolution.CrewKilled);
@@ -835,7 +835,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_scrapper-ambush"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var fail, out var failErr, ScriptedRng.FromDieFaces(1)), failErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var fail, out var failErr, ScriptedRng.FromDieFaces(1)), failErr);
             Assert.False(fail!.SkillCheck!.Success);
             Assert.Equal(1, fail.CrewKilled);
             Assert.Equal(0, player.Roster.Count);
@@ -847,7 +847,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_scrapper-ambush"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 1, out var win, out var winErr, ScriptedRng.FromDieFaces(6, 6, 6)), winErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var win, out var winErr, ScriptedRng.FromDieFaces(6, 6, 6)), winErr);
             Assert.True(win!.SkillCheck!.Success);
             Assert.Equal(500, win.CashGained);
             Assert.Equal(500, player.Cash);
@@ -863,7 +863,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-checkpoint"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
             Assert.False(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.FullStop, resolution.Outcome);
             Assert.Equal(1, resolution.WarrantsIssued);
@@ -885,7 +885,7 @@ namespace Firefly.Core.Tests
                 LoadGoodsFuel = 1
             };
 
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -907,7 +907,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_locking-horns-over-scraps"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error, ScriptedRng.FromDieFaces(1)));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error, ScriptedRng.FromDieFaces(1)));
             Assert.Contains("Choose a mix", error);
             Assert.NotNull(game.PendingChoice);
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
@@ -929,7 +929,7 @@ namespace Firefly.Core.Tests
 
             // Talk 1 (fail) then Fight 1,1 (fail vs 8)
             Assert.True(
-                resolver.TryResolve(game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(1, 1, 1)),
+                NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(1, 1, 1)),
                 error);
             Assert.False(resolution!.SkillCheck!.Success);
             Assert.Equal(Skill.Fight, resolution.SkillCheck.Check.Skill);
@@ -952,7 +952,7 @@ namespace Firefly.Core.Tests
 
             var choice = new NavResolveChoice { EvadeToSectorId = Persephone };
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game, 1, out var resolution, out var error,
                     ScriptedRng.FromDieFaces(1, 6),
                     choice),
@@ -980,7 +980,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.True(
-                resolver.TryResolve(game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(1, 6, 6)),
+                NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(1, 6, 6)),
                 error);
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(0, resolution.CrewKilled);
@@ -1007,7 +1007,7 @@ namespace Firefly.Core.Tests
                 DiscardShipUpgradeId = "ship-upgrade_stash"
             };
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game, 1, out var resolution, out var error,
                     ScriptedRng.FromDieFaces(1, 1),
                     choice),
@@ -1032,7 +1032,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             Assert.False(
-                resolver.TryResolve(game, 1, out _, out var error, ScriptedRng.FromDieFaces(1, 1)));
+                NavSkillTestResolve.TryResolve(resolver, game, 1, out _, out var error, ScriptedRng.FromDieFaces(1, 1)));
             Assert.Contains("Goods", error);
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.StartsWith(GoodsMixContexts.LosePrefix, game.PendingChoice.ContextId);
@@ -1076,7 +1076,7 @@ namespace Firefly.Core.Tests
                 SeizeGoodsContraband = 0
             };
             Assert.True(
-                resolver.TryResolve(
+                NavSkillTestResolve.TryResolve(resolver, 
                     game, 1, out var resolution, out var error,
                     ScriptedRng.FromDieFaces(1, 1, 1),
                     choice),
@@ -1100,7 +1100,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_broken-down-shuttle"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1, resolution.MoralDisgruntled);
             Assert.True(player.Roster.Find("crew_kaylee")!.Disgruntled);
@@ -1119,7 +1119,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_distress-signal"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var rescue, out var rescueErr), rescueErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var rescue, out var rescueErr), rescueErr);
             Assert.Equal(FlightOutcome.FullStop, rescue!.Outcome);
             Assert.Equal(1, rescue.DisgruntledCleared);
             Assert.False(player.Roster.Find("crew_kaylee")!.Disgruntled);
@@ -1130,7 +1130,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_distress-signal"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 1, out var pass, out var passErr), passErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var pass, out var passErr), passErr);
             Assert.Equal(1, pass!.MoralDisgruntled);
             Assert.True(player.Roster.Find("crew_kaylee")!.Disgruntled);
         }
@@ -1146,7 +1146,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             // Blue Sun Goods / stash keep: both types present → PendingChoice (scripted keep = old auto-pack).
-            Assert.False(resolver.TryResolve(game, 0, out _, out var suspendErr));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var suspendErr));
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.True(
                 resolver.TryResumeGoodsMix(
@@ -1180,7 +1180,7 @@ namespace Firefly.Core.Tests
                 KeepInStashFugitives = 3
             };
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(2, resolution!.ContrabandSeized);
             Assert.Equal(0, resolution.FugitivesSeized);
             Assert.Equal(1, player.Contraband);
@@ -1197,7 +1197,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { EvadeToSectorId = Persephone };
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.Evade, resolution!.Outcome);
             Assert.Equal(1, resolution.WarrantsIssued);
             Assert.Equal(1, player.Warrants);
@@ -1215,7 +1215,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-spy-satellite"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var legal, out var legalErr), legalErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var legal, out var legalErr), legalErr);
             Assert.Equal(0, legal!.WarrantsIssued);
             Assert.Equal(0, player.Warrants);
 
@@ -1223,7 +1223,7 @@ namespace Firefly.Core.Tests
             game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));
             game.Decks.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_alliance-spy-satellite"));
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 1, out var outlaw, out var outlawErr), outlawErr);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var outlaw, out var outlawErr), outlawErr);
             Assert.Equal(1, outlaw!.WarrantsIssued);
             Assert.Equal(1, player.Warrants);
         }
@@ -1241,7 +1241,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_local-tariff-patrol"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _, ScriptedRng.FromDieFaces(1)));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _, ScriptedRng.FromDieFaces(1)));
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             // Stash protects 4 Contraband; 2 Contra + 2 Cargo unprotected; seize all 4 (cap 5).
             Assert.True(
@@ -1271,7 +1271,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { EvadeToSectorId = Persephone };
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(1, resolution!.WarrantsIssued);
             Assert.Equal(1, player.Warrants);
             Assert.Equal(0, player.Fuel);
@@ -1290,7 +1290,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_family-dinner"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(2, resolution!.DisgruntledCleared);
             Assert.Equal(0, player.Roster.DisgruntledCount);
             Assert.Equal(0, player.Cargo);
@@ -1304,7 +1304,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_derelict-ship"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(2, resolution.GoodsLoaded);
             Assert.Equal(2, player.Cargo);
@@ -1319,7 +1319,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_abandoned-ship"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(2, resolution.GoodsLoaded);
             Assert.Equal(2, player.Contraband);
@@ -1334,7 +1334,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_ship-graveyard"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, ScriptedRng.FromDieFaces(2)), error);
             Assert.False(resolution!.SkillCheck!.Success);
             Assert.Equal(FlightOutcome.FullStop, resolution.Outcome);
             Assert.Equal(2, resolution.GoodsLoaded);
@@ -1357,7 +1357,7 @@ namespace Firefly.Core.Tests
                 LoadGoodsContraband = 1
             };
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(2, resolution.GoodsLoaded);
             Assert.Equal(1, player.Parts);
@@ -1373,7 +1373,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { LoadGoodsCargo = 1 };
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1, resolution.GoodsLoaded);
             Assert.Equal(1, player.Cargo);
@@ -1390,7 +1390,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { LoadAmount = 4 };
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(4, resolution.GoodsLoaded);
             Assert.Equal(4, player.Parts);
@@ -1411,7 +1411,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_abandoned-tanker"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(24, resolution.GoodsLoaded);
             Assert.Equal(24, player.Fuel);
@@ -1431,7 +1431,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_derelict-ship"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out var error));
             Assert.Contains("cargo/stash space", error);
             Assert.Equal(player.CargoHold + player.StashHold, player.Cargo);
             Assert.NotNull(resolver.FaceUp);
@@ -1446,7 +1446,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_nav-hazard-debris-field"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(6)), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, ScriptedRng.FromDieFaces(6)), error);
             Assert.True(resolution!.SkillCheck!.Success);
             Assert.Equal(2, resolution.GoodsLoaded);
             Assert.Equal(2, player.Cargo);
@@ -1465,7 +1465,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             var choice = new NavResolveChoice { BuyFuel = 1, BuyParts = 1, BuyContraband = 2 };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(2000 - 200 - 300 - 800, player.Cash);
             Assert.Equal(1, player.Fuel);
@@ -1482,7 +1482,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_a-rogue-trader"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(game, 0, out _, out _));
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, game, 0, out _, out _));
             Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
             Assert.True(GoodsMixContexts.TryParseOpportunityBuy(game.PendingChoice.ContextId, out var contra));
             Assert.True(contra);
@@ -1507,7 +1507,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             var choice = new NavResolveChoice { BuyFuel = 1, BuyCargo = 3 };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1500 - 200 - 900, player.Cash);
             Assert.Equal(4, player.Fuel); // started with 3 default + 1
@@ -1524,7 +1524,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             var choice = new NavResolveChoice { SellParts = 3 };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(1, player.Parts);
             Assert.Equal(1500, player.Cash);
@@ -1551,7 +1551,7 @@ namespace Firefly.Core.Tests
                 TakeFromDiscardPlanet = "Persephone",
                 TakeFromDiscardCardId = cry.Id
             };
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Contains(cry.Id, player.ShipUpgrades);
             Assert.Empty(market.Discard);
@@ -1576,7 +1576,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             var choice = new NavResolveChoice { TakeFromDiscardCardId = crewCard.Id };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.NotNull(player.Roster.Find("crew_shepherd-book"));
             Assert.Empty(market.Discard);
@@ -1604,7 +1604,7 @@ namespace Firefly.Core.Tests
                 TakeFromDiscardCardId = upgrade.Id,
                 SkillCheck = new SkillCheckChoice { AcceptReroll = false }
             };
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -1627,7 +1627,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_first-rule-of-flying"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(2, game.FlyRangeBonusThisAction);
         }
@@ -1642,7 +1642,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_grav-well-maneuver"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal(3, game.FlyRangeBonusThisAction);
         }
@@ -1655,7 +1655,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Alliance.PlaceOnTop(game.Decks.Catalog.Get("nav_fuel-coupling-failure"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.True(game.DiscardFuelPerExtraSectorThisFly);
             // DrawNext already removed one pending; two remain as additional sectors.
@@ -1676,7 +1676,7 @@ namespace Firefly.Core.Tests
                 ShipNudgeViaSectorId = Persephone,
                 ShipNudgeToSectorId = "border-space-r1-04"
             };
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Equal("border-space-r1-04", player.SectorId);
             Assert.Single(game.PendingNavDraws);

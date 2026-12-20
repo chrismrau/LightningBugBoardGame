@@ -181,7 +181,8 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             // Talk 9 Bribes: die 6 + bribe +3 = 9 Keep Flying.
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(
+                resolver,
                 game, 0,
                 out var resolution, out var error,
                 ScriptedRng.FromDieFaces(6),

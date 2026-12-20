@@ -177,7 +177,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.FullStop, resolution!.Outcome);
             Assert.Equal(1, game.Tokens.RemovableAlertCount(CutterStart, AlertTokenKind.Reaver));
         }
@@ -195,7 +195,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             var choice = new NavResolveChoice { ReaverCutterToSectorId = CutterStart };
-            Assert.True(resolver.TryAutoResolve(game, out _, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out _, out var error, choice: choice), error);
             Assert.Equal(CutterStart, game.Tokens.ReaverCutterSectorIds[0]);
             Assert.Equal(1, game.Tokens.RemovableAlertCount(CutterAdjacentAlt, AlertTokenKind.Reaver));
         }

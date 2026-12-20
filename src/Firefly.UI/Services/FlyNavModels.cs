@@ -411,6 +411,9 @@ public static class NavChoiceResume
         if (string.Equals(kind, PendingChoiceKinds.NavSellParts, StringComparison.Ordinal))
             return nav.TryResumeSellParts(game, submission, out _, out error, rng);
 
+        if (string.Equals(kind, PendingChoiceKinds.NavSkillResult, StringComparison.Ordinal))
+            return nav.TryResumeSkillResult(game, submission, out _, out error, rng);
+
         if (string.Equals(kind, PendingChoiceKinds.MagGrapplerUpgrade, StringComparison.Ordinal))
             return MagGrapplerAction.TryResumeUpgradePick(game, submission, out _, out error);
 

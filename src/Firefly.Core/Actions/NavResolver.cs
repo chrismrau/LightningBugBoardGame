@@ -199,6 +199,12 @@ namespace Firefly.Core.Actions
         /// forces false (Otherwise) without suspending.
         /// </summary>
         public bool? UseFakeIdSalvage { get; set; }
+        /// <summary>
+        /// After a Nav Skill Test roll: true skips the result-confirm suspend (scripted tests).
+        /// Null / false → live play suspends <see cref="PendingChoiceKinds.NavSkillResult"/>
+        /// so the player sees faces / total / band and confirms before the outcome applies.
+        /// </summary>
+        public bool ConfirmSkillResult { get; set; }
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavPayOrDecline"/>.</summary>
@@ -251,8 +257,8 @@ namespace Firefly.Core.Actions
         /// <summary>
         /// Last skill-test roll for the current FaceUp Nav (or mid-resolve of that card).
         /// UI reads faces / total / band from this — do not re-roll for display.
-        /// Stays through bribe / re-roll / pending band outcomes for the same test;
-        /// cleared once that test is decided and the Nav move has ended (Keep Flying → next
+        /// Stays through bribe / re-roll / result confirm / pending band outcomes for the same test;
+        /// cleared once that result is confirmed and the Nav move has ended (Keep Flying → next
         /// hop, Full Stop / Evade / end Fly), and also on <see cref="DrawNext"/>.
         /// </summary>
         public SkillCheckResult? LastSkillCheck { get; private set; }
@@ -291,6 +297,7 @@ namespace Firefly.Core.Actions
             game.PendingNavDraws.RemoveAt(0);
             var card = game.Decks.For(pending.Region).Draw();
             ClearLastSkill();
+            ClearSkillResultConfirm();
             FaceUp = new DrawnNav(card, pending.Region, pending.SectorId);
             return FaceUp;
         }
@@ -308,6 +315,199 @@ namespace Firefly.Core.Actions
         {
             LastSkillCheck = null;
             LastSkillBandText = null;
+        }
+
+        private void ClearSkillResultConfirm()
+        {
+            _session.SkillResultConfirmed = false;
+            _session.PendingSkillResultOptionIndex = -1;
+            _session.PendingSkillResultResolveChoice = null;
+            _session.ConfirmedSkillResultOption = null;
+        }
+
+        private bool IsSkillResultConfirmed(NavResolveChoice? choice) =>
+            _session.SkillResultConfirmed || choice?.ConfirmSkillResult == true;
+
+        private void ApplyConfirmedSkillResultOutcome(ref FlightOutcome outcome)
+        {
+            var selected = _session.ConfirmedSkillResultOption;
+            if (string.IsNullOrWhiteSpace(selected))
+                return;
+            if (string.Equals(selected, NavSkillResultOptions.KeepFlying, StringComparison.Ordinal))
+                outcome = FlightOutcome.KeepFlying;
+            else if (string.Equals(selected, NavSkillResultOptions.FullStop, StringComparison.Ordinal))
+                outcome = FlightOutcome.FullStop;
+            else if (string.Equals(selected, NavSkillResultOptions.Evade, StringComparison.Ordinal))
+                outcome = FlightOutcome.Evade;
+        }
+
+        /// <summary>
+        /// Suspend after a decided Nav Skill Test so the player sees faces / total / band
+        /// and confirms the printed result before it applies.
+        /// GF9 p.6 / Director's Cut p.14: "Compare your total to the results of the Skill Test."
+        /// GF9 p.7: every Nav option results in Keep Flying, Full Stop, or Evade.
+        /// </summary>
+        private bool TrySuspendSkillResult(
+            GameState game,
+            DrawnNav drawn,
+            int optionIndex,
+            NavResolveChoice? choice,
+            SkillCheckResult check,
+            string? bandText,
+            IReadOnlyList<NavEffect>? bandEffects,
+            FlightOutcome outcome,
+            out string? error)
+        {
+            error = null;
+            var options = BuildSkillResultOptions(bandText, outcome);
+            var prompt = BuildSkillResultPrompt(check, bandText, outcome, options);
+            var pending = new PendingChoice(
+                game.CurrentPlayer.Id,
+                PendingChoiceKinds.NavSkillResult,
+                contextId: BuildNavPayContext(drawn.Card.Id, optionIndex),
+                options: options,
+                prompt: prompt);
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _session.FreezeSkill(check, bandText, bandEffects, outcome);
+            // Band effects are re-picked on resume from the frozen band text / structured overlay.
+            _session.PendingSkillResultOptionIndex = optionIndex;
+            _session.PendingSkillResultResolveChoice = choice;
+            RememberSkill(check, bandText, setBand: true);
+            return true;
+        }
+
+        private static IReadOnlyList<string> BuildSkillResultOptions(string? bandText, FlightOutcome outcome)
+        {
+            if (IsNestedSkillTreeStub(bandText))
+                return new[] { NavSkillResultOptions.NestedSkillTest };
+
+            var options = new List<string>();
+            var text = bandText ?? "";
+            var keep = ContainsPrinted(text, "Keep Flying");
+            var stop = ContainsPrinted(text, "Full Stop");
+            var evade = ContainsPrinted(text, "Evade");
+            // Printed result choices on this band. A single remaining outcome is still a Confirm.
+            if (keep)
+                options.Add(NavSkillResultOptions.KeepFlying);
+            if (stop)
+                options.Add(NavSkillResultOptions.FullStop);
+            if (evade)
+                options.Add(NavSkillResultOptions.Evade);
+
+            if (options.Count == 0)
+            {
+                if (outcome == FlightOutcome.KeepFlying)
+                    options.Add(NavSkillResultOptions.KeepFlying);
+                else if (outcome == FlightOutcome.Evade)
+                    options.Add(NavSkillResultOptions.Evade);
+                else
+                    options.Add(NavSkillResultOptions.FullStop);
+            }
+
+            if (options.Count == 1)
+                return options;
+
+            // Multiple printed flight results on one band: present each; player picks.
+            return options;
+        }
+
+        private static string BuildSkillResultPrompt(
+            SkillCheckResult check,
+            string? bandText,
+            FlightOutcome outcome,
+            IReadOnlyList<string> options)
+        {
+            var skill = check.Check.Skill == Skill.Talk ? "Negotiate" : check.Check.Skill.ToString();
+            var faces = check.Roll.Faces.Count == 0
+                ? "—"
+                : string.Join("+", check.Roll.Faces);
+            var verdict = check.Success ? "succeeded" : "failed";
+            var band = string.IsNullOrWhiteSpace(bandText) ? outcome.ToString() : bandText.Trim();
+            var choiceHint = options.Count == 1
+                ? "Confirm the only available result."
+                : "Choose the printed result.";
+            if (!check.Success)
+                return $"{skill} {check.Check.Target} {verdict}: rolled {check.Total} ({faces}). Penalty: {band} {choiceHint}";
+            return $"{skill} {check.Check.Target} {verdict}: rolled {check.Total} ({faces}). {band} {choiceHint}";
+        }
+
+        private static bool ContainsPrinted(string text, string token) =>
+            text.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>
+        /// Resume after <see cref="PendingChoiceKinds.NavSkillResult"/>: apply the printed
+        /// result only after the player confirms (or chooses among printed options).
+        /// </summary>
+        public bool TryResumeSkillResult(
+            GameState game,
+            ChoiceSubmission submission,
+            out NavResolution? resolution,
+            out string? error,
+            IRng? rng = null)
+        {
+            resolution = null;
+            error = null;
+            if (FaceUp == null)
+            {
+                error = "No Nav card is face up.";
+                return false;
+            }
+            if (game.PendingChoice == null
+                || !string.Equals(
+                    game.PendingChoice.Kind,
+                    PendingChoiceKinds.NavSkillResult,
+                    StringComparison.Ordinal))
+            {
+                error = "No Skill Test result confirm is pending.";
+                return false;
+            }
+
+            var optionIndex = _session.PendingSkillResultOptionIndex;
+            if (optionIndex < 0)
+            {
+                error = "Nav Skill Test result context is missing the option index.";
+                return false;
+            }
+
+            var selected = submission?.SelectedOptionId ?? submission?.Value;
+            var legal = game.PendingChoice.Options;
+            var allowed = false;
+            if (!string.IsNullOrWhiteSpace(selected) && legal != null)
+            {
+                for (var i = 0; i < legal.Count; i++)
+                {
+                    if (string.Equals(legal[i], selected, StringComparison.Ordinal))
+                    {
+                        allowed = true;
+                        break;
+                    }
+                }
+            }
+            if (!allowed)
+            {
+                error = "Choose the printed Skill Test result to continue.";
+                return false;
+            }
+
+            var choice = _session.PendingSkillResultResolveChoice ?? new NavResolveChoice();
+
+            if (!game.TrySubmitChoice(game.CurrentPlayer.Id, submission!, out _, out error))
+                return false;
+
+            _session.PendingSkillResultOptionIndex = -1;
+            _session.PendingSkillResultResolveChoice = null;
+            _session.SkillResultConfirmed = true;
+            _session.ConfirmedSkillResultOption = selected;
+            _session.ResumingSkillResult = true;
+            try
+            {
+                return TryResolve(game, optionIndex, out resolution, out error, rng, choice);
+            }
+            finally
+            {
+                _session.ResumingSkillResult = false;
+            }
         }
 
         /// <summary>
@@ -566,6 +766,78 @@ namespace Firefly.Core.Actions
                 out error))
             {
                 return false;
+            }
+
+            // After the roll (and any printed may re-roll), show the result and wait for confirm
+            // before applying Keep Flying / Full Stop / Evade / nested test / band penalties.
+            // GF9 p.6 / Director's Cut p.14: compare the total to the listed results.
+            if (check != null && !IsSkillResultConfirmed(choice))
+            {
+                if (!TrySuspendSkillResult(
+                        game,
+                        drawn,
+                        optionIndex,
+                        choice,
+                        check,
+                        bandText,
+                        bandEffects,
+                        outcome,
+                        out error))
+                    return false;
+                error = game.PendingChoice?.Prompt ?? "Confirm the Skill Test result.";
+                return false;
+            }
+
+            if (check != null
+                && (string.IsNullOrWhiteSpace(bandText) || !IsNestedSkillTreeStub(bandText)))
+                ApplyConfirmedSkillResultOutcome(ref outcome);
+
+            // Confirmed outer band is a Nested Skill Test — roll it now (Director's Cut Kalidasa).
+            if (check != null
+                && !string.IsNullOrWhiteSpace(bandText)
+                && IsNestedSkillTreeStub(bandText)
+                && _session.NestedSkillTreeDetails == null)
+            {
+                // Drop the outer freeze so nested bribe / re-roll can re-enter without restoring the stub.
+                var nestedStub = bandText!;
+                ClearFrozenKillSkill();
+                _session.NestedSkillTreeDetails = SkillCheck.UnwrapNestedSkillTree(nestedStub);
+                // Outer confirm does not carry into the nested test; each roll gets its own chrome.
+                if (choice == null || !choice.ConfirmSkillResult)
+                {
+                    _session.SkillResultConfirmed = false;
+                    _session.ConfirmedSkillResultOption = null;
+                }
+                if (!TryResolveNestedSkillTree(
+                        game,
+                        player,
+                        optionIndex,
+                        bandText!,
+                        choice,
+                        rng,
+                        ref outcome,
+                        out check,
+                        out bandText,
+                        out bandEffects,
+                        out error))
+                    return false;
+
+                if (check != null && !IsSkillResultConfirmed(choice))
+                {
+                    if (!TrySuspendSkillResult(
+                            game,
+                            drawn,
+                            optionIndex,
+                            choice,
+                            check,
+                            bandText,
+                            bandEffects,
+                            outcome,
+                            out error))
+                        return false;
+                    error = game.PendingChoice?.Prompt ?? "Confirm the Skill Test result.";
+                    return false;
+                }
             }
 
             // Suspend Kill N victim / Med Foam / Discard Ship Upgrade before token moves / costs.
@@ -1026,9 +1298,10 @@ namespace Firefly.Core.Actions
             game.Decks!.For(drawn.Region).ResolveIntoDiscard(drawn.Card);
             FaceUp = null;
             ClearFrozenKillSkill();
-            // Prefs LastSkill strip: test decided + this Nav move ended — clear before
+            // Prefs LastSkill strip: result confirmed and this Nav move ended — clear before
             // Emissions / next Full Burn hop so prior roll chrome does not linger.
             ClearLastSkill();
+            ClearSkillResultConfirm();
 
             if (!TryOfferEmissionsRecyclerFuel(game, player, drawn, choice, out error))
             {
@@ -2712,24 +2985,8 @@ namespace Firefly.Core.Actions
 
             RememberSkill(check, bandText, setBand: true);
 
-            // Director's Cut Kalidasa Nested Skill Tests: outer fail band is itself a Skill Test.
-            if (!string.IsNullOrWhiteSpace(bandText) && IsNestedSkillTreeStub(bandText))
-            {
-                if (!TryResolveNestedSkillTree(
-                        game,
-                        player,
-                        optionIndex,
-                        bandText!,
-                        choice,
-                        rng,
-                        ref outcome,
-                        out check,
-                        out bandText,
-                        out bandEffects,
-                        out error))
-                    return false;
-            }
-            else
+            // Nested Skill Tests wait until the outer result is confirmed (see TryResolve).
+            if (string.IsNullOrWhiteSpace(bandText) || !IsNestedSkillTreeStub(bandText))
                 _session.NestedSkillTreeDetails = null;
 
             return true;

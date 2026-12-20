@@ -75,7 +75,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
             Assert.Equal(Londinium, game.Tokens.AllianceCruiserSectorId);
@@ -105,7 +105,7 @@ namespace Firefly.Core.Tests
             var resolver = new NavResolver();
             resolver.DrawNext(game);
             // Without Decoy this would suspend SectorDestination for player-to-the-right.
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(game.PendingChoice);
             Assert.Equal(Londinium, game.Tokens.AllianceCruiserSectorId);
@@ -135,7 +135,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(resolution.ReaverContact);
             Assert.Equal(Beaumonde, game.Tokens.ReaverCutterSectorIds[0]);
@@ -164,7 +164,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(game.PendingChoice);
             Assert.Equal(Londinium, game.Tokens.OperativeCorvetteSectorId);
@@ -183,7 +183,7 @@ namespace Firefly.Core.Tests
 
             var resolver = new NavResolver();
             resolver.DrawNext(game);
-            Assert.True(resolver.TryResolve(game, 0, out var resolution, out var error), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 0, out var resolution, out var error), error);
             Assert.Equal(Pelorum, game.Tokens.AllianceCruiserSectorId);
             Assert.Equal(TokenKind.AllianceCruiser, game.PendingEncounter);
             Assert.True(resolution!.Stopped);

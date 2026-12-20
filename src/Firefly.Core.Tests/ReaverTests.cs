@@ -155,7 +155,7 @@ namespace Firefly.Core.Tests
                 EvadeToSectorId = CutterAdjacent,
                 SkillCheck = new SkillCheckChoice { AcceptReroll = false }
             };
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -187,7 +187,7 @@ namespace Firefly.Core.Tests
 
             resolver.DrawNext(game);
             var choice = new NavResolveChoice { EvadeToSectorId = CutterAdjacent };
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.Evade, resolution!.Outcome);
             Assert.Null(resolution.ReaverContact);
             Assert.Equal(2, player.Fuel);
@@ -206,7 +206,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-on-the-hunt"));
 
             var choice = new NavResolveChoice { ReaverCutterToSectorId = CutterStart };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.False(resolution.Stopped);
             Assert.Null(resolution.ReaverContact);
@@ -224,7 +224,7 @@ namespace Firefly.Core.Tests
             resolver.DrawNext(game);
 
             // CutterAdjacentAlt is two hops from CutterAdjacent via CutterStart.
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -242,7 +242,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-on-the-hunt"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -260,7 +260,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
 
             var choice = new NavResolveChoice { ReaverCutterToSectorId = CutterAdjacent };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(resolution.ReaverContact);
             Assert.Equal(CutterAdjacent, game.Tokens.ReaverCutterSectorIds[0]);
@@ -274,7 +274,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -283,7 +283,7 @@ namespace Firefly.Core.Tests
             Assert.Contains("adjacent", farError);
 
             // Player's own draw sector is occupied by a Firefly.
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -300,7 +300,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -316,7 +316,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Rim.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-in-orbit"));
 
             var choice = new NavResolveChoice { ReaverCutterToSectorId = Beaumonde };
-            Assert.True(resolver.TryAutoResolve(game, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryAutoResolve(resolver, game, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.KeepFlying, resolution!.Outcome);
             Assert.Null(resolution.ReaverContact);
             Assert.Equal(Beaumonde, game.Tokens.ReaverCutterSectorIds[0]);
@@ -337,7 +337,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Rim.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-in-orbit"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -346,7 +346,7 @@ namespace Firefly.Core.Tests
             Assert.Contains("Planetary", spaceError);
 
             // Another Firefly sits on Aesir (Border planetary).
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -362,7 +362,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reaver-bait"));
             resolver.DrawNext(game);
 
-            Assert.True(resolver.TryResolve(
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out var resolution,
@@ -380,7 +380,7 @@ namespace Firefly.Core.Tests
             game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reaver-bait"));
             resolver.DrawNext(game);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -388,7 +388,7 @@ namespace Firefly.Core.Tests
                 choice: new NavResolveChoice { ReaverCutterToSectorId = Beaumonde }));
             Assert.Contains("Border", rimError);
 
-            Assert.False(resolver.TryResolve(
+            Assert.False(NavSkillTestResolve.TryResolve(resolver, 
                 game,
                 0,
                 out _,
@@ -408,7 +408,7 @@ namespace Firefly.Core.Tests
                 EvadeToSectorId = CutterAdjacent,
                 ReaverCutterToSectorId = CutterStart
             };
-            Assert.True(resolver.TryResolve(game, 1, out var resolution, out var error, choice: choice), error);
+            Assert.True(NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice), error);
             Assert.Equal(FlightOutcome.Evade, resolution!.Outcome);
             Assert.True(resolution.Stopped);
             Assert.Null(resolution.ReaverContact);
