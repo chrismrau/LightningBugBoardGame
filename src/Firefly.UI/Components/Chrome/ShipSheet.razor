@@ -160,9 +160,19 @@
                 <ul class="crew-list">
                     @foreach (var member in Sheet.Crew)
                     {
-                        <li class="crew-card @(member.IsLeader ? "is-leader" : null) @(member.Disgruntled ? "is-disgruntled" : null)">
+                        <li class="crew-card @(member.IsLeader ? "is-leader" : null) @(member.Disgruntled ? "is-disgruntled" : null) @(member.Wanted ? "is-wanted" : null)">
                             <button type="button" class="crew-hit inspectable" @onclick="() => Inspect(CardFaceKind.Crew, member.Id)">
-                                <PortraitPlate Src="@member.PortraitUrl" Alt="@member.Name" />
+                                <span class="crew-portrait">
+                                    <PortraitPlate Src="@member.PortraitUrl" Alt="@member.Name" />
+                                    @if (!string.IsNullOrEmpty(member.WantedTokenUrl))
+                                    {
+                                        <img class="crew-wanted-token"
+                                             src="@member.WantedTokenUrl"
+                                             alt="Wanted"
+                                             title="Wanted"
+                                             loading="lazy" />
+                                    }
+                                </span>
                                 <div class="crew-body">
                                     <div class="crew-name">
                                         @member.Name
