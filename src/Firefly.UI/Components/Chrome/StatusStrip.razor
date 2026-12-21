@@ -5,6 +5,13 @@
         <span class="label">Seat</span>
         <span class="value">@Snapshot.SeatName</span>
     </div>
+    <div class="stat story">
+        <span class="label">Story</span>
+        <button type="button" class="ship-link" @onclick="StorySheetRequested">
+            @Snapshot.StorySheet.Name
+        </button>
+        <span class="story-progress">@StoryProgress</span>
+    </div>
     <div class="stat">
         <span class="label">Ship</span>
         <button type="button" class="ship-link" @onclick="ShipSheetRequested">
@@ -27,6 +34,20 @@
         <span class="label">Warrants</span>
         <span class="value">@Snapshot.Warrants</span>
     </div>
+    @if (Snapshot.StorySheet.UsesGoalTokens)
+    {
+        <div class="stat">
+            <span class="label">Goal Tokens</span>
+            <span class="value">@Snapshot.StorySheet.GoalTokens</span>
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Snapshot.StorySheet.CompactCashHint))
+    {
+        <div class="stat cash-hint">
+            <span class="label">Cash to win</span>
+            <span class="value">@Snapshot.StorySheet.CompactCashHint</span>
+        </div>
+    }
     <div class="stat">
         <span class="label">Actions</span>
         <span class="value">@Snapshot.ActionsUsed / @Snapshot.ActionsPerTurn</span>
@@ -40,4 +61,18 @@
 @code {
     [Parameter, EditorRequired] public PlayViewSnapshot Snapshot { get; set; } = default!;
     [Parameter] public EventCallback ShipSheetRequested { get; set; }
+    [Parameter] public EventCallback StorySheetRequested { get; set; }
+
+    private string StoryProgress
+    {
+        get
+        {
+            var sheet = Snapshot.StorySheet;
+            if (sheet.Goals.Count == 0)
+                return "Win conditions";
+            if (sheet.GoalsAreSelectable)
+                return $"{sheet.Goals.Count} Goals to pick";
+            return $"{sheet.CompletedGoalCount}/{sheet.Goals.Count} Goals";
+        }
+    }
 }

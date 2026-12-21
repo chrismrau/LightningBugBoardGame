@@ -105,6 +105,14 @@ namespace Firefly.Core.Cards
         public int WinCount { get; }
         public int WinGoalTokens { get; }
         public IReadOnlyList<ScenarioGoal> Goals { get; }
+        /// <summary>
+        /// Solo Story Cards (Awful Lonely) print selectable win Goals instead of
+        /// sequential Work Goals. Display-only until the kernel applies a pick.
+        /// </summary>
+        public IReadOnlyList<ScenarioGoal> SelectableGoals { get; }
+        public IReadOnlyList<ScenarioSpecialRule> SpecialRules { get; }
+        /// <summary>Printed optional higher cash win (Wanted Men: $30,000).</summary>
+        public int WinOptionalCash { get; }
         public bool StartingAlertCard { get; }
         public int StartingWarrants { get; }
         public ChooseHavensSetup? ChooseHavens { get; }
@@ -147,7 +155,10 @@ namespace Firefly.Core.Cards
             bool safeHarbor = false,
             bool friendsInLowPlaces = false,
             bool goalWorkRequiresSolidPatienceAndMrUniverse = false,
-            bool goalWarrantsPreserveSolidPatienceAndMrUniverse = false)
+            bool goalWarrantsPreserveSolidPatienceAndMrUniverse = false,
+            IReadOnlyList<ScenarioGoal>? selectableGoals = null,
+            IReadOnlyList<ScenarioSpecialRule>? specialRules = null,
+            int winOptionalCash = 0)
         {
             Id = id;
             Name = name;
@@ -159,6 +170,9 @@ namespace Firefly.Core.Cards
             WinCount = winCount;
             WinGoalTokens = winGoalTokens;
             Goals = goals ?? Array.Empty<ScenarioGoal>();
+            SelectableGoals = selectableGoals ?? Array.Empty<ScenarioGoal>();
+            SpecialRules = specialRules ?? Array.Empty<ScenarioSpecialRule>();
+            WinOptionalCash = winOptionalCash;
             StartingAlertCard = startingAlertCard;
             StartingWarrants = startingWarrants;
             ChooseHavens = chooseHavens;
@@ -178,6 +192,19 @@ namespace Firefly.Core.Cards
                     return goal;
             }
             return null;
+        }
+    }
+
+    /// <summary>Printed Story Card special rule (name + text from ScenarioCards.json).</summary>
+    public sealed class ScenarioSpecialRule
+    {
+        public string Name { get; }
+        public string Text { get; }
+
+        public ScenarioSpecialRule(string name, string text)
+        {
+            Name = name ?? "";
+            Text = text ?? "";
         }
     }
 
@@ -209,6 +236,7 @@ namespace Firefly.Core.Cards
                 var winCash = 0;
                 var winCount = 0;
                 var winTokens = 0;
+                var winOptionalCash = 0;
                 if (card.TryGetProperty("win", out var win))
                 {
                     if (win.TryGetProperty("type", out var type))
@@ -217,87 +245,11 @@ namespace Firefly.Core.Cards
                     winCash = IntProp(win, "cash");
                     winCount = IntProp(win, "count");
                     winTokens = IntProp(win, "goalTokens");
+                    winOptionalCash = IntProp(win, "optionalCash");
                 }
 
-                var goals = new List<ScenarioGoal>();
-                if (card.TryGetProperty("goals", out var goalArr) && goalArr.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var g in goalArr.EnumerateArray())
-                    {
-                        var contacts = new List<string>();
-                        if (g.TryGetProperty("contacts", out var cArr) && cArr.ValueKind == JsonValueKind.Array)
-                        {
-                            foreach (var c in cArr.EnumerateArray())
-                            {
-                                var name = c.GetString();
-                                if (!string.IsNullOrWhiteSpace(name))
-                                    contacts.Add(name);
-                            }
-                        }
-                        var requiresSolid = new List<string>();
-                        if (g.TryGetProperty("requiresSolidWith", out var solidArr)
-                            && solidArr.ValueKind == JsonValueKind.Array)
-                        {
-                            foreach (var s in solidArr.EnumerateArray())
-                            {
-                                var name = s.GetString();
-                                if (!string.IsNullOrWhiteSpace(name))
-                                    requiresSolid.Add(name!);
-                            }
-                        }
-                        var bands = new List<ScenarioGoalBand>();
-                        if (g.TryGetProperty("bands", out var bandArr) && bandArr.ValueKind == JsonValueKind.Array)
-                        {
-                            foreach (var b in bandArr.EnumerateArray())
-                            {
-                                bands.Add(new ScenarioGoalBand(
-                                    b.TryGetProperty("range", out var rng) ? rng.GetString() ?? "" : "",
-                                    b.TryGetProperty("text", out var tx) ? tx.GetString() ?? "" : ""));
-                            }
-                        }
-                        Skill? skill = null;
-                        if (g.TryGetProperty("skill", out var skEl))
-                        {
-                            var skName = skEl.GetString();
-                            if (ScenarioGoalWork.TryParseSkill(skName, out var parsed))
-                                skill = parsed;
-                        }
-                        ScenarioGoalBoarding? boarding = null;
-                        if (g.TryGetProperty("boardingTest", out var boardEl)
-                            && boardEl.ValueKind == JsonValueKind.Object)
-                        {
-                            Skill? boardSkill = null;
-                            if (g.TryGetProperty("boardingTestSkill", out var bsEl)
-                                && ScenarioGoalWork.TryParseSkill(bsEl.GetString(), out var bsParsed))
-                                boardSkill = bsParsed;
-                            boarding = new ScenarioGoalBoarding(
-                                IntProp(boardEl, "die"),
-                                boardEl.TryGetProperty("botched", out var bot) ? bot.GetString() ?? "" : "",
-                                boardEl.TryGetProperty("success", out var suc) ? suc.GetString() ?? "" : "",
-                                boardSkill);
-                        }
-                        goals.Add(new ScenarioGoal(
-                            IntProp(g, "number"),
-                            g.TryGetProperty("name", out var gn) ? gn.GetString() ?? "" : "",
-                            g.TryGetProperty("type", out var gt) ? gt.GetString() : null,
-                            IntProp(g, "count"),
-                            IntProp(g, "cash"),
-                            IntProp(g, "goalTokens"),
-                            IntProp(g, "pay"),
-                            g.TryGetProperty("grantsGoalToken", out var grant) && grant.ValueKind == JsonValueKind.True,
-                            g.TryGetProperty("location", out var loc) ? loc.GetString() : null,
-                            contacts,
-                            g.TryGetProperty("system", out var sys) ? sys.GetString() : null,
-                            IntProp(g, "misbehave"),
-                            skill,
-                            IntProp(g, "target"),
-                            g.TryGetProperty("fail", out var fail) ? fail.GetString() : null,
-                            g.TryGetProperty("success", out var success) ? success.GetString() : null,
-                            bands,
-                            requiresSolid,
-                            boarding));
-                    }
-                }
+                var goals = ParseGoals(card, "goals");
+                var selectableGoals = ParseGoals(card, "selectableGoals");
 
                 var startingAlert = false;
                 var startingWarrants = 0;
@@ -340,12 +292,16 @@ namespace Firefly.Core.Cards
                 var friendsInLowPlaces = false;
                 var goalSolidGate = false;
                 var goalWarrantPreserve = false;
+                var specialRules = new List<ScenarioSpecialRule>();
                 if (card.TryGetProperty("specialRules", out var rules)
                     && rules.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var rule in rules.EnumerateArray())
                     {
                         var ruleName = rule.TryGetProperty("name", out var rn) ? rn.GetString() : null;
+                        var ruleText = rule.TryGetProperty("text", out var rt) ? rt.GetString() : null;
+                        if (!string.IsNullOrWhiteSpace(ruleName) || !string.IsNullOrWhiteSpace(ruleText))
+                            specialRules.Add(new ScenarioSpecialRule(ruleName ?? "", ruleText ?? ""));
                         if (string.Equals(ruleName, "Increased Enforcement", StringComparison.OrdinalIgnoreCase))
                             increasedEnforcement = true;
                         else if (string.Equals(ruleName, "Safe Harbor", StringComparison.OrdinalIgnoreCase))
@@ -379,9 +335,97 @@ namespace Firefly.Core.Cards
                     safeHarbor,
                     friendsInLowPlaces,
                     goalSolidGate,
-                    goalWarrantPreserve));
+                    goalWarrantPreserve,
+                    selectableGoals,
+                    specialRules,
+                    winOptionalCash));
             }
             return new ScenarioCatalog(list);
+        }
+
+        private static List<ScenarioGoal> ParseGoals(JsonElement card, string property)
+        {
+            var goals = new List<ScenarioGoal>();
+            if (!card.TryGetProperty(property, out var goalArr) || goalArr.ValueKind != JsonValueKind.Array)
+                return goals;
+
+            foreach (var g in goalArr.EnumerateArray())
+            {
+                var contacts = new List<string>();
+                if (g.TryGetProperty("contacts", out var cArr) && cArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var c in cArr.EnumerateArray())
+                    {
+                        var name = c.GetString();
+                        if (!string.IsNullOrWhiteSpace(name))
+                            contacts.Add(name);
+                    }
+                }
+                var requiresSolid = new List<string>();
+                if (g.TryGetProperty("requiresSolidWith", out var solidArr)
+                    && solidArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var s in solidArr.EnumerateArray())
+                    {
+                        var name = s.GetString();
+                        if (!string.IsNullOrWhiteSpace(name))
+                            requiresSolid.Add(name!);
+                    }
+                }
+                var bands = new List<ScenarioGoalBand>();
+                if (g.TryGetProperty("bands", out var bandArr) && bandArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var b in bandArr.EnumerateArray())
+                    {
+                        bands.Add(new ScenarioGoalBand(
+                            b.TryGetProperty("range", out var rng) ? rng.GetString() ?? "" : "",
+                            b.TryGetProperty("text", out var tx) ? tx.GetString() ?? "" : ""));
+                    }
+                }
+                Skill? skill = null;
+                if (g.TryGetProperty("skill", out var skEl))
+                {
+                    var skName = skEl.GetString();
+                    if (ScenarioGoalWork.TryParseSkill(skName, out var parsed))
+                        skill = parsed;
+                }
+                ScenarioGoalBoarding? boarding = null;
+                if (g.TryGetProperty("boardingTest", out var boardEl)
+                    && boardEl.ValueKind == JsonValueKind.Object)
+                {
+                    Skill? boardSkill = null;
+                    if (g.TryGetProperty("boardingTestSkill", out var bsEl)
+                        && ScenarioGoalWork.TryParseSkill(bsEl.GetString(), out var bsParsed))
+                        boardSkill = bsParsed;
+                    boarding = new ScenarioGoalBoarding(
+                        IntProp(boardEl, "die"),
+                        boardEl.TryGetProperty("botched", out var bot) ? bot.GetString() ?? "" : "",
+                        boardEl.TryGetProperty("success", out var suc) ? suc.GetString() ?? "" : "",
+                        boardSkill);
+                }
+                goals.Add(new ScenarioGoal(
+                    IntProp(g, "number"),
+                    g.TryGetProperty("name", out var gn) ? gn.GetString() ?? "" : "",
+                    g.TryGetProperty("type", out var gt) ? gt.GetString() : null,
+                    IntProp(g, "count"),
+                    IntProp(g, "cash"),
+                    IntProp(g, "goalTokens"),
+                    IntProp(g, "pay"),
+                    g.TryGetProperty("grantsGoalToken", out var grant) && grant.ValueKind == JsonValueKind.True,
+                    g.TryGetProperty("location", out var loc) ? loc.GetString() : null,
+                    contacts,
+                    g.TryGetProperty("system", out var sys) ? sys.GetString() : null,
+                    IntProp(g, "misbehave"),
+                    skill,
+                    IntProp(g, "target"),
+                    g.TryGetProperty("fail", out var fail) ? fail.GetString() : null,
+                    g.TryGetProperty("success", out var success) ? success.GetString() : null,
+                    bands,
+                    requiresSolid,
+                    boarding));
+            }
+
+            return goals;
         }
 
         private static int IntProp(JsonElement el, string name)

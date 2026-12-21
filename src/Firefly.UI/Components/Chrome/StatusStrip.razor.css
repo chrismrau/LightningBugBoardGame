@@ -46,3 +46,17 @@
 .ship-link:hover {
     text-decoration: underline;
 }
+
+.stat.story {
+    min-width: 12rem;
+    max-width: 18rem;
+}
+
+.story-progress {
+    font-size: 0.72rem;
+    color: #8fa0b8;
+}
+
+.stat.cash-hint .value {
+    font-size: 0.85rem;
+}

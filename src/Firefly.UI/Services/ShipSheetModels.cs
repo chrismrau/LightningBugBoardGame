@@ -366,6 +366,8 @@ public static class CardArtUrls
 public static class TokenArtUrls
 {
     public const string Wanted = "/tokens/wanted.webp";
+    /// <summary>GF9 Goal token — <c>reference/Tokens/tokenGoal.webp</c>.</summary>
+    public const string Goal = "/tokens/tokenGoal.webp";
 }
 
 /// <summary>
