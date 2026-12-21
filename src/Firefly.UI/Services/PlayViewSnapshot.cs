@@ -36,6 +36,7 @@ public sealed class PlayViewSnapshot
     public required bool UseOperativesCorvette { get; init; }
     public required int SeatCount { get; init; }
     public required ExpansionChromeView Expansions { get; init; }
+    public required StorySheetView StorySheet { get; init; }
 
     public static PlayViewSnapshot From(IGameSession session, SectorMap map)
     {
@@ -169,7 +170,8 @@ public sealed class PlayViewSnapshot
             UseBountyDeck = session.UseBountyDeck,
             UseOperativesCorvette = session.UseOperativesCorvette,
             SeatCount = game.Players.Count,
-            Expansions = ExpansionChromeBuilder.From(game)
+            Expansions = ExpansionChromeBuilder.From(game),
+            StorySheet = StorySheetBuilder.From(game)
         };
     }
 

@@ -26,7 +26,9 @@
                       RestartRequested="OnRestart" />
     </header>
 
-    <StatusStrip Snapshot="_snap" ShipSheetRequested="OpenShipSheet" />
+    <StatusStrip Snapshot="_snap"
+                 ShipSheetRequested="OpenShipSheet"
+                 StorySheetRequested="OpenStorySheet" />
     <ExpansionChrome Chrome="_snap.Expansions" InspectRequested="OnCardInspect" />
     <PendingHost @ref="_pendingHost"
                  Pending="_snap.Pending"
@@ -73,6 +75,9 @@
 
     <div class="play-body">
         <div class="map-host">
+            <StorySheet Sheet="_snap.StorySheet"
+                        IsOpen="_storySheetOpen"
+                        IsOpenChanged="OnStorySheetOpenChanged" />
             <ShipSheet Sheet="_snap.ShipSheet"
                        IsOpen="_shipSheetOpen"
                        IsOpenChanged="OnShipSheetOpenChanged"
@@ -152,6 +157,7 @@
     private WorkUiMode _workMode = WorkUiMode.None;
     private string? _dealContact;
     private bool _shipSheetOpen;
+    private bool _storySheetOpen;
     private bool _discardOpen;
     private string? _discardFocus;
     private string? _openRivalId;
@@ -887,6 +893,7 @@
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
         _shipSheetOpen = false;
+        _storySheetOpen = false;
         _discardOpen = false;
         _discardFocus = null;
         _openRivalId = null;
@@ -895,7 +902,17 @@
         _toast = null;
     }
 
-    private void OpenShipSheet() => _shipSheetOpen = true;
+    private void OpenShipSheet()
+    {
+        _storySheetOpen = false;
+        _shipSheetOpen = true;
+    }
+
+    private void OpenStorySheet()
+    {
+        _shipSheetOpen = false;
+        _storySheetOpen = true;
+    }
 
     private void OnAssignGear(GearAssignRequest request)
     {
@@ -960,7 +977,19 @@
 
     private void OnCardInspectClosed() => _inspectedCard = null;
 
-    private void OnShipSheetOpenChanged(bool open) => _shipSheetOpen = open;
+    private void OnShipSheetOpenChanged(bool open)
+    {
+        _shipSheetOpen = open;
+        if (open)
+            _storySheetOpen = false;
+    }
+
+    private void OnStorySheetOpenChanged(bool open)
+    {
+        _storySheetOpen = open;
+        if (open)
+            _shipSheetOpen = false;
+    }
 
     private void OnRivalOpenChanged(string? playerId)
     {

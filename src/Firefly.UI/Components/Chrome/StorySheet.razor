@@ -1,0 +1,155 @@
+@using Firefly.UI.Services
+
+<aside class="story-sheet @(IsOpen ? "is-open" : "is-closed")"
+       aria-label="Story Card">
+    <button type="button"
+            class="story-tab"
+            title="@(IsOpen ? "Collapse Story Card" : "Open Story Card")"
+            aria-expanded="@IsOpen"
+            @onclick="Toggle">
+        <span class="tab-label">Story</span>
+        <span class="tab-progress">@TabProgress</span>
+    </button>
+
+    <div class="story-panel">
+        <header class="story-header">
+            <div class="title-block">
+                <p class="eyebrow">Story Card</p>
+                <h2>@Sheet.Name</h2>
+                <p class="meta">
+                    @if (!string.IsNullOrWhiteSpace(Sheet.Duration))
+                    {
+                        <span>@Sheet.Duration</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Sheet.Audience))
+                    {
+                        <span> · @Sheet.Audience</span>
+                    }
+                </p>
+            </div>
+            <button type="button" class="close-btn" @onclick="Close" title="Collapse">✕</button>
+        </header>
+
+        <div class="story-scroll">
+            <section class="win-block" aria-label="How to win">
+                <h3>Winning the Game</h3>
+                <p>@Sheet.WinText</p>
+                @if (Sheet.NumberedGoalsInOrder)
+                {
+                    <p class="order-note">Numbered Goals are completed in order.</p>
+                }
+                @if (Sheet.GoalsAreSelectable)
+                {
+                    <p class="order-note">Select one Goal before the game begins.</p>
+                }
+            </section>
+
+            @if (!string.IsNullOrWhiteSpace(Sheet.CashHint))
+            {
+                <section class="cash-hint" aria-label="Cash to win">
+                    <span class="k">Cash</span>
+                    <span class="v">@Sheet.CashHint</span>
+                </section>
+            }
+
+            @if (Sheet.UsesGoalTokens)
+            {
+                <section class="token-row" aria-label="Goal Tokens">
+                    @if (!string.IsNullOrEmpty(Sheet.GoalTokenUrl))
+                    {
+                        <img src="@Sheet.GoalTokenUrl" alt="Goal token" class="goal-token" />
+                    }
+                    <div>
+                        <span class="k">Goal Tokens · @Sheet.SeatName</span>
+                        <span class="v">
+                            @Sheet.GoalTokens
+                            @if (Sheet.GoalTokensToWin is int need)
+                            {
+                                <text> / @need to win</text>
+                            }
+                        </span>
+                    </div>
+                </section>
+            }
+
+            @if (Sheet.SeatProgress.Count > 1 && Sheet.UsesGoalTokens)
+            {
+                <section class="seat-progress" aria-label="All seats Goal Tokens">
+                    @foreach (var seat in Sheet.SeatProgress)
+                    {
+                        <div class="seat @(seat.IsCurrent ? "is-current" : null)">
+                            <span class="name">@seat.SeatName</span>
+                            <span class="tokens">@seat.GoalTokens token@(seat.GoalTokens == 1 ? "" : "s")</span>
+                            <span class="done">@CompletedLabel(seat)</span>
+                        </div>
+                    }
+                </section>
+            }
+
+            @if (Sheet.Goals.Count > 0)
+            {
+                <section class="goals" aria-label="Story goals">
+                    <h3>@(Sheet.GoalsAreSelectable ? "Selectable Goals" : "Goals")</h3>
+                    <ol>
+                        @foreach (var goal in Sheet.Goals)
+                        {
+                            <li class="goal @(goal.Completed ? "is-complete" : null)">
+                                <header>
+                                    <span class="flag" aria-label="@(goal.Completed ? "Complete" : "Incomplete")">
+                                        @(goal.Completed ? "✓" : "○")
+                                    </span>
+                                    <span class="goal-title">Goal @goal.Number: @goal.Name</span>
+                                    <span class="goal-state">@(goal.Completed ? "Complete" : "Open")</span>
+                                </header>
+                                <ul class="lines">
+                                    @foreach (var line in goal.Lines)
+                                    {
+                                        <li>@line</li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+
+            @if (Sheet.SpecialRules.Count > 0)
+            {
+                <section class="specials" aria-label="Story special rules">
+                    <h3>Story Special Rules</h3>
+                    @foreach (var rule in Sheet.SpecialRules)
+                    {
+                        <p>
+                            @if (!string.IsNullOrWhiteSpace(rule.Name))
+                            {
+                                <strong>@rule.Name.</strong>
+                            }
+                            @rule.Text
+                        </p>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public StorySheetView Sheet { get; set; } = default!;
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+
+    private string TabProgress =>
+        Sheet.Goals.Count == 0
+            ? Sheet.Name
+            : Sheet.GoalsAreSelectable
+                ? $"{Sheet.Goals.Count} picks"
+                : $"{Sheet.CompletedGoalCount}/{Sheet.Goals.Count}";
+
+    private Task Toggle() => IsOpenChanged.InvokeAsync(!IsOpen);
+    private Task Close() => IsOpenChanged.InvokeAsync(false);
+
+    private static string CompletedLabel(StorySeatProgressView seat) =>
+        seat.CompletedGoalNumbers.Count == 0
+            ? "no Goals complete"
+            : "Goals " + string.Join(", ", seat.CompletedGoalNumbers);
+}
