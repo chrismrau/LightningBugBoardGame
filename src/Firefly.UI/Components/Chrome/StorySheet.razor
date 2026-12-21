@@ -107,6 +107,24 @@
                                         <li>@line</li>
                                     }
                                 </ul>
+                                @if (Sheet.TravelPayFinish is { } finish
+                                    && finish.GoalNumber == goal.Number
+                                    && !goal.Completed)
+                                {
+                                    <div class="finish-row">
+                                        <button type="button"
+                                                class="finish-btn"
+                                                disabled="@(!finish.Enabled)"
+                                                title="@(finish.BlockReason ?? finish.Label)"
+                                                @onclick="OnFinishTravelPay">
+                                            @finish.Label
+                                        </button>
+                                        @if (!finish.Enabled && !string.IsNullOrWhiteSpace(finish.BlockReason))
+                                        {
+                                            <p class="finish-block">@finish.BlockReason</p>
+                                        }
+                                    </div>
+                                }
                             </li>
                         }
                     </ol>
@@ -137,6 +155,7 @@
     [Parameter, EditorRequired] public StorySheetView Sheet { get; set; } = default!;
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+    [Parameter] public EventCallback FinishTravelPayRequested { get; set; }
 
     private string TabProgress =>
         Sheet.Goals.Count == 0
@@ -147,6 +166,7 @@
 
     private Task Toggle() => IsOpenChanged.InvokeAsync(!IsOpen);
     private Task Close() => IsOpenChanged.InvokeAsync(false);
+    private Task OnFinishTravelPay() => FinishTravelPayRequested.InvokeAsync();
 
     private static string CompletedLabel(StorySeatProgressView seat) =>
         seat.CompletedGoalNumbers.Count == 0

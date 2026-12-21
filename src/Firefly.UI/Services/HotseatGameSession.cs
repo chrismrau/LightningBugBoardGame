@@ -951,6 +951,18 @@ public sealed class HotseatGameSession : IGameSession
         return ok || suspended;
     }
 
+    public bool TryFinishTravelPay(out string? error)
+    {
+        bool ok;
+        lock (_gate)
+        {
+            ok = WinCheck.TryFinishTravelPay(_game, _game.CurrentPlayer.Id, out error);
+        }
+        if (ok)
+            Changed?.Invoke();
+        return ok;
+    }
+
     public bool TryContinueGoalWork(out string? error)
     {
         bool ok;

@@ -200,6 +200,12 @@ public interface IGameSession
     bool TryWorkGoal(int goalNumber, out string? error);
 
     /// <summary>
+    /// Finish a printed travel/pay/arrive Story Goal (no Skill Test — FAQ 4.1 p.7).
+    /// Kernel <c>WinCheck.TryFinishTravelPay</c>. First Time Goal 3 pays the bank at Ezra.
+    /// </summary>
+    bool TryFinishTravelPay(out string? error);
+
+    /// <summary>
     /// Continue Goal Work after Misbehave (or when boarding/skill is already pending).
     /// Kernel <c>GoalWorkAction.TryResume</c> — may suspend into PendingChoice.
     /// </summary>

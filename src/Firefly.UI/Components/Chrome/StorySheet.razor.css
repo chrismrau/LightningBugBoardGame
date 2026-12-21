@@ -271,3 +271,32 @@
 .specials p + p {
     margin-top: 0.4rem;
 }
+
+.finish-row {
+    margin: 0.55rem 0 0 1.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.finish-btn {
+    align-self: flex-start;
+    border: 1px solid rgba(240, 195, 106, 0.45);
+    background: linear-gradient(180deg, #3a3220, #241e14);
+    color: #f0c36a;
+    border-radius: 4px;
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+    font-weight: 650;
+}
+
+.finish-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.finish-block {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #e0b080;
+}

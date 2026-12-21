@@ -20,6 +20,7 @@ public sealed class StorySheetTests
         Assert.Equal("scenario_king-of-all-londinium", sheet.ScenarioId);
         Assert.Equal("The King of All Londinium", sheet.Name);
         Assert.Equal("The first player to complete Goal 3 wins.", sheet.WinText);
+        Assert.Null(sheet.TravelPayFinish);
         Assert.True(sheet.NumberedGoalsInOrder);
         Assert.True(sheet.UsesGoalTokens);
         Assert.Equal(TokenArtUrls.Goal, sheet.GoalTokenUrl);
@@ -81,6 +82,11 @@ public sealed class StorySheetTests
         Assert.Equal(2, sheet.Goals[2].GoalTokensNeed);
         Assert.Contains("Ezra", sheet.Goals[2].Lines[0]);
         Assert.Equal("Goal 2: $6,000", sheet.CompactCashHint);
+        Assert.NotNull(sheet.TravelPayFinish);
+        Assert.Equal(3, sheet.TravelPayFinish!.GoalNumber);
+        Assert.Equal("Pay the bank $6,000", sheet.TravelPayFinish.Label);
+        Assert.False(sheet.TravelPayFinish.Enabled);
+        Assert.Contains("Goal 1", sheet.TravelPayFinish.BlockReason);
     }
 
     [Fact]
@@ -159,5 +165,50 @@ public sealed class StorySheetTests
         var wanted = catalog.Get("scenario_wanted-men");
         Assert.Equal(20000, wanted.WinCash);
         Assert.Equal(30000, wanted.WinOptionalCash);
+    }
+
+    [Fact]
+    public void First_Time_session_hook_pays_the_bank_at_Ezra_and_wins()
+    {
+        var session = new HotseatGameSession();
+        session.StartNew("scenario_first-time-in-the-captains-chair");
+        var player = session.Game.CurrentPlayer;
+        player.SectorId = "border-georgia-r1-02";
+        player.Cash = 12000;
+        player.BecomeSolid("contact_harken");
+        player.BecomeSolid("contact_amnon-duul");
+
+        var sheet = StorySheetBuilder.From(session.Game);
+        Assert.True(sheet.Goals[0].Completed);
+        Assert.True(sheet.Goals[1].Completed);
+        Assert.True(sheet.TravelPayFinish!.Enabled);
+
+        var work = WorkChromeBuilder.Build(session.Game);
+        Assert.DoesNotContain(work.Attempts, a => a.Kind == WorkAttemptKind.Goal);
+
+        Assert.True(session.TryFinishTravelPay(out var error), error);
+        Assert.True(session.Game.GameOver);
+        Assert.Equal("p1", session.Game.WinnerId);
+        Assert.Equal(6000, player.Cash);
+        Assert.Contains(3, player.CompletedGoals);
+        Assert.Equal(TurnAction.None, session.Game.LastAction);
+    }
+
+    [Fact]
+    public void First_Time_finish_stays_illegal_until_Ezra_tokens_and_cash()
+    {
+        var session = new HotseatGameSession();
+        session.StartNew("scenario_first-time-in-the-captains-chair");
+        Assert.False(session.TryFinishTravelPay(out var startErr));
+        Assert.Contains("Goal 1", startErr);
+
+        var player = session.Game.CurrentPlayer;
+        player.BecomeSolid("contact_harken");
+        player.BecomeSolid("contact_amnon-duul");
+        player.Cash = 12000;
+        WinCheck.Refresh(session.Game);
+        Assert.False(session.TryFinishTravelPay(out var locErr));
+        Assert.Contains("Ezra", locErr);
+        Assert.False(session.Game.GameOver);
     }
 }
