@@ -78,6 +78,80 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void First_time_travel_pay_claims_prior_goals_then_pays_without_a_work_action()
+        {
+            // First Time Goal 3: travel to Ezra with two Goal Tokens and pay the bank $6000.
+            // FAQ 4.1 p.7: no Skill Test, so no Work Action.
+            var game = Story("scenario_first-time-in-the-captains-chair", sectorId: Ezra, cash: 12000);
+            var player = game.CurrentPlayer;
+            player.BecomeSolid("a");
+            player.BecomeSolid("b");
+            Assert.True(WinCheck.TryFinishTravelPay(game, "p1", out var error), error);
+            Assert.True(game.GameOver);
+            Assert.Equal(6000, player.Cash);
+            Assert.Contains(1, player.CompletedGoals);
+            Assert.Contains(2, player.CompletedGoals);
+            Assert.Contains(3, player.CompletedGoals);
+        }
+
+        [Fact]
+        public void First_time_cannot_pay_niska_away_from_ezra()
+        {
+            var game = Story("scenario_first-time-in-the-captains-chair", cash: 12000);
+            var player = game.CurrentPlayer;
+            player.BecomeSolid("a");
+            player.BecomeSolid("b");
+            Assert.False(WinCheck.TryFinishTravelPay(game, "p1", out var error));
+            Assert.Contains("Ezra", error);
+            Assert.False(game.GameOver);
+            Assert.Equal(12000, player.Cash);
+        }
+
+        [Fact]
+        public void Jail_break_goal_two_pays_badger_and_clears_warrants()
+        {
+            // Jail Break Goal 2: Solid with Badger, Persephone, pay $5000, clear Warrants.
+            var game = Story("scenario_jail-break", cash: 8000);
+            var player = game.CurrentPlayer;
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 1, out var completeErr), completeErr);
+            player.Warrants = 2;
+            player.BecomeSolid("contact_badger");
+            Assert.True(ScenarioCatalog.LoadDefault().Get("scenario_jail-break").Goal(2)!.ClearsWarrants);
+            Assert.True(WinCheck.TryFinishTravelPay(game, "p1", out var error), error);
+            Assert.Contains(2, player.CompletedGoals);
+            Assert.Equal(3000, player.Cash);
+            Assert.Equal(0, player.Warrants);
+            Assert.False(game.GameOver);
+        }
+
+        [Fact]
+        public void Jail_break_goal_two_requires_solid_with_badger()
+        {
+            var game = Story("scenario_jail-break", cash: 8000);
+            var player = game.CurrentPlayer;
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 1, out var completeErr), completeErr);
+            Assert.False(WinCheck.TryFinishTravelPay(game, "p1", out var error));
+            Assert.Contains("Badger", error);
+            Assert.DoesNotContain(2, player.CompletedGoals);
+        }
+
+        [Fact]
+        public void Jail_break_goal_three_arrives_at_three_hills_with_two_tokens()
+        {
+            var game = Story("scenario_jail-break", sectorId: "border-georgia-r3-07", cash: 3000);
+            var player = game.CurrentPlayer;
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 1, out var g1), g1);
+            player.BecomeSolid("contact_badger");
+            player.SectorId = Persephone;
+            player.Cash = 8000;
+            Assert.True(WinCheck.TryFinishTravelPay(game, "p1", out var payErr), payErr);
+            player.SectorId = "border-georgia-r3-07";
+            Assert.True(WinCheck.TryFinishTravelPay(game, "p1", out var arriveErr), arriveErr);
+            Assert.True(game.GameOver);
+            Assert.Contains(3, player.CompletedGoals);
+        }
+
+        [Fact]
         public void Any_port_wins_at_haven_with_twelve_thousand()
         {
             var game = Story("scenario_any-port-in-a-storm", cash: 12000);

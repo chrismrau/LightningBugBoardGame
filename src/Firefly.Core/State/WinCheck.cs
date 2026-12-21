@@ -175,43 +175,130 @@ namespace Firefly.Core.State
             }
         }
 
-        public static bool TryFinishTravelPay(GameState game, string playerId, out string? error)
+        public static bool IsTravelPayGoal(ScenarioGoal goal)
         {
-            var player = game.GetPlayer(playerId);
+            if (goal == null)
+                return false;
+            return goal.Type == "travelPayAndWin"
+                || goal.Type == "arriveWithGoalTokens"
+                || goal.Type == "dealAndPay";
+        }
+
+        /// <summary>
+        /// Printed travel / pay / arrive Goals have no Skill Test, so FAQ 4.1 p.7
+        /// does not require a Work Action. First Time Goal 3: "The first player who
+        /// travels to Ezra with two Goal Tokens and then pays the bank $6000 wins."
+        /// Jail Break Goal 2 pays Badger; Goal 3 arrives at Three Hills with 2 tokens.
+        /// Numbered Goals complete in order (Director's Cut p.25).
+        /// </summary>
+        public static bool CanFinishTravelPay(
+            GameState game,
+            string playerId,
+            out ScenarioGoal? goal,
+            out string? error)
+        {
+            goal = null;
             error = null;
+            var player = game.GetPlayer(playerId);
+            if (game.GameOver)
+            {
+                error = "The game is already over.";
+                return false;
+            }
+            if (!ReferenceEquals(player, game.CurrentPlayer))
+            {
+                error = $"It is not {player.Name}'s turn.";
+                return false;
+            }
+            if (game.HasPendingEvents)
+            {
+                error = "Finish the pending event before completing this Goal.";
+                return false;
+            }
             if (game.Scenario == null)
             {
                 error = "No Story Card is in play.";
                 return false;
             }
-            ScenarioGoal? goal = null;
+
+            // FAQ 4.1 p.7: non-Skill Goals complete once requirements are met.
+            Refresh(game);
+
+            ScenarioGoal? travelPay = null;
             foreach (var item in game.Scenario.Goals)
             {
-                if (item.Type == "travelPayAndWin" || item.Type == "arriveWithGoalTokens" || item.Type == "dealAndPay")
-                    goal = item;
+                if (!IsTravelPayGoal(item) || player.CompletedGoals.Contains(item.Number))
+                    continue;
+                if (travelPay == null || item.Number < travelPay.Number)
+                    travelPay = item;
             }
-            if (goal == null)
+            if (travelPay == null)
             {
-                error = "This Story Card has no travel/pay Goal.";
+                error = "This Story Card has no travel/pay Goal to finish.";
                 return false;
             }
-            if (!AtLocation(game.Map, player.SectorId, goal.Location))
+            goal = travelPay;
+
+            foreach (var prior in game.Scenario.Goals)
             {
-                error = $"Must be at {goal.Location}.";
+                if (prior.Number >= travelPay.Number)
+                    continue;
+                if (!player.CompletedGoals.Contains(prior.Number))
+                {
+                    error = $"Must complete Goal {prior.Number} before Goal {travelPay.Number}.";
+                    return false;
+                }
+            }
+            if (!MeetsSolidGates(game, player, travelPay, out error))
+                return false;
+            if (!AtLocation(game.Map, player.SectorId, travelPay.Location))
+            {
+                error = $"Must be at {travelPay.Location}.";
                 return false;
             }
-            if (player.GoalTokens < goal.GoalTokens)
+            if (player.GoalTokens < travelPay.GoalTokens)
             {
-                error = $"Need {goal.GoalTokens} Goal token(s).";
+                error = $"Need {travelPay.GoalTokens} Goal token(s).";
                 return false;
             }
-            if (player.Cash < goal.Pay)
+            if (player.Cash < travelPay.Pay)
             {
-                error = $"Need ${goal.Pay}.";
+                error = $"Need ${travelPay.Pay}.";
                 return false;
             }
+            return true;
+        }
+
+        public static bool TryFinishTravelPay(GameState game, string playerId, out string? error)
+        {
+            if (!CanFinishTravelPay(game, playerId, out var goal, out error) || goal == null)
+                return false;
+            var player = game.GetPlayer(playerId);
             player.Cash -= goal.Pay;
+            if (goal.ClearsWarrants)
+                player.Warrants = 0;
             return TryCompleteGoal(game, player, goal.Number, out error);
+        }
+
+        private static bool MeetsSolidGates(
+            GameState game,
+            PlayerState player,
+            ScenarioGoal goal,
+            out string? error)
+        {
+            error = null;
+            foreach (var name in goal.RequiresSolidWith)
+            {
+                if (ActiveAlertRules.CountsAsSolidWith(game, player, name))
+                    continue;
+                if (game.Contacts != null && game.Contacts.TryFindByName(name, out var contact)
+                    && (ActiveAlertRules.CountsAsSolidWith(game, player, contact.Id)
+                        || ActiveAlertRules.CountsAsSolidWith(game, player, contact.Name)))
+                    continue;
+                error = $"Must be Solid with {name}.";
+                return false;
+            }
+            return true;
         }
 
         private static bool AutoMet(GameState game, PlayerState player, ScenarioGoal goal)

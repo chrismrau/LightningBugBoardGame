@@ -31,7 +31,19 @@ public sealed class StorySheetView
     public required IReadOnlyList<StorySpecialRuleView> SpecialRules { get; init; }
     public required IReadOnlyList<StorySeatProgressView> SeatProgress { get; init; }
     public required int CompletedGoalCount { get; init; }
+    /// <summary>
+    /// Printed travel/pay/arrive Goal finish (FAQ 4.1 p.7: no Work Action without a Skill Test).
+    /// Null when the Story has no such open Goal.
+    /// </summary>
+    public StoryTravelPayFinishView? TravelPayFinish { get; init; }
 }
+
+public sealed record StoryTravelPayFinishView(
+    int GoalNumber,
+    string GoalName,
+    string Label,
+    bool Enabled,
+    string? BlockReason);
 
 public sealed record StoryGoalView(
     int Number,
@@ -61,6 +73,10 @@ public static class StorySheetBuilder
         {
             return Empty(player);
         }
+
+        // FAQ 4.1 p.7: non-Skill Goals take a token once requirements are met.
+        WinCheck.Refresh(game);
+        player = game.CurrentPlayer;
 
         var goalsAreSelectable = scenario.Goals.Count == 0 && scenario.SelectableGoals.Count > 0;
         var sourceGoals = scenario.Goals.Count > 0 ? scenario.Goals : scenario.SelectableGoals;
@@ -102,7 +118,8 @@ public static class StorySheetBuilder
             SeatProgress = seats,
             CompletedGoalCount = goalsAreSelectable
                 ? 0
-                : goals.Count(g => g.Completed)
+                : goals.Count(g => g.Completed),
+            TravelPayFinish = TravelPayFinish(game, player, scenario)
         };
     }
 
@@ -185,8 +202,43 @@ public static class StorySheetBuilder
             GoalsAreSelectable = false,
             SpecialRules = Array.Empty<StorySpecialRuleView>(),
             SeatProgress = Array.Empty<StorySeatProgressView>(),
-            CompletedGoalCount = 0
+            CompletedGoalCount = 0,
+            TravelPayFinish = null
         };
+
+    private static StoryTravelPayFinishView? TravelPayFinish(
+        GameState game,
+        PlayerState player,
+        ScenarioCard scenario)
+    {
+        ScenarioGoal? travelPay = null;
+        foreach (var goal in scenario.Goals)
+        {
+            if (!WinCheck.IsTravelPayGoal(goal) || player.CompletedGoals.Contains(goal.Number))
+                continue;
+            if (travelPay == null || goal.Number < travelPay.Number)
+                travelPay = goal;
+        }
+        if (travelPay == null)
+            return null;
+
+        var enabled = WinCheck.CanFinishTravelPay(game, player.Id, out _, out var error);
+        return new StoryTravelPayFinishView(
+            travelPay.Number,
+            travelPay.Name,
+            FinishLabel(travelPay),
+            enabled,
+            enabled ? null : error);
+    }
+
+    private static string FinishLabel(ScenarioGoal goal)
+    {
+        if (goal.Type == "arriveWithGoalTokens")
+            return $"Complete Goal {goal.Number}: {goal.Name}";
+        if (goal.Pay > 0)
+            return $"Pay the bank ${goal.Pay:N0}";
+        return $"Complete Goal {goal.Number}: {goal.Name}";
+    }
 
     private static StoryGoalView ToGoal(PlayerState player, ScenarioGoal goal, bool selectable)
     {

@@ -77,7 +77,8 @@
         <div class="map-host">
             <StorySheet Sheet="_snap.StorySheet"
                         IsOpen="_storySheetOpen"
-                        IsOpenChanged="OnStorySheetOpenChanged" />
+                        IsOpenChanged="OnStorySheetOpenChanged"
+                        FinishTravelPayRequested="OnFinishTravelPay" />
             <ShipSheet Sheet="_snap.ShipSheet"
                        IsOpen="_shipSheetOpen"
                        IsOpenChanged="OnShipSheetOpenChanged"
@@ -912,6 +913,18 @@
     {
         _shipSheetOpen = false;
         _storySheetOpen = true;
+    }
+
+    private void OnFinishTravelPay()
+    {
+        if (Session.TryFinishTravelPay(out var error))
+        {
+            _toast = Session.Game.GameOver
+                ? Session.Game.WinReason ?? "Story Goal complete."
+                : "Story Goal complete.";
+            return;
+        }
+        _toast = error;
     }
 
     private void OnAssignGear(GearAssignRequest request)

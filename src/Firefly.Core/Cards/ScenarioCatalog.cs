@@ -20,6 +20,10 @@ namespace Firefly.Core.Cards
         public string? System { get; }
         public IReadOnlyList<string> Contacts { get; }
         public IReadOnlyList<string> RequiresSolidWith { get; }
+        /// <summary>
+        /// Jail Break Goal 2: "Pay $5000 to clear all your Warrants."
+        /// </summary>
+        public bool ClearsWarrants { get; }
         /// <summary>Printed Misbehave count before Goal instructions (0 = none).</summary>
         public int Misbehave { get; }
         /// <summary>Printed Skill for the Goal Skill Test, when present.</summary>
@@ -49,7 +53,8 @@ namespace Firefly.Core.Cards
             string? success = null,
             IReadOnlyList<ScenarioGoalBand>? bands = null,
             IReadOnlyList<string>? requiresSolidWith = null,
-            ScenarioGoalBoarding? boarding = null)
+            ScenarioGoalBoarding? boarding = null,
+            bool clearsWarrants = false)
         {
             Number = number;
             Name = name;
@@ -63,6 +68,7 @@ namespace Firefly.Core.Cards
             System = system;
             Contacts = contacts ?? Array.Empty<string>();
             RequiresSolidWith = requiresSolidWith ?? Array.Empty<string>();
+            ClearsWarrants = clearsWarrants;
             Misbehave = misbehave;
             Skill = skill;
             Target = target;
@@ -422,7 +428,9 @@ namespace Firefly.Core.Cards
                     g.TryGetProperty("success", out var success) ? success.GetString() : null,
                     bands,
                     requiresSolid,
-                    boarding));
+                    boarding,
+                    g.TryGetProperty("clearsWarrants", out var clear)
+                        && clear.ValueKind == JsonValueKind.True));
             }
 
             return goals;
