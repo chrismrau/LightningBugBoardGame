@@ -126,6 +126,11 @@ namespace Firefly.Core.Actions
                 error = $"It is not {player.Name}'s turn.";
                 return false;
             }
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
 
             // Resume / clear a pending hop choice when present.
             if (game.PendingChoice != null
@@ -236,6 +241,11 @@ namespace Firefly.Core.Actions
             if (!ReferenceEquals(player, game.CurrentPlayer))
             {
                 error = $"It is not {player.Name}'s turn.";
+                return false;
+            }
+            if (game.GameOver)
+            {
+                error = "The game is over.";
                 return false;
             }
 

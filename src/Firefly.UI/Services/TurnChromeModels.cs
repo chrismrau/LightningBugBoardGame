@@ -396,13 +396,14 @@ public static class ActionBarBuilder
                 ActionChromeKind.BetterOffer));
         }
 
-        // EndTurn always allowed with 0/1/2 actions (GF9 BBG p.6 "may take 2 Actions").
-        // Kernel EndTurn clears pending queues; chrome does not invent a second gate.
+        // EndTurn allowed with 0/1/2 actions (GF9 BBG p.6 "may take 2 Actions").
+        // After a printed Story win the game is over — freeze EndTurn too.
+        var gameOver = game.GameOver;
         list.Add(new ActionButtonView(
             "end-turn",
             "End Turn",
-            Enabled: true,
-            DisabledReason: null,
+            Enabled: !gameOver,
+            DisabledReason: gameOver ? "The game is over." : null,
             TurnAction: null,
             ActionChromeKind.EndTurn));
 
@@ -415,6 +416,8 @@ public static class ActionBarBuilder
     /// </summary>
     public static (bool Ok, string Reason) BetterOfferLegality(GameState game)
     {
+        if (game.GameOver)
+            return (false, "The game is over.");
         if (game.HasPendingEvents)
             return (false, "Resolve pending events first.");
 

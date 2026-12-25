@@ -80,6 +80,11 @@ namespace Firefly.Core.Abilities
             out string? error)
         {
             error = null;
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (game.WorkGearLocked)
             {
                 // FAQ 4.1 p.2: "The only time you may not switch Gear is during a Work Action."
@@ -126,6 +131,11 @@ namespace Firefly.Core.Abilities
             out string? error)
         {
             error = null;
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (game.WorkGearLocked)
             {
                 error = "Cannot switch Gear during a Work Action.";

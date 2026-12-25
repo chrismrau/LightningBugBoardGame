@@ -32,6 +32,24 @@ public sealed class TurnChromeTests
     }
 
     [Fact]
+    public void ActionBar_disables_every_button_after_a_Story_win()
+    {
+        var session = new HotseatGameSession();
+        session.StartNew("scenario_first-time-in-the-captains-chair");
+        var player = session.Game.CurrentPlayer;
+        player.SectorId = "border-georgia-r1-02";
+        player.Cash = 12000;
+        player.BecomeSolid("contact_harken");
+        player.BecomeSolid("contact_amnon-duul");
+        Assert.True(session.TryFinishTravelPay(out var error), error);
+
+        var buttons = ActionBarBuilder.Build(session.Game);
+        Assert.All(buttons, b => Assert.False(b.Enabled));
+        Assert.Contains(buttons, b => b.Id == "fly" && b.DisabledReason == "The game is over.");
+        Assert.Contains(buttons, b => b.Kind == ActionChromeKind.EndTurn && !b.Enabled);
+    }
+
+    [Fact]
     public void ActionBar_disables_actions_while_pending_choice()
     {
         var session = new HotseatGameSession();

@@ -23,8 +23,9 @@
     @if (end != null)
     {
         <button type="button"
-                class="action-btn end-turn"
-                title="Allowed with 0, 1, or 2 actions (GF9 may take 2)"
+                class="action-btn end-turn @(end.Enabled ? null : "is-disabled")"
+                disabled="@(!end.Enabled)"
+                title="@(end.DisabledReason ?? "Allowed with 0, 1, or 2 actions (GF9 may take 2)")"
                 @onclick="() => OnClick(end)">
             End Turn
         </button>

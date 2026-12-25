@@ -41,7 +41,7 @@
             <span class="value">@Snapshot.StorySheet.GoalTokens</span>
         </div>
     }
-    @if (!string.IsNullOrWhiteSpace(Snapshot.StorySheet.CompactCashHint))
+    @if (!Snapshot.GameOver && !string.IsNullOrWhiteSpace(Snapshot.StorySheet.CompactCashHint))
     {
         <div class="stat cash-hint">
             <span class="label">Cash to win</span>

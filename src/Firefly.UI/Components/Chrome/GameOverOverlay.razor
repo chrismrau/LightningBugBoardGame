@@ -1,0 +1,25 @@
+@using Firefly.UI.Services
+
+@if (View is not null)
+{
+    <div class="game-over-overlay"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="game-over-title"
+         aria-describedby="game-over-reason">
+        <div class="game-over-panel">
+            <p class="eyebrow">@View.StoryName</p>
+            <h2 id="game-over-title">@View.WinnerName wins the game</h2>
+            <p id="game-over-reason" class="reason">@View.Reason</p>
+            <p class="frozen">Actions are frozen.</p>
+            <button type="button" class="restart-btn" @onclick="OnRestart">Start a new game</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public GameOverView? View { get; set; }
+    [Parameter] public EventCallback RestartRequested { get; set; }
+
+    private Task OnRestart() => RestartRequested.InvokeAsync();
+}
