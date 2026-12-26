@@ -15,8 +15,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void PBH_toggle_wires_BountyDeck_and_MostWanted_face_up()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true);
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.True(session.UseBountyDeck);
         Assert.NotNull(session.Game.BountyDeck);
@@ -31,8 +32,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void Wanted_Men_starts_with_Active_Alliance_Alert()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_wanted-men");
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.NotNull(session.Game.AllianceAlertDeck);
         Assert.NotNull(session.Game.AllianceAlertDeck!.Active);
@@ -47,8 +49,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void Corvette_toggle_places_map_marker()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useOperativesCorvette: true);
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.Equal(
             GameSetup.OperativeCorvetteStartSectorId,
@@ -62,8 +65,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void BlueSun_enables_Alert_Tokens_and_permanent_Reaver_chits()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBlueSun: true);
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.True(session.Game.UseAlertTokens);
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
@@ -74,8 +78,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void Work_chrome_lists_bounty_deliver_when_bound_at_dropoff()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, seatCount: 1);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var game = session.Game;
         var player = game.CurrentPlayer;
 
@@ -106,8 +111,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void PendingHost_shows_Corvette_encounter_options()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useOperativesCorvette: true);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var game = session.Game;
         var player = game.CurrentPlayer;
         player.Warrants = 1; // Outlaw
@@ -127,8 +133,9 @@ public sealed class ExpansionChromeTests
     [Fact]
     public void Snapshot_includes_ExpansionChrome_when_PBH_on()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, useOperativesCorvette: true);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.True(snap.Expansions.BountyDeckInPlay);
         Assert.True(snap.Expansions.CorvetteInPlay);

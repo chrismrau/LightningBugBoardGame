@@ -13,7 +13,7 @@ public sealed class ShipSheetTests
     public void Session_can_assign_onboard_gear_to_crew()
     {
         // FAQ 4.1 p.2: carried Gear Skill Points count; Onboard Gear does not.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         player.Gear.Add("gear_kaylees-reprogrammer");
         Assert.Equal(0, player.TechBonus);
@@ -27,7 +27,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void Smoke_setup_sheet_shows_Serenity_hold_crew_cash()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         var sheet = ShipSheetBuilder.From(session.Game, player);
 
@@ -77,7 +77,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void HoldPacker_fuel_only_stash_fills_before_general()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         player.FuelStash = 6;
         player.Fuel = 4;
@@ -96,7 +96,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void HoldPacker_matches_HoldSpace_used_count()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         player.Fuel = 3;
         player.Parts = 1;
@@ -117,7 +117,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void PlayViewSnapshot_includes_ship_sheet()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.Equal("Serenity", snap.ShipSheet.ShipName);
         Assert.Equal(snap.Cash, snap.ShipSheet.Cash);
@@ -127,7 +127,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void Disgruntled_leader_is_visible_on_sheet()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var leader = session.Game.CurrentPlayer.Roster.Leader!;
         leader.Disgruntled = true;
 
@@ -140,7 +140,7 @@ public sealed class ShipSheetTests
     public void Wanted_crew_and_leader_show_wanted_token_from_kernel_flag()
     {
         // C&P Wanted Crew Tokens (DC p.49): token on Wanted crew. Sheet reads kernel Wanted.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var game = session.Game;
         var player = game.CurrentPlayer;
         Assert.True(player.Roster.TryHire(game.Crew!.Get("crew_kaylee"), out _));
@@ -171,7 +171,7 @@ public sealed class ShipSheetTests
     [Fact]
     public void Unwanted_crew_has_no_wanted_token_url()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var game = session.Game;
         Assert.True(game.CurrentPlayer.Roster.TryHire(game.Crew!.Get("crew_kaylee"), out _));
 
@@ -186,8 +186,9 @@ public sealed class ShipSheetTests
     public void Bound_bounties_expose_one_CardFace_per_unique_bounty_no_count_fields()
     {
         // Prefs Bound presentation: CardFace / Crew portrait; no ×N badge (PBH Bound by Law).
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, seatCount: 1);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var game = session.Game;
         var player = game.CurrentPlayer;
 

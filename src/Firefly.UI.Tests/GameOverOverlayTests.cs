@@ -18,7 +18,7 @@ public sealed class GameOverOverlayTests
     [Fact]
     public void Snapshot_has_no_overlay_before_a_win()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
 
         Assert.False(snap.GameOver);
@@ -30,8 +30,9 @@ public sealed class GameOverOverlayTests
     [Fact]
     public void First_Time_pay_at_Ezra_shows_winner_and_reason_and_freezes_actions()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.SectorId = Ezra;
         player.Cash = 12000;
@@ -70,7 +71,7 @@ public sealed class GameOverOverlayTests
     [Fact]
     public void King_goal_three_overlay_uses_kernel_win_reason()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         Assert.True(WinCheck.TryCompleteGoal(session.Game, player, 1, out var g1), g1);
         Assert.True(WinCheck.TryCompleteGoal(session.Game, player, 2, out var g2), g2);
@@ -91,8 +92,9 @@ public sealed class GameOverOverlayTests
     [Fact]
     public void Restart_clears_the_overlay()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.SectorId = Ezra;
         player.Cash = 12000;
@@ -101,6 +103,7 @@ public sealed class GameOverOverlayTests
         Assert.True(session.TryFinishTravelPay(out var error), error);
 
         session.StartNew("scenario_king-of-all-londinium");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.False(snap.GameOver);
         Assert.Null(snap.GameOverOverlay);

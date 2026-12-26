@@ -39,6 +39,7 @@ public sealed class PlayViewSnapshot
     public required StorySheetView StorySheet { get; init; }
     public required bool GameOver { get; init; }
     public GameOverView? GameOverOverlay { get; init; }
+    public StartingJobsDiscardView? StartingJobsDiscard { get; init; }
 
     public static PlayViewSnapshot From(IGameSession session, SectorMap map)
     {
@@ -178,7 +179,8 @@ public sealed class PlayViewSnapshot
             Expansions = ExpansionChromeBuilder.From(game),
             StorySheet = StorySheetBuilder.From(game),
             GameOver = game.GameOver,
-            GameOverOverlay = GameOverBuilder.From(game)
+            GameOverOverlay = GameOverBuilder.From(game),
+            StartingJobsDiscard = StartingJobsDiscardBuilder.From(game)
         };
     }
 

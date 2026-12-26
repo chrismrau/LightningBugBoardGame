@@ -131,7 +131,7 @@ public sealed class NavThinHookChoiceUiTests
 
     private static HotseatGameSession SeedNavOnPelorum(string navCardId)
     {
-        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(6, 6, 6, 6, 6, 6, 6, 6));
+        var session = StartingJobsTestHelper.Ready(ScriptedRng.FromDieFaces(6, 6, 6, 6, 6, 6, 6, 6));
         var game = session.Game;
         game.CurrentPlayer.SectorId = Pelorum;
         game.PendingNavDraws.Clear();

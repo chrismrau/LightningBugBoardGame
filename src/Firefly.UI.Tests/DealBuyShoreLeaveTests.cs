@@ -15,7 +15,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void ShoreLeave_consumes_Buy_and_clears_Disgruntled()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         Assert.Equal(Persephone, player.SectorId);
         Assert.NotNull(player.Roster.Leader);
@@ -35,7 +35,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Buy_fuel_at_Persephone_via_session()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         var fuelBefore = player.Fuel;
         var cashBefore = player.Cash;
@@ -53,7 +53,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Buy_chrome_lists_discard_for_Consider_at_Persephone()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = EconomyChromeBuilder.BuildBuy(session.Game);
         Assert.True(view.AtSupplyPlanet);
         Assert.Equal("Persephone", view.Planet);
@@ -68,7 +68,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Buy_consider_staging_draw_and_buy_from_discard()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.SupplyDecks!.TryGet("Persephone", out var market));
         var discardId = market.Discard[0].Id;
         var deckBefore = market.Deck.Count;
@@ -90,7 +90,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Buy_consider_cancel_puts_draws_in_discard_not_deck()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.SupplyDecks!.TryGet("Persephone", out var market));
         var deckBefore = market.Deck.Count;
         var discardBefore = market.Discard.Count;
@@ -110,7 +110,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Deal_partial_consider_from_Badger_discard_keeps_one()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         // Seed a discard card if Priming/start deal left the pile empty.
         if (deck.DiscardCount == 0)
@@ -137,7 +137,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Deal_consider_staging_free_mix_then_keep_one()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.Game.CurrentPlayer.JobHand.Clear();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         if (deck.DiscardCount == 0)
@@ -171,7 +171,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Deal_consider_cancel_puts_draws_in_discard_not_deck()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         var drawBefore = deck.DrawCount;
         var discardBefore = deck.DiscardCount;
@@ -191,7 +191,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void Deal_chrome_prefers_local_Badger_at_Persephone()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = EconomyChromeBuilder.BuildDeal(session.Game, null);
         Assert.Equal("Badger", view.SelectedContact);
         Assert.Contains(view.Contacts, c => c.Name == "Badger" && c.AtLocation && c.Reachable);
@@ -203,7 +203,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void ShoreLeave_legality_requires_planet()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         // Mosey into empty space if possible; otherwise assert planet gate via builder on a known empty sector.
         session.Game.CurrentPlayer.SectorId = "alliance-white-sun-r2-01";
         var (ok, reason) = EconomyChromeBuilder.ShoreLeaveLegality(session.Game);
@@ -217,7 +217,7 @@ public sealed class DealBuyShoreLeaveTests
     [Fact]
     public void ContactDeck_RestoreToTop_preserves_order_for_restage()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         var drawn = deck.DrawConsider(3);
         Assert.Equal(3, drawn.Count);

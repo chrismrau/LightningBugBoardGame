@@ -29,6 +29,10 @@ namespace Firefly.Core.State
         public int JobHandLimit { get; set; }
         public int ActiveJobLimit { get; set; }
         public IList<string> JobHand { get; }
+        /// <summary>
+        /// True after this seat has chosen which starting Jobs to keep (Set Up step 6).
+        /// </summary>
+        public bool StartingJobsDiscarded { get; set; }
         public IList<ActiveJob> ActiveJobs { get; }
         public ISet<string> SolidWith { get; }
         public DealModifiers Deal { get; }

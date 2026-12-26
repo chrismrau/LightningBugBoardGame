@@ -98,7 +98,7 @@ public sealed class NavSkillTestUxTests
     public void Evade_map_chrome_still_hides_PendingHost_but_keeps_LastSkill_strip_data()
     {
         // Regression: Slice B Evade hide must stay; LastSkill may still ride on the view for the strip.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TrySeedPendingChoice(
             new PendingChoice(
                 session.Game.CurrentPlayer.Id,
@@ -149,7 +149,7 @@ public sealed class NavSkillTestUxTests
     public void FullBurn_hop_skill_shows_roll_then_confirms_before_FullStop()
     {
         const string pelorum = "alliance-lux-r1-02";
-        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1, 1));
+        var session = StartingJobsTestHelper.Ready(ScriptedRng.FromDieFaces(1, 1));
         session.Game.CurrentPlayer.TechBonus = 1;
         session.Game.Decks!.Alliance.PlaceOnTop(
             session.Game.Decks.Catalog.Get("nav_minor-technical-difficulty"));
@@ -183,7 +183,7 @@ public sealed class NavSkillTestUxTests
     private static HotseatGameSession SeedKayleeTechRerollPending()
     {
         // Scripted faces so Kaylee's Tech re-roll suspends with a known first roll.
-        var session = new HotseatGameSession(ScriptedRng.FromDieFaces(1));
+        var session = StartingJobsTestHelper.Ready(ScriptedRng.FromDieFaces(1));
         var game = session.Game;
         var crew = CrewCatalog.LoadDefault();
         Assert.True(game.CurrentPlayer.Roster.TryHire(crew.Get("crew_kaylee"), out _));

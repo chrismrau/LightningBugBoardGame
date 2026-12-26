@@ -66,6 +66,12 @@ namespace Firefly.Core.State
         public IRng? Rng { get; set; }
         public bool DealStartingJobs { get; set; } = true;
         /// <summary>
+        /// When true, deal Starting Jobs and suspend until each player discards down to
+        /// Max Hand (Standard Game Set Up step 6). Kernel tests leave this false and
+        /// auto-keep down to the hand limit.
+        /// </summary>
+        public bool InteractiveStartingJobDiscard { get; set; }
+        /// <summary>
         /// Override Priming the Pump reveal count. Null uses the Setup card
         /// (<c>primeSupplyReveal</c>, default 3; The Blitz Double Dip uses 6).
         /// </summary>
@@ -305,16 +311,69 @@ namespace Firefly.Core.State
             if (setup.StripMineOneSupplyDeck)
                 ApplyStripMining(game, options);
 
-            if (options.DealStartingJobs)
-                DealStartingJobs(game);
+            var primeCount = options.PrimeSupplyReveal ?? setup.PrimeSupplyReveal;
 
+            if (options.DealStartingJobs)
+            {
+                StartingJobsRules.Deal(game);
+                if (options.InteractiveStartingJobDiscard)
+                {
+                    // Standard Game Set Up: Starting Jobs (step 6) then Priming the Pump (step 7).
+                    game.DeferredSetup = new DeferredSetupFinish(primeCount, options.HavenChoices);
+                    if (StartingJobsRules.TrySuspendNextDiscard(game, out var discardError))
+                        return game;
+                    if (!string.IsNullOrEmpty(discardError) && game.PendingChoice != null)
+                        throw new InvalidOperationException(discardError);
+                    game.DeferredSetup = null;
+                }
+                else
+                {
+                    StartingJobsRules.AutoDiscardDownToLimit(game);
+                }
+            }
+
+            FinishSetupAfterJobs(game, seats, options, primeCount);
+            return game;
+        }
+
+        /// <summary>
+        /// Priming the Pump, Game Length Tokens, and Story setup. Called from Create
+        /// or after the last seat finishes starting Job discard.
+        /// </summary>
+        internal static void FinishDeferredSetup(GameState game)
+        {
+            var deferred = game.DeferredSetup;
+            if (deferred == null)
+                return;
+            game.DeferredSetup = null;
+
+            var seats = new List<PlayerSeat>();
+            foreach (var player in game.Players)
+            {
+                seats.Add(new PlayerSeat(
+                    player.Id,
+                    player.Name,
+                    player.SectorId,
+                    player.ShipId,
+                    player.LeaderId));
+            }
+
+            var options = new GameSetupOptions { HavenChoices = deferred.HavenChoices };
+            FinishSetupAfterJobs(game, seats, options, deferred.PrimeSupplyReveal);
+        }
+
+        private static void FinishSetupAfterJobs(
+            GameState game,
+            IReadOnlyList<PlayerSeat> seats,
+            GameSetupOptions options,
+            int primeCount)
+        {
             // GF9 / Director's Cut Priming the Pump: reveal top N into each Supply discard.
             // SetupCards.json Blitz: "Reveal the top 6 cards of each Supply deck. Place the
             // revealed cards in their discard piles." No persistent FaceUp shop row.
-            var primeCount = options.PrimeSupplyReveal ?? setup.PrimeSupplyReveal;
             PrimeSupplyDecks(game.SupplyDecks, primeCount);
 
-            if (setup.GameLengthTokenCount is int tokenCount)
+            if (game.Setup?.GameLengthTokenCount is int tokenCount)
             {
                 // SetupCards.json Time's Not: pile of Disgruntled Tokens as Game Length Tokens,
                 // held by the player taking the first turn.
@@ -325,8 +384,6 @@ namespace Firefly.Core.State
 
             // Scenario setup (Any Port chooseHavens / warrants / Alliance Alert Tokens).
             ApplyScenarioSetup(game, seats, options);
-
-            return game;
         }
 
         /// <summary>
@@ -885,35 +942,6 @@ namespace Firefly.Core.State
             }
         }
 
-        private static void DealStartingJobs(GameState game)
-        {
-            if (game.ContactDecks == null || game.Jobs == null)
-                return;
-
-            var contacts = StandardStartingContacts;
-            foreach (var player in game.Players)
-            {
-                foreach (var name in contacts)
-                {
-                    if (!game.ContactDecks.TryGet(name, out var deck))
-                        continue;
-                    var drawn = deck.DrawConsider(1);
-                    if (drawn.Count == 0)
-                        continue;
-                    player.JobHand.Add(drawn[0].Id);
-                }
-
-                while (player.JobHand.Count > player.JobHandLimit)
-                {
-                    var last = player.JobHand[player.JobHand.Count - 1];
-                    player.JobHand.RemoveAt(player.JobHand.Count - 1);
-                    if (game.Jobs.TryGet(last, out var job) &&
-                        game.ContactDecks.TryGet(job.ContactName, out var deck))
-                    {
-                        deck.MoveToDiscard(job);
-                    }
-                }
-            }
-        }
+        // Starting Jobs deal / discard lives on StartingJobsRules.
     }
 }

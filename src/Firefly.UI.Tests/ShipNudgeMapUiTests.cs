@@ -63,8 +63,9 @@ public sealed class ShipNudgeMapUiTests
 
     private static HotseatGameSession SeedShipNudgePending()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         session.Game.PendingNavDraws.Clear();
         session.Game.PendingNavDraws.Add(new PendingNavDraw(Persephone, NavRegion.Alliance));
         session.Game.Decks!.Alliance.PlaceOnTop(

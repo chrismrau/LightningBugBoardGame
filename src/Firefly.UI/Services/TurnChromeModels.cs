@@ -131,6 +131,33 @@ public static class PendingHostBuilder
         }
 
         PendingChoiceView? choice = null;
+        // Starting Jobs discard is owned by StartingJobsChrome (card faces + keep).
+        var startingJobsDiscard = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.StartingJobDiscard,
+                StringComparison.Ordinal);
+
+        if (startingJobsDiscard
+            && game.PendingAlertSectors.Count == 0
+            && !game.PendingEncounter.HasValue
+            && !hasNavPending
+            && game.PendingMisbehave == null
+            && game.PendingGoalWork == null)
+        {
+            return new PendingHostView(
+                false,
+                "",
+                "",
+                PendingQueueKind.None,
+                null,
+                navView,
+                misbehaveView,
+                encounterView,
+                alertTokensView,
+                lastSkill);
+        }
+
         if (game.PendingChoice != null && !FlyLegalBuilder.IsMapChromeSectorPickPending(game))
         {
             var pc = game.PendingChoice;
@@ -399,11 +426,20 @@ public static class ActionBarBuilder
         // EndTurn allowed with 0/1/2 actions (GF9 BBG p.6 "may take 2 Actions").
         // After a printed Story win the game is over — freeze EndTurn too.
         var gameOver = game.GameOver;
+        var startingJobs = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.StartingJobDiscard,
+                StringComparison.Ordinal);
         list.Add(new ActionButtonView(
             "end-turn",
             "End Turn",
-            Enabled: !gameOver,
-            DisabledReason: gameOver ? "The game is over." : null,
+            Enabled: !gameOver && !startingJobs,
+            DisabledReason: gameOver
+                ? "The game is over."
+                : startingJobs
+                    ? "Discard starting Jobs before the first turn."
+                    : null,
             TurnAction: null,
             ActionChromeKind.EndTurn));
 

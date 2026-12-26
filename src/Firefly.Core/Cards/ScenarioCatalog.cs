@@ -141,6 +141,11 @@ namespace Firefly.Core.Cards
         /// Patience's War: Warrants from Goals do not drop Solid with Patience / Mr. Universe.
         /// </summary>
         public bool GoalWarrantsPreserveSolidPatienceAndMrUniverse { get; }
+        /// <summary>
+        /// Story Card startingJobs override. Null when the Story uses the Set Up deal.
+        /// Story Cards take precedence over Set Up Cards.
+        /// </summary>
+        public StartingJobsPlan? StartingJobs { get; }
 
         public ScenarioCard(
             string id,
@@ -164,7 +169,8 @@ namespace Firefly.Core.Cards
             bool goalWarrantsPreserveSolidPatienceAndMrUniverse = false,
             IReadOnlyList<ScenarioGoal>? selectableGoals = null,
             IReadOnlyList<ScenarioSpecialRule>? specialRules = null,
-            int winOptionalCash = 0)
+            int winOptionalCash = 0,
+            StartingJobsPlan? startingJobs = null)
         {
             Id = id;
             Name = name;
@@ -188,6 +194,7 @@ namespace Firefly.Core.Cards
             FriendsInLowPlaces = friendsInLowPlaces;
             GoalWorkRequiresSolidPatienceAndMrUniverse = goalWorkRequiresSolidPatienceAndMrUniverse;
             GoalWarrantsPreserveSolidPatienceAndMrUniverse = goalWarrantsPreserveSolidPatienceAndMrUniverse;
+            StartingJobs = startingJobs;
         }
 
         public ScenarioGoal? Goal(int number)
@@ -261,8 +268,10 @@ namespace Firefly.Core.Cards
                 var startingWarrants = 0;
                 ChooseHavensSetup? chooseHavens = null;
                 var alertTokensOnNonHaven = false;
+                StartingJobsPlan? startingJobs = null;
                 if (card.TryGetProperty("setup", out var setupEl))
                 {
+                    startingJobs = StartingJobsPlan.Parse(setupEl);
                     if (setupEl.TryGetProperty("startingAlertCard", out var alertEl)
                         && alertEl.ValueKind == JsonValueKind.True)
                         startingAlert = true;
@@ -344,7 +353,8 @@ namespace Firefly.Core.Cards
                     goalWarrantPreserve,
                     selectableGoals,
                     specialRules,
-                    winOptionalCash));
+                    winOptionalCash,
+                    startingJobs));
             }
             return new ScenarioCatalog(list);
         }

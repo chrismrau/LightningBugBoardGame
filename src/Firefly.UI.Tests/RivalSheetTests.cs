@@ -12,7 +12,7 @@ public sealed class RivalSheetTests
     [Fact]
     public void One_player_smoke_has_empty_rival_list()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
 
         Assert.Equal(1, snap.SeatCount);
@@ -24,8 +24,9 @@ public sealed class RivalSheetTests
     [Fact]
     public void Two_player_smoke_exposes_rival_without_job_hand()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.Equal(2, session.SeatCount);
         Assert.Equal(2, session.Game.Players.Count);
@@ -57,8 +58,9 @@ public sealed class RivalSheetTests
     [Fact]
     public void Rival_sheet_shows_active_jobs_not_hand()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var rival = session.Game.Players.First(p => p.Id == "p2");
 
         Assert.True(rival.JobHand.Count >= 1);
@@ -80,8 +82,9 @@ public sealed class RivalSheetTests
     [Fact]
     public void FromRival_never_copies_job_hand_ids()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var rival = session.Game.GetPlayer("p2");
         var handIds = rival.JobHand.ToList();
         Assert.NotEmpty(handIds);
@@ -94,8 +97,9 @@ public sealed class RivalSheetTests
     [Fact]
     public void EndTurn_swaps_own_and_rival_privacy()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
 
         var before = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.Equal("p1", before.SeatId);
@@ -118,8 +122,9 @@ public sealed class RivalSheetTests
     public void Rival_sheet_shows_Wanted_token_on_wanted_crew()
     {
         // Wanted is table-visible crew state. Rival peeks reuse ShipSheet with Job hand off.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var rival = session.Game.GetPlayer("p2");
         Assert.True(rival.Roster.TryHire(session.Game.Crew!.Get("crew_jayne"), out _));
         Assert.True(rival.Roster.TryHire(session.Game.Crew.Get("crew_kaylee"), out _));
@@ -147,8 +152,9 @@ public sealed class RivalSheetTests
     public void Rival_sheet_shows_Bound_CardFace_publicly()
     {
         // Bound is table-visible (FAQ 4.1 p.14 / prefs) — rival peeks get CardFace, not Job hand.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var rival = session.Game.GetPlayer("p2");
 
         // Seed Bound directly — table-visible Bound is independent of Job hand privacy.

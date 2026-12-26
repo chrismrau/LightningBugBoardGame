@@ -117,6 +117,7 @@
                BetterOfferRequested="OnBetterOffer" />
 
     <CardInspectOverlay Face="_inspectedCard" Closed="OnCardInspectClosed" />
+    <StartingJobsChrome View="_snap.StartingJobsDiscard" ConfirmRequested="OnStartingJobsConfirmed" />
     <GameOverOverlay View="_snap.GameOverOverlay" RestartRequested="OnGameOverRestart" />
 
     @if (!string.IsNullOrEmpty(_toast))
@@ -918,6 +919,9 @@
         _pendingHost?.SetError(error);
         _toast = error;
     }
+
+    private void OnStartingJobsConfirmed(ChoiceSubmission submission) =>
+        OnChoiceSubmitted(submission);
 
     private void OnGameOverRestart() =>
         OnRestart((_snap.ScenarioCardId, _snap.UseBlueSun, _snap.UseBountyDeck, _snap.UseOperativesCorvette, _snap.SeatCount));

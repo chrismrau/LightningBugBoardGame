@@ -30,7 +30,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_crew_exposes_skills_keywords_cost_description()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var leader = session.Game.CurrentPlayer.Roster.Members[0];
         var face = CardFaceBuilder.FromCrew(session.Game, leader.Id);
 
@@ -50,7 +50,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_supply_gear_includes_description_and_cost()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var gearId = session.Game.Gear!.Items.Keys.First();
         var face = CardFaceBuilder.FromSupply(session.Game, gearId)
             ?? CardFaceBuilder.FromGear(session.Game, gearId);
@@ -65,7 +65,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_job_shows_legal_route_and_pay()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var jobId = session.Game.CurrentPlayer.JobHand[0];
         var face = CardFaceBuilder.FromJob(session.Game, jobId);
 
@@ -79,7 +79,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_alert_is_text_only_with_alliance_emblem()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         // Smoke seat may not wire alert deck; load catalog directly via game after ensuring path.
         Assert.NotNull(session.Game.AllianceAlerts);
         var alert = session.Game.AllianceAlerts!.Cards.Values.First();
@@ -95,7 +95,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_bounty_reuses_crew_portrait_when_named()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         if (session.Game.Bounties == null)
             return;
 
@@ -117,7 +117,7 @@ public sealed class CardFaceTests
     [Fact]
     public void CardFaceBuilder_TryBuildFromContext_parses_nav_and_bounty_tokens()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.NotNull(session.Game.Decks);
         var navId = session.Game.Decks!.Catalog.Cards.Keys.First();
         var navFace = CardFaceBuilder.TryBuildFromContext(
@@ -140,7 +140,7 @@ public sealed class CardFaceTests
     [Fact]
     public void Discard_supply_cards_resolve_via_CardFaceBuilder()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var discards = DiscardBrowserBuilder.From(session.Game);
         var card = discards.SupplyPiles.SelectMany(p => p.Cards).First();
         var face = CardFaceBuilder.FromSupply(session.Game, card.Id)
@@ -152,7 +152,7 @@ public sealed class CardFaceTests
     [Fact]
     public void PendingHost_Nav_attaches_CardFace_when_face_up()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         // Persephone → Pelorum is a legal Full Burn in the smoke seat (FlyNavLoopTests).
         const string pelorum = "alliance-lux-r1-02";
         Assert.True(session.TryFullBurnTo(pelorum, out var burnError), burnError);
@@ -174,7 +174,7 @@ public sealed class CardFaceTests
         // Same Crime @ Santo seed as WorkMisbehaveTests.
         const string santo = "alliance-qin-shi-huang-r1-01";
         const string crime = "job_badger_badgers-11-casino-caper";
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         player.SectorId = santo;
         player.JobHand.Clear();

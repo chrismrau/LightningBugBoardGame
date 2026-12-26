@@ -17,7 +17,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void Mosey_moves_ship_and_consumes_Fly_action()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.Equal(Persephone, session.Game.CurrentPlayer.SectorId);
         Assert.True(session.Game.CanTakeAction(TurnAction.Fly, out _));
 
@@ -36,7 +36,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void FullBurn_spends_fuel_queues_Nav_and_surfaces_in_PendingHost()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var fuelBefore = session.Game.CurrentPlayer.Fuel;
         Assert.True(fuelBefore >= 1);
 
@@ -60,7 +60,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void Nav_reveal_then_resolve_clears_queue_happy_path()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryFullBurnTo(Pelorum, out var burnError), burnError);
         var queued = session.Game.PendingNavDraws.Count;
         Assert.True(queued >= 1);
@@ -107,7 +107,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void FlyLegalBuilder_mosey_targets_include_adjacent()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var targets = FlyLegalBuilder.MoseyTargets(session.Game, session.Movement);
         Assert.Contains(Pelorum, targets);
     }
@@ -115,7 +115,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void FlyLegalBuilder_full_burn_blocked_without_fuel()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.Game.CurrentPlayer.Fuel = 0;
         // Default Serenity Mark I requires fuel to initiate Full Burn.
         Assert.False(FlyLegalBuilder.CanInitiateFullBurn(session.Game, out var reason));
@@ -125,7 +125,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void ActionBar_blocks_while_Nav_face_up()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryFullBurnTo(Pelorum, out _));
         Assert.True(session.TryDrawNav(out _));
         Assert.NotNull(session.NavFaceUp);
@@ -140,7 +140,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void EndTurn_discards_face_up_Nav_and_clears_pending()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryFullBurnTo(Pelorum, out _));
         Assert.True(session.TryDrawNav(out _));
         Assert.NotNull(session.NavFaceUp);
@@ -154,7 +154,7 @@ public sealed class FlyNavLoopTests
     [Fact]
     public void Seeded_PendingChoice_still_submits_when_no_Nav_face_up()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TrySeedPendingChoice(
             new PendingChoice(
                 session.Game.CurrentPlayer.Id,

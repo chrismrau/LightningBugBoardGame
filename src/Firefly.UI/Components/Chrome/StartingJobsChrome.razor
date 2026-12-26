@@ -1,0 +1,73 @@
+@using Firefly.Core.State
+@using Firefly.UI.Components.Chrome.Cards
+@using Firefly.UI.Services
+
+@if (View is { } view)
+{
+    <div class="starting-jobs-overlay" role="dialog" aria-modal="true" aria-labelledby="starting-jobs-title">
+        <div class="starting-jobs-panel">
+            <p class="eyebrow">Set Up · Starting Jobs</p>
+            <h2 id="starting-jobs-title">@view.PlayerName — choose starting Jobs</h2>
+            <p class="prompt">@view.Prompt</p>
+            <p class="hint">Keeping @_keepIds.Count / @view.HandLimit</p>
+
+            <div class="job-grid">
+                @foreach (var job in view.Jobs)
+                {
+                    var keeping = _keepIds.Contains(job.Id);
+                    <div class="job-slot @(keeping ? "is-keep" : "is-discard")">
+                        <CardFace Face="job.Face" />
+                        <button type="button"
+                                class="keep-btn @(keeping ? "primary" : null)"
+                                disabled="@(!keeping && _keepIds.Count >= view.HandLimit)"
+                                @onclick="() => ToggleKeep(job.Id)">
+                            @(keeping ? "Keeping" : "Keep")
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="actions">
+                <button type="button" class="confirm-btn" @onclick="Confirm">
+                    Confirm starting Jobs
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public StartingJobsDiscardView? View { get; set; }
+    [Parameter] public EventCallback<ChoiceSubmission> ConfirmRequested { get; set; }
+
+    private readonly HashSet<string> _keepIds = new(StringComparer.Ordinal);
+    private string? _boundPlayerId;
+    private string? _boundHandKey;
+
+    protected override void OnParametersSet()
+    {
+        var playerId = View?.PlayerId;
+        var handKey = View == null ? null : string.Join("|", View.Jobs.Select(j => j.Id));
+        if (!string.Equals(playerId, _boundPlayerId, StringComparison.Ordinal)
+            || !string.Equals(handKey, _boundHandKey, StringComparison.Ordinal))
+        {
+            _keepIds.Clear();
+            _boundPlayerId = playerId;
+            _boundHandKey = handKey;
+        }
+    }
+
+    private void ToggleKeep(string jobId)
+    {
+        if (!_keepIds.Add(jobId))
+            _keepIds.Remove(jobId);
+    }
+
+    private Task Confirm()
+    {
+        var keep = View == null
+            ? new List<string>()
+            : View.Jobs.Where(j => _keepIds.Contains(j.Id)).Select(j => j.Id).ToList();
+        return ConfirmRequested.InvokeAsync(new ChoiceSubmission { Values = keep });
+    }
+}

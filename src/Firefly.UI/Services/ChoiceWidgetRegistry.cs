@@ -82,6 +82,7 @@ public static class ChoiceWidgetRegistry
             // Multi value
             [PendingChoiceKinds.WantedRollIgnoreCrew] = ChoiceWidgetMode.MultiValue,
             [PendingChoiceKinds.MisbehaveReorder] = ChoiceWidgetMode.MultiValue,
+            [PendingChoiceKinds.StartingJobDiscard] = ChoiceWidgetMode.MultiValue,
 
             // Structured stubs
             [PendingChoiceKinds.GoodsMix] = ChoiceWidgetMode.GoodsMix,
