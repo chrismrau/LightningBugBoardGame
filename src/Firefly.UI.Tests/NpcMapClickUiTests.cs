@@ -63,7 +63,7 @@ public sealed class NpcMapClickUiTests
     [Fact]
     public void NavChoiceResume_routes_CryBaby_without_FaceUp()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         // Install Cry Baby + put player on Cruiser sector.
         player.ShipUpgrades.Add(CryBabyAction.CardId);
@@ -92,9 +92,10 @@ public sealed class NpcMapClickUiTests
 
     private static HotseatGameSession SeedCruiserPatrolPending()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         // Two seats so PTR is distinct.
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 2);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         session.Game.Tokens = session.Game.Tokens.WithAllianceCruiser(Londinium);
         session.Game.PendingNavDraws.Clear();
         session.Game.PendingNavDraws.Add(new PendingNavDraw(Pelorum, NavRegion.Alliance));

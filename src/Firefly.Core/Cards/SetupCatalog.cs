@@ -65,6 +65,11 @@ namespace Firefly.Core.Cards
         /// </summary>
         public int BuyPartsCost { get; }
 
+        /// <summary>
+        /// Printed Starting Jobs deal. Null means Standard one-from-each core Contacts.
+        /// </summary>
+        public StartingJobsPlan? StartingJobs { get; }
+
         public SetupCard(
             string id,
             string name,
@@ -81,7 +86,8 @@ namespace Firefly.Core.Cards
             bool stripMineOneSupplyDeck = false,
             bool purchaseShipsFromBank = false,
             int buyFuelCost = 100,
-            int buyPartsCost = 300)
+            int buyPartsCost = 300,
+            StartingJobsPlan? startingJobs = null)
         {
             Id = id;
             Name = name;
@@ -99,6 +105,7 @@ namespace Firefly.Core.Cards
             PurchaseShipsFromBank = purchaseShipsFromBank;
             BuyFuelCost = buyFuelCost > 0 ? buyFuelCost : 100;
             BuyPartsCost = buyPartsCost > 0 ? buyPartsCost : 300;
+            StartingJobs = startingJobs;
         }
 
         /// <summary>
@@ -173,7 +180,8 @@ namespace Firefly.Core.Cards
                     stripMine,
                     purchaseShips,
                     buyFuel,
-                    buyParts));
+                    buyParts,
+                    StartingJobsPlan.Parse(card)));
             }
             return new SetupCatalog(list);
         }

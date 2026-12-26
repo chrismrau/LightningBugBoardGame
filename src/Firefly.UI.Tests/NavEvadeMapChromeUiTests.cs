@@ -110,7 +110,7 @@ public sealed class NavEvadeMapChromeUiTests
     [Fact]
     public void FullBurn_hop_still_works_alongside_Evade_detector()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryStartFullBurn(out var error), error);
         Assert.True(FlyLegalBuilder.IsFullBurnHopPending(session.Game));
         Assert.False(FlyLegalBuilder.IsEvadePending(session.Game));
@@ -129,7 +129,7 @@ public sealed class NavEvadeMapChromeUiTests
     [Fact]
     public void Goal_Evade_ContextId_uses_same_map_chrome()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         var legal = FlightEvade.LegalDestinations(session.Game, player);
         Assert.NotEmpty(legal);
@@ -161,8 +161,9 @@ public sealed class NavEvadeMapChromeUiTests
     [Fact]
     public void EDS_Contact_Evade_uses_same_map_chrome()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew(SmokeScenarios.DefaultId, seatCount: 1);
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.SectorId = CutterStart;
         player.Fuel = 2;
@@ -206,7 +207,7 @@ public sealed class NavEvadeMapChromeUiTests
 
     private static HotseatGameSession SeedCustomsInspectionEvade()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         // Place ship on Pelorum so Customs Inspection Evade can reach Persephone.
         session.Game.CurrentPlayer.SectorId = Pelorum;
         session.Game.PendingNavDraws.Clear();

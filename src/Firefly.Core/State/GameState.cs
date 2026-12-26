@@ -149,6 +149,10 @@ namespace Firefly.Core.State
         /// </summary>
         public PendingChoice? PendingChoice { get; private set; }
         /// <summary>
+        /// Priming / Story setup held until every seat finishes starting Job discard.
+        /// </summary>
+        public DeferredSetupFinish? DeferredSetup { get; set; }
+        /// <summary>
         /// FAQ 4.1 p.2: Gear may not be switched during a Work Action.
         /// Set while Work/Misbehave for the current attempt is in flight.
         /// </summary>
@@ -483,6 +487,16 @@ namespace Firefly.Core.State
         {
             if (GameOver)
                 return;
+            // Starting Jobs discard is still Set Up — do not advance the turn.
+            if (DeferredSetup != null
+                || (PendingChoice != null
+                    && string.Equals(
+                        PendingChoice.Kind,
+                        PendingChoiceKinds.StartingJobDiscard,
+                        StringComparison.Ordinal)))
+            {
+                return;
+            }
 
             WinCheck.Refresh(this, WinPhase.EndOfTurn);
             if (GameOver)

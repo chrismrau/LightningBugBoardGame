@@ -273,6 +273,12 @@ namespace Firefly.Core.State
         /// GF9 p.6 / Director's Cut p.14: "Compare your total to the results of the Skill Test."
         /// </summary>
         public const string NavSkillResult = "nav-skill-result";
+        /// <summary>
+        /// Set Up Starting Jobs: keep 0–Max Hand of the dealt Jobs; discard the rest
+        /// (Standard Game Set Up step 6; FAQ 4.1 p.4).
+        /// <see cref="ChoiceSubmission.Values"/> = Job ids to keep (empty = discard all).
+        /// </summary>
+        public const string StartingJobDiscard = "starting-job-discard";
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavSkillResult"/>.</summary>

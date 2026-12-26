@@ -358,7 +358,12 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var kind = _game.PendingChoice?.Kind;
-            if (string.Equals(kind, PendingChoiceKinds.DealSellParts, StringComparison.Ordinal))
+            if (string.Equals(kind, PendingChoiceKinds.StartingJobDiscard, StringComparison.Ordinal))
+            {
+                ok = StartingJobsRules.TryResume(_game, submission, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (string.Equals(kind, PendingChoiceKinds.DealSellParts, StringComparison.Ordinal))
             {
                 // Staged Consider cards are already off the deck — finish via TryDealFromConsidered.
                 if (_dealStaging != null && !string.IsNullOrWhiteSpace(_dealStagingContact))
@@ -1645,7 +1650,8 @@ public sealed class HotseatGameSession : IGameSession
             UseBlueSun = useBlueSun,
             UseBountyDeck = useBountyDeck,
             UseOperativesCorvette = useOperativesCorvette,
-            UsePiratesBountyHunters = useBountyDeck
+            UsePiratesBountyHunters = useBountyDeck,
+            InteractiveStartingJobDiscard = true
         });
     }
 }

@@ -14,7 +14,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void ActionBar_enables_turn_actions_when_legal()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var game = session.Game;
 
         Assert.False(game.HasPendingEvents);
@@ -34,8 +34,9 @@ public sealed class TurnChromeTests
     [Fact]
     public void ActionBar_disables_every_button_after_a_Story_win()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.SectorId = "border-georgia-r1-02";
         player.Cash = 12000;
@@ -52,7 +53,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void ActionBar_disables_actions_while_pending_choice()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TrySeedPendingChoice(
             new PendingChoice(
                 session.Game.CurrentPlayer.Id,
@@ -71,7 +72,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void ActionBar_disables_repeat_action_type_after_consume()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.TryConsumeAction(TurnAction.Buy, out var err), err);
 
         var buttons = ActionBarBuilder.Build(session.Game);
@@ -83,7 +84,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void EndTurn_allowed_with_zero_actions_via_session()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.Equal(0, session.Game.ActionsUsedThisTurn);
         session.EndTurn();
         Assert.Equal(0, session.Game.ActionsUsedThisTurn);
@@ -93,7 +94,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void Seeded_PendingChoice_submit_clears_via_kernel()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var playerId = session.Game.CurrentPlayer.Id;
         Assert.True(session.TrySeedPendingChoice(
             new PendingChoice(
@@ -129,7 +130,7 @@ public sealed class TurnChromeTests
     [Fact]
     public void PendingHost_priority_alerts_before_nav_when_no_choice()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var game = session.Game;
         game.PendingNavDraws.Add(new PendingNavDraw(game.CurrentPlayer.SectorId, NavRegion.Alliance));
         game.PendingAlertSectors.Add(game.CurrentPlayer.SectorId);

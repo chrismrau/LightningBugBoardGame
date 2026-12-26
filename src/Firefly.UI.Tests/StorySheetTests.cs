@@ -14,7 +14,7 @@ public sealed class StorySheetTests
     [Fact]
     public void King_of_All_Londinium_sheet_shows_three_goals_and_tokens()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var sheet = StorySheetBuilder.From(session.Game);
 
         Assert.Equal("scenario_king-of-all-londinium", sheet.ScenarioId);
@@ -52,7 +52,7 @@ public sealed class StorySheetTests
     [Fact]
     public void Completing_a_King_goal_sets_the_flag_and_Goal_Token()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         Assert.True(WinCheck.TryCompleteGoal(session.Game, player, 1, out var error), error);
 
@@ -66,8 +66,9 @@ public sealed class StorySheetTests
     [Fact]
     public void First_Time_sheet_shows_Goal_Tokens_and_cash_hints()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var sheet = StorySheetBuilder.From(session.Game);
 
         Assert.Equal("First Time in the Captain's Chair", sheet.Name);
@@ -92,8 +93,9 @@ public sealed class StorySheetTests
     [Fact]
     public void First_Time_completed_flags_follow_WinCheck_auto_claim()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.BecomeSolid("contact_harken");
         player.BecomeSolid("contact_amnon-duul");
@@ -108,8 +110,9 @@ public sealed class StorySheetTests
     [Fact]
     public void Wanted_Men_shows_cash_to_win_and_no_Goal_Tokens()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_wanted-men");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var sheet = StorySheetBuilder.From(session.Game);
 
         Assert.Equal("Wanted Men", sheet.Name);
@@ -125,8 +128,9 @@ public sealed class StorySheetTests
     [Fact]
     public void Awful_Lonely_shows_printed_selectable_Goals_without_inventing_a_pick()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_awful-lonely-in-the-big-black");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var sheet = StorySheetBuilder.From(session.Game);
 
         Assert.Equal("Awful Lonely in the Big Black", sheet.Name);
@@ -145,7 +149,7 @@ public sealed class StorySheetTests
     [Fact]
     public void Snapshot_includes_Story_sheet_for_smoke_King()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.Equal(session.Game.Scenario!.Name, snap.StorySheet.Name);
         Assert.Equal(3, snap.StorySheet.Goals.Count);
@@ -170,8 +174,9 @@ public sealed class StorySheetTests
     [Fact]
     public void First_Time_session_hook_pays_the_bank_at_Ezra_and_wins()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         var player = session.Game.CurrentPlayer;
         player.SectorId = "border-georgia-r1-02";
         player.Cash = 12000;
@@ -197,8 +202,9 @@ public sealed class StorySheetTests
     [Fact]
     public void First_Time_finish_stays_illegal_until_Ezra_tokens_and_cash()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_first-time-in-the-captains-chair");
+        StartingJobsTestHelper.KeepUpToLimit(session);
         Assert.False(session.TryFinishTravelPay(out var startErr));
         Assert.Contains("Goal 1", startErr);
 

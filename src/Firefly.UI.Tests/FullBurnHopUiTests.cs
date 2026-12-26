@@ -17,7 +17,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void FullBurnHop_spends_fuel_queues_Nav_and_decrements_remaining()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var fuelBefore = session.Game.CurrentPlayer.Fuel;
         var range = session.Game.CurrentPlayer.GetEffectiveDriveRange(session.Game);
 
@@ -35,7 +35,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void FlyLegalBuilder_full_burn_targets_are_adjacent_only()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var targets = FlyLegalBuilder.FullBurnHopTargets(session.Game);
         Assert.Contains(Pelorum, targets);
         // Auto-path destinations beyond one hop must not appear (Deadwood is Rim).
@@ -49,7 +49,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void Early_stop_after_hop_clears_remaining()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryFullBurnHop(Pelorum, out _), "hop");
         session.Game.PendingNavDraws.Clear();
         Assert.True(FlyActionOfferHop(session));
@@ -61,7 +61,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void CanStopFullBurn_false_before_first_hop()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryStartFullBurn(out var error), error);
         Assert.False(FlyLegalBuilder.CanStopFullBurn(session.Game));
         var chrome = FlyLegalBuilder.Build(
@@ -73,7 +73,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void Subsequent_hop_uses_map_chrome_not_PendingHost_id_widgets()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryFullBurnHop(Pelorum, out var hopError), hopError);
         session.Game.PendingNavDraws.Clear();
         Assert.True(FlyActionOfferHop(session));
@@ -116,7 +116,7 @@ public sealed class FullBurnHopUiTests
     {
         // Exact play path: hop 1 → reveal/resolve Keep Flying Nav → hop 2 PendingChoice.
         // Must not route through PendingHost SingleValueWidget sector-id options.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         session.Game.Decks!.Alliance.PlaceOnTop(
             session.Game.Decks.Catalog.Get("nav_the-big-black"));
 
@@ -161,7 +161,7 @@ public sealed class FullBurnHopUiTests
     [Fact]
     public void StartFullBurn_PendingChoice_also_hidden_from_PendingHost()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryStartFullBurn(out var error), error);
         Assert.True(FlyLegalBuilder.IsFullBurnHopPending(session.Game));
 

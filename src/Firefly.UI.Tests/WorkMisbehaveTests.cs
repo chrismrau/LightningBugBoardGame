@@ -19,7 +19,7 @@ public sealed class WorkMisbehaveTests
     [Fact]
     public void MakeWork_at_Persephone_pays_200_and_consumes_Work()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.Equal(Persephone, session.Game.CurrentPlayer.SectorId);
         var cashBefore = session.Game.CurrentPlayer.Cash;
 
@@ -32,7 +32,7 @@ public sealed class WorkMisbehaveTests
     [Fact]
     public void Work_chrome_lists_MakeWork_enabled_at_planetary_sector()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = WorkChromeBuilder.Build(session.Game);
         var make = Assert.Single(view.Attempts, a => a.Kind == WorkAttemptKind.MakeWork);
         Assert.True(make.Enabled);
@@ -145,7 +145,7 @@ public sealed class WorkMisbehaveTests
     public void TrySubmitChoice_routes_MakeWorkFugitive_kind()
     {
         // Without Holder ability, Make-Work does not suspend — seed the choice and resume via session.
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TrySeedPendingChoice(
             new PendingChoice(
                 session.Game.CurrentPlayer.Id,
@@ -167,7 +167,7 @@ public sealed class WorkMisbehaveTests
     [Fact]
     public void Deal_and_Buy_still_work_after_Work_chrome()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.TryBuy(new BuyRequest { Fuel = 1 }, out var buyErr), buyErr);
         session.EndTurn();
         Assert.True(session.TryMakeWork(out var workErr), workErr);
@@ -177,7 +177,7 @@ public sealed class WorkMisbehaveTests
 
     private static HotseatGameSession SeedCrimeAtSanto()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var player = session.Game.CurrentPlayer;
         player.SectorId = Santo;
         player.JobHand.Clear();

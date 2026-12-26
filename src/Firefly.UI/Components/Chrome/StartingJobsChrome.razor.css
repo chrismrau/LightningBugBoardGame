@@ -1,0 +1,98 @@
+.starting-jobs-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.1rem;
+    background: rgba(4, 8, 14, 0.78);
+}
+
+.starting-jobs-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(72rem, 96vw);
+    max-height: 92vh;
+    overflow: hidden;
+    padding: 1.15rem 1.25rem 1.1rem;
+    border-radius: 6px;
+    border: 1px solid rgba(220, 180, 100, 0.4);
+    background: linear-gradient(180deg, rgba(36, 28, 16, 0.98), rgba(12, 14, 20, 0.97));
+    color: #f2e8d4;
+}
+
+.eyebrow {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f0c36a;
+}
+
+h2 {
+    margin: 0 0 0.45rem;
+    font-size: 1.2rem;
+}
+
+.prompt,
+.hint {
+    margin: 0 0 0.55rem;
+    color: #e4d7bc;
+}
+
+.hint {
+    font-size: 0.85rem;
+    color: #c8e6a8;
+}
+
+.job-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.6rem 0 0.9rem;
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+}
+
+.job-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.4rem;
+    border-radius: 4px;
+    border: 1px solid rgba(180, 200, 230, 0.18);
+    background: rgba(8, 12, 18, 0.55);
+}
+
+.job-slot.is-keep {
+    border-color: rgba(160, 210, 130, 0.55);
+}
+
+.keep-btn,
+.confirm-btn {
+    border: 1px solid rgba(220, 180, 100, 0.45);
+    background: rgba(40, 32, 18, 0.95);
+    color: #f2e8d4;
+    padding: 0.35rem 0.7rem;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.keep-btn.primary,
+.confirm-btn {
+    background: rgba(90, 70, 28, 0.95);
+}
+
+.keep-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    padding-top: 0.35rem;
+}

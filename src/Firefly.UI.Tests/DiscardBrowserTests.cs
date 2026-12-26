@@ -12,7 +12,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void Smoke_setup_has_supply_piles_and_empty_contact_discards()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = DiscardBrowserBuilder.From(session.Game);
 
         Assert.NotEmpty(view.SupplyPiles);
@@ -47,7 +47,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void Nav_piles_are_present_and_may_hold_setup_reshuffles()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = DiscardBrowserBuilder.From(session.Game);
 
         Assert.Equal(3, view.NavPiles.Count);
@@ -61,7 +61,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void Contact_discard_jobs_appear_after_MoveToDiscard()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         Assert.True(session.Game.ContactDecks!.TryGet("Badger", out var deck));
         Assert.True(session.Game.Jobs != null);
 
@@ -85,7 +85,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void Supply_card_portrait_urls_match_kind()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var view = DiscardBrowserBuilder.From(session.Game);
         var any = view.SupplyPiles.SelectMany(p => p.Cards).First();
 
@@ -124,7 +124,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void PlayViewSnapshot_includes_discards()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.NotEmpty(snap.Discards.SupplyPiles);
         Assert.NotEmpty(snap.Discards.ContactPiles);
@@ -134,7 +134,7 @@ public sealed class DiscardBrowserTests
     [Fact]
     public void ContactDecks_All_enumerates_deal_decks()
     {
-        var session = new HotseatGameSession();
+        var session = StartingJobsTestHelper.Ready();
         var all = session.Game.ContactDecks!.All;
         Assert.NotEmpty(all);
         Assert.Contains(all, d => ContactNames.EqualsName(d.ContactName, "Badger"));
