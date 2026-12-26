@@ -175,6 +175,12 @@ public interface IGameSession
     /// <summary>Kernel <c>ShoreLeaveAction.TryShoreLeave</c> (consumes Buy action type).</summary>
     bool TryShoreLeave(out string? error);
 
+    /// <summary>
+    /// Morale Booster / Love Bot: spend a Crew Action to remove Disgruntled from one legal crew.
+    /// Null/empty <paramref name="targetCrewId"/> suspends <c>morale-booster-target</c> (FAQ 4.1 p.8 may).
+    /// </summary>
+    bool TryMoraleBooster(string? targetCrewId, out string? error);
+
     /// <summary>Kernel <c>PoachAction.TryPoach</c> — A Better Offer; not a turn action.</summary>
     bool TryPoach(string fromPlayerId, string crewId, out string? error);
 

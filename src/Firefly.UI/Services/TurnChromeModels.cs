@@ -390,6 +390,14 @@ public static class ActionBarBuilder
                 ok = false;
                 error = faceUpBlock;
             }
+            // Crew Action is printed as “use an Action” on Emma/Helen/Lucy and Love Bot.
+            // Hide the button unless that Action can actually clear a Disgruntled crew.
+            if (ok && action == TurnAction.Crew)
+            {
+                var (crewOk, crewReason) = CrewChromeBuilder.Legality(game, navFaceUpBlocking);
+                ok = crewOk;
+                error = crewReason;
+            }
             list.Add(new ActionButtonView(
                 action.ToString().ToLowerInvariant(),
                 action.ToString(),

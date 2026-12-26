@@ -69,6 +69,9 @@
     <BetterOfferChrome Chrome="_betterOfferChrome"
                        CancelRequested="OnEconomyCancel"
                        PoachRequested="OnPoach" />
+    <CrewChrome Chrome="_crewChrome"
+                CancelRequested="OnCrewCancel"
+                ConfirmRequested="OnCrewConfirm" />
     <WorkChrome Chrome="_workChrome"
                 CancelRequested="OnWorkCancel"
                 AttemptRequested="OnWorkAttempt" />
@@ -145,6 +148,7 @@
     private DealChromeView _dealChrome = IdleDealChrome();
     private BuyChromeView _buyChrome = IdleBuyChrome();
     private BetterOfferChromeView _betterOfferChrome = IdleBetterOfferChrome();
+    private CrewChromeView _crewChrome = CrewChromeBuilder.Idle();
     private WorkChromeView _workChrome = IdleWorkChrome();
 
     private bool _boardArt;
@@ -158,6 +162,7 @@
     private bool _mapPickPassThrough;
     private EconomyUiMode _economyMode = EconomyUiMode.None;
     private WorkUiMode _workMode = WorkUiMode.None;
+    private CrewUiMode _crewMode = CrewUiMode.None;
     private string? _dealContact;
     private bool _shipSheetOpen;
     private bool _storySheetOpen;
@@ -293,10 +298,17 @@
             _workMode = WorkUiMode.None;
         }
 
+        if (_crewMode == CrewUiMode.PickTarget
+            && (_snap.HasPendingEvents || !Session.Game.CanTakeAction(TurnAction.Crew, out _)))
+        {
+            _crewMode = CrewUiMode.None;
+        }
+
         if (_snap.GameOver)
         {
             _flyMode = FlyUiMode.None;
             _economyMode = EconomyUiMode.None;
+            _crewMode = CrewUiMode.None;
             _workMode = WorkUiMode.None;
             _dealContact = null;
             _npcMapPick = false;
@@ -308,6 +320,7 @@
 
         RebuildEconomyChrome();
         RebuildWorkChrome();
+        RebuildCrewChrome();
     }
 
     private void RebuildEconomyChrome()
@@ -344,6 +357,14 @@
             _workChrome = WorkChromeBuilder.Build(Session.Game);
         else
             _workChrome = IdleWorkChrome();
+    }
+
+    private void RebuildCrewChrome()
+    {
+        if (_crewMode == CrewUiMode.PickTarget)
+            _crewChrome = CrewChromeBuilder.Build(Session.Game);
+        else
+            _crewChrome = CrewChromeBuilder.Idle();
     }
 
     private void OnSectorSelected(string sectorId)
@@ -475,6 +496,7 @@
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
+        ClearCrewUi();
         Session.EndTurn();
         _toast = null;
     }
@@ -487,6 +509,7 @@
         {
             ClearEconomyUi(cancelConsider: true);
             ClearWorkUi();
+            ClearCrewUi();
             _flyMode = FlyUiMode.PickKind;
             _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
             _toast = null;
@@ -497,6 +520,7 @@
         {
             ClearFlyUi();
             ClearWorkUi();
+            ClearCrewUi();
             _economyMode = EconomyUiMode.DealPick;
             _dealContact = null;
             RebuildEconomyChrome();
@@ -509,6 +533,7 @@
         {
             ClearFlyUi();
             ClearWorkUi();
+            ClearCrewUi();
             _economyMode = EconomyUiMode.BuyPick;
             RebuildEconomyChrome();
             if (_buyChrome.Planet != null)
@@ -521,8 +546,20 @@
         {
             ClearFlyUi();
             ClearEconomyUi(cancelConsider: true);
+            ClearCrewUi();
             _workMode = WorkUiMode.Pick;
             RebuildWorkChrome();
+            _toast = null;
+            return;
+        }
+
+        if (action == TurnAction.Crew)
+        {
+            ClearFlyUi();
+            ClearEconomyUi(cancelConsider: true);
+            ClearWorkUi();
+            _crewMode = CrewUiMode.PickTarget;
+            RebuildCrewChrome();
             _toast = null;
             return;
         }
@@ -591,6 +628,7 @@
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
+        ClearCrewUi();
         if (Session.TryShoreLeave(out var error))
         {
             _toast = "Shore Leave complete (Buy action).";
@@ -606,6 +644,7 @@
             return;
         ClearFlyUi();
         ClearWorkUi();
+        ClearCrewUi();
         _economyMode = EconomyUiMode.BetterOfferPick;
         RebuildEconomyChrome();
         _toast = null;
@@ -907,6 +946,26 @@
         _toast = null;
     }
 
+    private void OnCrewCancel()
+    {
+        ClearCrewUi();
+        _toast = null;
+    }
+
+    private void OnCrewConfirm(string crewId)
+    {
+        if (Session.TryMoraleBooster(crewId, out var error))
+        {
+            var name = Session.Game.CurrentPlayer.Roster.Find(crewId)?.Name ?? crewId;
+            ClearCrewUi();
+            _toast = $"Cleared Disgruntled from {name}.";
+            return;
+        }
+        _toast = error;
+        _pendingHost?.SetError(error);
+        RebuildCrewChrome();
+    }
+
     private void OnChoiceSubmitted(ChoiceSubmission submission)
     {
         if (Session.TrySubmitChoice(submission, out var error))
@@ -931,6 +990,7 @@
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
+        ClearCrewUi();
         _shipSheetOpen = false;
         _storySheetOpen = false;
         _discardOpen = false;
@@ -1110,6 +1170,12 @@
     {
         _workMode = WorkUiMode.None;
         RebuildWorkChrome();
+    }
+
+    private void ClearCrewUi()
+    {
+        _crewMode = CrewUiMode.None;
+        RebuildCrewChrome();
     }
 
     public void Dispose()

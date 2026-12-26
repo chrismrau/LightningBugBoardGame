@@ -60,6 +60,18 @@
                 return "Confirm";
         }
 
+        if (string.Equals(Choice.Kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal)
+            && id.StartsWith("crew_", StringComparison.OrdinalIgnoreCase))
+        {
+            return id["crew_".Length..].Replace('-', ' ').Replace('_', ' ');
+        }
+
+        if (string.Equals(Choice.Kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal)
+            && id.StartsWith("leader_", StringComparison.OrdinalIgnoreCase))
+        {
+            return id["leader_".Length..].Replace('-', ' ').Replace('_', ' ');
+        }
+
         return id.Replace('-', ' ').Replace('_', ' ');
     }
 }
