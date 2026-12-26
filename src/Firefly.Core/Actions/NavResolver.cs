@@ -539,6 +539,11 @@ namespace Firefly.Core.Actions
         {
             resolution = null;
             error = null;
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (FaceUp == null)
             {
                 error = "No Nav card is face up. Draw next first.";

@@ -84,7 +84,7 @@
                        IsOpenChanged="OnShipSheetOpenChanged"
                        ShowJobHand="true"
                        Edge="ShipSheetEdge.Left"
-                       AllowGearAssign="true"
+                       AllowGearAssign="@(!_snap.GameOver)"
                        AssignGearRequested="OnAssignGear"
                        UnassignGearRequested="OnUnassignGear"
                        InspectRequested="OnCardInspect" />
@@ -117,6 +117,7 @@
                BetterOfferRequested="OnBetterOffer" />
 
     <CardInspectOverlay Face="_inspectedCard" Closed="OnCardInspectClosed" />
+    <GameOverOverlay View="_snap.GameOverOverlay" RestartRequested="OnGameOverRestart" />
 
     @if (!string.IsNullOrEmpty(_toast))
     {
@@ -291,6 +292,19 @@
             _workMode = WorkUiMode.None;
         }
 
+        if (_snap.GameOver)
+        {
+            _flyMode = FlyUiMode.None;
+            _economyMode = EconomyUiMode.None;
+            _workMode = WorkUiMode.None;
+            _dealContact = null;
+            _npcMapPick = false;
+            _shipNudgeMapPick = false;
+            _mapPickPassThrough = false;
+            _mapLegalSectorIds = Array.Empty<string>();
+            _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
+        }
+
         RebuildEconomyChrome();
         RebuildWorkChrome();
     }
@@ -333,6 +347,15 @@
 
     private void OnSectorSelected(string sectorId)
     {
+        if (Session.Game.GameOver)
+        {
+            var nextInspect = string.Equals(Session.SelectedSectorId, sectorId, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : sectorId;
+            Session.SelectSector(nextInspect);
+            return;
+        }
+
         if (_shipNudgeMapPick)
         {
             if (!_mapLegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
@@ -446,6 +469,8 @@
 
     private void OnEndTurn()
     {
+        if (Session.Game.GameOver)
+            return;
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
@@ -455,6 +480,8 @@
 
     private void OnTurnAction(TurnAction action)
     {
+        if (Session.Game.GameOver)
+            return;
         if (action == TurnAction.Fly)
         {
             ClearEconomyUi(cancelConsider: true);
@@ -558,6 +585,8 @@
 
     private void OnShoreLeave()
     {
+        if (Session.Game.GameOver)
+            return;
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
         ClearWorkUi();
@@ -572,6 +601,8 @@
 
     private void OnBetterOffer()
     {
+        if (Session.Game.GameOver)
+            return;
         ClearFlyUi();
         ClearWorkUi();
         _economyMode = EconomyUiMode.BetterOfferPick;
@@ -888,6 +919,9 @@
         _toast = error;
     }
 
+    private void OnGameOverRestart() =>
+        OnRestart((_snap.ScenarioCardId, _snap.UseBlueSun, _snap.UseBountyDeck, _snap.UseOperativesCorvette, _snap.SeatCount));
+
     private void OnRestart((string ScenarioId, bool BlueSun, bool Bounty, bool Corvette, int SeatCount) args)
     {
         ClearFlyUi();
@@ -917,6 +951,8 @@
 
     private void OnFinishTravelPay()
     {
+        if (Session.Game.GameOver)
+            return;
         if (Session.TryFinishTravelPay(out var error))
         {
             _toast = Session.Game.GameOver
@@ -929,6 +965,8 @@
 
     private void OnAssignGear(GearAssignRequest request)
     {
+        if (Session.Game.GameOver)
+            return;
         if (!Session.TryAssignGear(request.GearId, request.CrewId, out var error))
             _toast = error;
         else
@@ -937,6 +975,8 @@
 
     private void OnUnassignGear(string gearId)
     {
+        if (Session.Game.GameOver)
+            return;
         if (!Session.TryUnassignGear(gearId, out var error))
             _toast = error;
         else

@@ -201,5 +201,48 @@ namespace Firefly.Core.Tests
             game.CurrentPlayer.GoalTokens = 3;
             Assert.NotNull(WinCheck.Refresh(game));
         }
+
+        [Fact]
+        public void First_time_win_freezes_actions_and_end_turn()
+        {
+            // First Time Goal 3: "The first player who travels to Ezra with two Goal Tokens
+            // and then pays the bank $6000 wins the game."
+            var game = Story("scenario_first-time-in-the-captains-chair", sectorId: Ezra, cash: 12000);
+            var player = game.CurrentPlayer;
+            player.BecomeSolid("a");
+            player.BecomeSolid("b");
+            Assert.True(WinCheck.TryFinishTravelPay(game, "p1", out var error), error);
+            Assert.True(game.GameOver);
+            Assert.Equal("p1", game.WinnerId);
+
+            Assert.False(game.CanTakeAction(TurnAction.Fly, out var flyErr));
+            Assert.Equal("The game is over.", flyErr);
+            Assert.False(game.CanTakeAction(TurnAction.Deal, out _));
+            Assert.False(game.CanTakeAction(TurnAction.Work, out _));
+            Assert.False(game.CanTakeAction(TurnAction.Buy, out _));
+
+            var seat = game.CurrentPlayerIndex;
+            var cash = player.Cash;
+            game.EndTurn();
+            Assert.Equal(seat, game.CurrentPlayerIndex);
+            Assert.Equal("p1", game.WinnerId);
+            Assert.Equal(cash, player.Cash);
+        }
+
+        [Fact]
+        public void King_goal_three_win_freezes_further_play()
+        {
+            // King Goal 3: "The first player to steal the crown wins the game."
+            var game = Story("scenario_king-of-all-londinium");
+            var player = game.CurrentPlayer;
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 1, out var g1), g1);
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 2, out var g2), g2);
+            Assert.True(WinCheck.TryCompleteGoal(game, player, 3, out var g3), g3);
+            Assert.True(game.GameOver);
+            Assert.Equal("p1", game.WinnerId);
+            Assert.Contains("Goal 3", game.WinReason);
+            Assert.False(game.CanTakeAction(TurnAction.Fly, out var err));
+            Assert.Equal("The game is over.", err);
+        }
     }
 }

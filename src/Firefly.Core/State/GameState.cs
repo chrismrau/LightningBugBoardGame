@@ -295,6 +295,11 @@ namespace Firefly.Core.State
                 error = "A pending choice is required.";
                 return false;
             }
+            if (GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (PendingChoice != null)
             {
                 error = "A choice is already pending; only one PendingChoice is allowed at a time.";
@@ -317,6 +322,11 @@ namespace Firefly.Core.State
         {
             resolved = null;
             error = null;
+            if (GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (PendingChoice == null)
             {
                 error = "No choice is pending.";
@@ -387,6 +397,13 @@ namespace Firefly.Core.State
             if (action == TurnAction.None)
             {
                 error = "A real action is required.";
+                return false;
+            }
+            // Printed Story Cards: the first player who meets the win condition
+            // "wins the game" (GF9 Winning p.16; First Time Goal 3; King Goal 3).
+            if (GameOver)
+            {
+                error = "The game is over.";
                 return false;
             }
             if (HasPendingEvents)
@@ -464,7 +481,12 @@ namespace Firefly.Core.State
 
         public void EndTurn()
         {
+            if (GameOver)
+                return;
+
             WinCheck.Refresh(this, WinPhase.EndOfTurn);
+            if (GameOver)
+                return;
             ClearPendingEvents();
             WorkGearLocked = false;
             ActionsUsedThisTurn = 0;

@@ -41,6 +41,11 @@ namespace Firefly.Core.Actions
                 error = $"It is not {player.Name}'s turn.";
                 return false;
             }
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             if (game.HasPendingEvents)
             {
                 error = "Resolve pending Nav cards, encounters, or Misbehave first.";

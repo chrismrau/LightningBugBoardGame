@@ -37,6 +37,8 @@ public sealed class PlayViewSnapshot
     public required int SeatCount { get; init; }
     public required ExpansionChromeView Expansions { get; init; }
     public required StorySheetView StorySheet { get; init; }
+    public required bool GameOver { get; init; }
+    public GameOverView? GameOverOverlay { get; init; }
 
     public static PlayViewSnapshot From(IGameSession session, SectorMap map)
     {
@@ -133,9 +135,12 @@ public sealed class PlayViewSnapshot
 
         var navFaceUp = session.NavFaceUp;
         var lastSkill = SkillCheckView.From(session.LastNavSkillCheck, session.LastNavSkillBandText);
-        var pending = PendingHostBuilder.From(game, navFaceUp, lastSkill);
+        // Printed Story win ends the game — freeze leftover pending chrome.
+        var pending = game.GameOver
+            ? new PendingHostView(false, "", "", PendingQueueKind.None, null)
+            : PendingHostBuilder.From(game, navFaceUp, lastSkill);
         // Face-up Nav is session-owned; treat it like HasPendingEvents for chrome.
-        var hasPending = game.HasPendingEvents || navFaceUp != null;
+        var hasPending = !game.GameOver && (game.HasPendingEvents || navFaceUp != null);
 
         return new PlayViewSnapshot
         {
@@ -171,7 +176,9 @@ public sealed class PlayViewSnapshot
             UseOperativesCorvette = session.UseOperativesCorvette,
             SeatCount = game.Players.Count,
             Expansions = ExpansionChromeBuilder.From(game),
-            StorySheet = StorySheetBuilder.From(game)
+            StorySheet = StorySheetBuilder.From(game),
+            GameOver = game.GameOver,
+            GameOverOverlay = GameOverBuilder.From(game)
         };
     }
 

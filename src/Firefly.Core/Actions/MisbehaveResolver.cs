@@ -1177,6 +1177,11 @@ namespace Firefly.Core.Actions
             IRng? rng = null)
         {
             resolution = null;
+            if (game.GameOver)
+            {
+                error = "The game is over.";
+                return false;
+            }
             var pending = game.PendingMisbehave;
             if (pending == null)
             {

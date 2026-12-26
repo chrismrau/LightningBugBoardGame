@@ -226,6 +226,8 @@ public sealed class HotseatGameSession : IGameSession
         error = null;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!NpcSectorPick.IsActive(_game))
             {
                 error = "No NPC sector destination choice is pending.";
@@ -251,6 +253,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (_game.GameOver)
+                return;
             if (_stagedNpcDestinationSectorId == null)
                 return;
             _stagedNpcDestinationSectorId = null;
@@ -264,6 +268,8 @@ public sealed class HotseatGameSession : IGameSession
         var notify = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!ShipNudgePick.IsActive(_game))
             {
                 error = "No ship-nudge choice is pending.";
@@ -317,6 +323,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (_game.GameOver)
+                return;
             if (_stagedShipNudgeViaSectorId == null)
                 return;
             _stagedShipNudgeViaSectorId = null;
@@ -328,6 +336,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (_game.GameOver)
+                return;
             CancelDealConsiderUnlocked();
             CancelBuyConsiderUnlocked();
             DiscardFaceUpNavIfAny();
@@ -345,6 +355,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             var kind = _game.PendingChoice?.Kind;
             if (string.Equals(kind, PendingChoiceKinds.DealSellParts, StringComparison.Ordinal))
             {
@@ -392,6 +404,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _game.TrySetPendingChoice(choice, out error);
         }
         if (ok)
@@ -404,6 +418,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryMosey(_game, _game.CurrentPlayer.Id, toSectorId, out _, out error);
         }
         if (ok)
@@ -416,6 +432,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryFullBurn(_game, _game.CurrentPlayer.Id, path, out _, out error);
         }
         if (ok)
@@ -428,6 +446,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryFullBurnTo(_game, _game.CurrentPlayer.Id, toSectorId, out _, out error);
         }
         if (ok)
@@ -440,6 +460,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryStartFullBurn(_game, _game.CurrentPlayer.Id, out error);
         }
         if (ok)
@@ -452,6 +474,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryFullBurnHop(_game, _game.CurrentPlayer.Id, toSectorId, out _, out error);
         }
         if (ok)
@@ -464,6 +488,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _fly.TryStopFullBurn(_game, _game.CurrentPlayer.Id, out error);
         }
         if (ok)
@@ -476,6 +502,8 @@ public sealed class HotseatGameSession : IGameSession
         error = null;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             try
             {
                 if (_nav.FaceUp != null)
@@ -506,6 +534,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _nav.TryResolve(_game, optionIndex, out _, out error, _rng);
             // TryResolve returns false when it suspends into PendingChoice; still notify UI.
             suspended = !ok && _game.PendingChoice != null;
@@ -521,6 +551,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             CancelDealConsiderUnlocked();
             ok = _deal.TryDeal(_game, _game.CurrentPlayer.Id, request, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
@@ -534,6 +566,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!TryGetDealContact(contactName, out var contact, out var deck, out var limit, out error))
                 return false;
             EnsureDealStaging(contact.Name);
@@ -563,6 +597,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!TryGetDealContact(contactName, out var contact, out var deck, out var limit, out error))
                 return false;
             EnsureDealStaging(contact.Name);
@@ -588,6 +624,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (_dealStaging == null || string.IsNullOrWhiteSpace(_dealStagingContact))
             {
                 error = "No Deal Consider is staged.";
@@ -626,6 +664,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (_game.GameOver)
+                return;
             CancelDealConsiderUnlocked();
         }
         Changed?.Invoke();
@@ -637,6 +677,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (_dealStaging == null
                 || string.IsNullOrWhiteSpace(_dealStagingContact)
                 || _game.Contacts == null
@@ -685,6 +727,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = GearCarriage.TryAssign(_game, _game.CurrentPlayer, gearId, crewId, out error);
         }
         if (ok)
@@ -697,6 +741,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = GearCarriage.TryUnassign(_game, _game.CurrentPlayer, gearId, out error);
         }
         if (ok)
@@ -709,6 +755,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             CancelBuyConsiderUnlocked();
             ok = _buy.TryBuy(_game, _game.CurrentPlayer.Id, request, out _, out error);
         }
@@ -721,6 +769,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!TryGetBuyMarket(out var market, out var planet, out error))
                 return false;
             EnsureBuyStaging(planet);
@@ -750,6 +800,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (!TryGetBuyMarket(out var market, out var planet, out error))
                 return false;
             EnsureBuyStaging(planet);
@@ -774,6 +826,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (_buyStaging == null || string.IsNullOrWhiteSpace(_buyStagingPlanet))
             {
                 error = "No Buy Consider is staged.";
@@ -812,6 +866,8 @@ public sealed class HotseatGameSession : IGameSession
     {
         lock (_gate)
         {
+            if (_game.GameOver)
+                return;
             CancelBuyConsiderUnlocked();
         }
         Changed?.Invoke();
@@ -826,6 +882,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             if (_buyStaging == null
                 || string.IsNullOrWhiteSpace(_buyStagingPlanet)
                 || _game.SupplyDecks == null
@@ -871,6 +929,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _shore.TryShoreLeave(_game, _game.CurrentPlayer.Id, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -884,6 +944,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _poach.TryPoach(
                 _game,
                 _game.CurrentPlayer.Id,
@@ -903,6 +965,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _work.TryWork(_game, _game.CurrentPlayer.Id, jobId, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -917,6 +981,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _work.TryMakeWork(_game, _game.CurrentPlayer.Id, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -930,6 +996,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _work.TryDatascope(_game, _game.CurrentPlayer.Id, out _, out error);
         }
         if (ok)
@@ -943,6 +1011,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _work.TryWorkGoal(_game, _game.CurrentPlayer.Id, goalNumber, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -956,6 +1026,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = WinCheck.TryFinishTravelPay(_game, _game.CurrentPlayer.Id, out error);
         }
         if (ok)
@@ -969,6 +1041,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             var pending = _game.PendingGoalWork;
             if (pending == null)
             {
@@ -1001,6 +1075,8 @@ public sealed class HotseatGameSession : IGameSession
         error = null;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             try
             {
                 if (_game.PendingMisbehave == null)
@@ -1031,6 +1107,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _misbehave.TryResolve(
                 _game,
                 _game.CurrentPlayer.Id,
@@ -1051,6 +1129,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             var player = _game.CurrentPlayer;
             var rival = _game.GetPlayer(rivalId);
             var attack = WorkChromeBuilder.BestAttackSkill(player);
@@ -1073,6 +1153,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             var player = _game.CurrentPlayer;
             var attack = WorkChromeBuilder.BestAttackSkill(player);
             ok = _bounty.TryApprehendLone(
@@ -1091,6 +1173,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _bounty.TryBetray(
                 _game, _game.CurrentPlayer.Id, bountyId, crewId,
                 out _, out error, _rng);
@@ -1106,6 +1190,8 @@ public sealed class HotseatGameSession : IGameSession
         bool ok;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = _bounty.TryDeliver(_game, _game.CurrentPlayer.Id, bountyId, out _, out error);
         }
         if (ok)
@@ -1119,6 +1205,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             var player = _game.CurrentPlayer;
             var rival = _game.GetPlayer(fromPlayerId);
             var attack = WorkChromeBuilder.BestAttackSkill(player);
@@ -1141,6 +1229,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = AlertTokenResolver.TryResolvePending(_game, _rng, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -1155,6 +1245,8 @@ public sealed class HotseatGameSession : IGameSession
         var suspended = false;
         lock (_gate)
         {
+            if (GameIsOver(out error))
+                return false;
             ok = ResolveEncounterUnlocked(optionId, out error);
             suspended = !ok && _game.PendingChoice != null;
         }
@@ -1487,6 +1579,21 @@ public sealed class HotseatGameSession : IGameSession
         if (faceUp == null || _game.Decks == null)
             return;
         _game.Decks.For(faceUp.Region).ResolveIntoDiscard(faceUp.Card);
+    }
+
+
+    /// <summary>
+    /// Printed Story win ends the game. Session mutations freeze once WinnerId is set.
+    /// </summary>
+    private bool GameIsOver(out string? error)
+    {
+        if (_game.GameOver)
+        {
+            error = "The game is over.";
+            return true;
+        }
+        error = null;
+        return false;
     }
 
     private void WireEngines(GameState game)

@@ -1,0 +1,70 @@
+.game-over-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    background: rgba(4, 8, 14, 0.78);
+    animation: game-over-in 160ms ease-out;
+}
+
+.game-over-panel {
+    width: min(28rem, 94vw);
+    padding: 1.35rem 1.45rem 1.2rem;
+    border-radius: 6px;
+    border: 1px solid rgba(240, 195, 106, 0.45);
+    background: linear-gradient(180deg, rgba(28, 22, 12, 0.98), rgba(12, 14, 20, 0.97));
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    color: #f2e8d4;
+    text-align: center;
+}
+
+.eyebrow {
+    margin: 0 0 0.45rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f0c36a;
+}
+
+h2 {
+    margin: 0 0 0.65rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff6e0;
+}
+
+.reason {
+    margin: 0 0 0.85rem;
+    font-size: 0.98rem;
+    color: #e8eef8;
+}
+
+.frozen {
+    margin: 0 0 0.95rem;
+    font-size: 0.78rem;
+    color: #b7c4d6;
+}
+
+.restart-btn {
+    border: 1px solid rgba(240, 195, 106, 0.55);
+    background: linear-gradient(180deg, #3a2c14, #241a0c);
+    color: #f0c36a;
+    padding: 0.42rem 0.9rem;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.restart-btn:hover {
+    border-color: #f0c36a;
+    background: linear-gradient(180deg, #4a3818, #2e220f);
+}
+
+@keyframes game-over-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
