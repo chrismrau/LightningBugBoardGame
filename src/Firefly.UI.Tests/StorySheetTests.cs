@@ -131,10 +131,15 @@ public sealed class StorySheetTests
         var session = StartingJobsTestHelper.Ready();
         session.StartNew("scenario_awful-lonely-in-the-big-black");
         StartingJobsTestHelper.KeepUpToLimit(session);
+        Assert.NotNull(SoloGoalPickBuilder.From(session.Game));
+        Assert.True(
+            session.TrySubmitChoice(new ChoiceSubmission { SelectedOptionId = "2" }, out var pickError),
+            pickError);
         var sheet = StorySheetBuilder.From(session.Game);
 
         Assert.Equal("Awful Lonely in the Big Black", sheet.Name);
         Assert.True(sheet.GoalsAreSelectable);
+        Assert.Equal(2, sheet.SelectedSoloGoal);
         Assert.False(sheet.UsesGoalTokens);
         Assert.Equal(3, sheet.Goals.Count);
         Assert.All(sheet.Goals, g => Assert.False(g.Completed));
@@ -143,6 +148,12 @@ public sealed class StorySheetTests
         Assert.Equal(15000, sheet.Goals[1].CashNeed);
         Assert.Contains(sheet.Goals[2].Lines, l => l.Contains("20"));
         Assert.Equal("Goal 2: $15,000", sheet.CompactCashHint);
+
+        session.StartNew("scenario_awful-lonely-in-the-big-black");
+        StartingJobsTestHelper.KeepUpToLimit(session);
+        var beforePick = StorySheetBuilder.From(session.Game);
+        Assert.Null(beforePick.CompactCashHint);
+        Assert.Equal(20, sheet.GameLengthTokensRemaining);
         Assert.Null(WinCheck.Evaluate(session.Game, WinPhase.Immediate));
     }
 
@@ -165,6 +176,8 @@ public sealed class StorySheetTests
         Assert.Equal(3, awful.SelectableGoals.Count);
         Assert.Equal("endWithCash", awful.SelectableGoals[1].Type);
         Assert.Equal(15000, awful.SelectableGoals[1].Cash);
+        Assert.True(awful.Solo);
+        Assert.Equal(20, awful.GameLengthTokenCount);
 
         var wanted = catalog.Get("scenario_wanted-men");
         Assert.Equal(20000, wanted.WinCash);

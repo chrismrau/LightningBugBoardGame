@@ -169,7 +169,31 @@ namespace Firefly.Core.State
         public ISet<string> RemovedFromPlay { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public string? WinnerId { get; set; }
         public string? WinReason { get; set; }
-        public bool GameOver => !string.IsNullOrEmpty(WinnerId);
+        public bool GameOver => !string.IsNullOrEmpty(WinnerId) || SoloDefeat;
+
+        /// <summary>
+        /// Awful Lonely: selected Goal number. Null until the player picks before play.
+        /// </summary>
+        public int? SelectedSoloGoal { get; set; }
+        /// <summary>
+        /// Awful Lonely Goal 3: Misbehave Cards successfully Proceeded past.
+        /// </summary>
+        public int MisbehaveCardsProceeded { get; set; }
+        /// <summary>
+        /// Awful Lonely Solo Game Turn: Fly ends the turn and spends a Game Length Token.
+        /// </summary>
+        public bool SoloFlyEndsTurn { get; set; }
+        /// <summary>True after this turn's Fly Action has already spent its timer token.</summary>
+        public bool SoloFlyTokenSpentThisTurn { get; set; }
+        /// <summary>
+        /// Awful Lonely: final turn ended without completing the selected Goal.
+        /// </summary>
+        public bool SoloDefeat { get; set; }
+        /// <summary>
+        /// Awful Lonely: true once the final turn (no Fly) has begun.
+        /// Ending that turn checks the selected Goal.
+        /// </summary>
+        public bool SoloFinalTurnInProgress { get; set; }
 
         /// <summary>
         /// Time's Not on Our Side: Disgruntled Tokens used as Game Length Tokens.
@@ -423,7 +447,9 @@ namespace Firefly.Core.State
             }
             if (TurnComplete)
             {
-                error = "This player has already taken both actions this turn.";
+                error = ActionsPerTurn == 2
+                    ? "This player has already taken both actions this turn."
+                    : $"This player has already taken {ActionsPerTurn} actions this turn.";
                 return false;
             }
             if (ActionWasUsed(action))
@@ -431,6 +457,8 @@ namespace Firefly.Core.State
                 error = $"{action} was already used this turn.";
                 return false;
             }
+            if (action == TurnAction.Fly && !SoloStoryRules.CanTakeFly(this, out error))
+                return false;
             return true;
         }
 
@@ -469,7 +497,9 @@ namespace Firefly.Core.State
             }
             if (TurnComplete)
             {
-                error = "This player has already taken both actions this turn.";
+                error = ActionsPerTurn == 2
+                    ? "This player has already taken both actions this turn."
+                    : $"This player has already taken {ActionsPerTurn} actions this turn.";
                 return false;
             }
 
@@ -496,10 +526,14 @@ namespace Firefly.Core.State
             // Starting Jobs discard is still Set Up — do not advance the turn.
             if (DeferredSetup != null
                 || (PendingChoice != null
-                    && string.Equals(
-                        PendingChoice.Kind,
-                        PendingChoiceKinds.StartingJobDiscard,
-                        StringComparison.Ordinal)))
+                    && (string.Equals(
+                            PendingChoice.Kind,
+                            PendingChoiceKinds.StartingJobDiscard,
+                            StringComparison.Ordinal)
+                        || string.Equals(
+                            PendingChoice.Kind,
+                            PendingChoiceKinds.SoloGoalPick,
+                            StringComparison.Ordinal))))
             {
                 return;
             }
@@ -507,12 +541,19 @@ namespace Firefly.Core.State
             WinCheck.Refresh(this, WinPhase.EndOfTurn);
             if (GameOver)
                 return;
+            // Awful Lonely: ending the final turn (no Fly) checks the selected Goal.
+            if (SoloFlyEndsTurn && SoloFinalTurnInProgress)
+            {
+                SoloStoryRules.FinishIfFinalTurnEnded(this);
+                return;
+            }
             ClearPendingEvents();
             WorkGearLocked = false;
             ShowdownGearAllocationOpen = false;
             ActionsUsedThisTurn = 0;
             LastAction = TurnAction.None;
             CatalyzerRangeBonusThisTurn = 0;
+            SoloFlyTokenSpentThisTurn = false;
             _used.Clear();
             CurrentPlayerIndex = (CurrentPlayerIndex + 1) % Players.Count;
             if (GameOver)
@@ -520,15 +561,21 @@ namespace Firefly.Core.State
 
             // Time's Not: after the last token is discarded, everyone gets one final turn;
             // when play wraps back to the first player, time has run out.
-            if (GameLengthFinalRound && CurrentPlayerIndex == FirstPlayerIndex)
+            // Awful Lonely spends tokens on Fly and ends after the solo final turn instead.
+            if (!SoloFlyEndsTurn
+                && GameLengthFinalRound
+                && CurrentPlayerIndex == FirstPlayerIndex)
             {
                 WinCheck.ClaimMostCreditsTimeExpired(this);
                 return;
             }
 
-            TryDiscardGameLengthTokenAtTurnStart();
+            if (!SoloFlyEndsTurn)
+                TryDiscardGameLengthTokenAtTurnStart();
             if (!GameOver)
             {
+                if (SoloFlyEndsTurn && GameLengthFinalRound)
+                    SoloFinalTurnInProgress = true;
                 WinCheck.Refresh(this, WinPhase.StartOfTurn);
                 QueueStartOfTurnReaverContact();
             }

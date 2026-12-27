@@ -1,0 +1,97 @@
+.solo-goal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 82;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.1rem;
+    background: rgba(4, 8, 14, 0.78);
+}
+
+.solo-goal-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(42rem, 96vw);
+    max-height: 92vh;
+    overflow: auto;
+    padding: 1.15rem 1.25rem 1.1rem;
+    border-radius: 6px;
+    border: 1px solid rgba(220, 180, 100, 0.4);
+    background: linear-gradient(180deg, rgba(36, 28, 16, 0.98), rgba(12, 14, 20, 0.97));
+    color: #f2e8d4;
+}
+
+.eyebrow {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f0c36a;
+}
+
+h2 {
+    margin: 0 0 0.45rem;
+    font-size: 1.2rem;
+}
+
+.prompt {
+    margin: 0 0 0.75rem;
+    color: #e4d7bc;
+}
+
+.goal-list {
+    list-style: none;
+    margin: 0 0 0.9rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.goal-btn {
+    width: 100%;
+    text-align: left;
+    border: 1px solid rgba(180, 200, 230, 0.22);
+    background: rgba(8, 12, 18, 0.55);
+    color: #f2e8d4;
+    padding: 0.65rem 0.75rem;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.goal-btn.is-selected {
+    border-color: rgba(160, 210, 130, 0.7);
+    background: rgba(28, 42, 24, 0.9);
+}
+
+.goal-title {
+    display: block;
+    font-weight: 650;
+    margin-bottom: 0.3rem;
+}
+
+.goal-btn ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: #e4d7bc;
+}
+
+.confirm-btn {
+    border: 1px solid rgba(220, 180, 100, 0.45);
+    background: rgba(90, 70, 28, 0.95);
+    color: #f2e8d4;
+    padding: 0.35rem 0.7rem;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.confirm-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+}

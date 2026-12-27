@@ -11,20 +11,32 @@ public sealed record GameOverView(
     string WinnerId,
     string WinnerName,
     string Reason,
-    string StoryName);
+    string StoryName,
+    bool Won = true);
 
 public static class GameOverBuilder
 {
     public static GameOverView? From(GameState game)
     {
         var result = WinCheck.Current(game);
-        if (result == null)
+        if (result != null)
+        {
+            return new GameOverView(
+                result.PlayerId,
+                result.PlayerName,
+                result.Reason,
+                game.Scenario?.Name ?? "Story Card");
+        }
+
+        if (!game.SoloDefeat)
             return null;
 
+        var player = game.CurrentPlayer;
         return new GameOverView(
-            result.PlayerId,
-            result.PlayerName,
-            result.Reason,
-            game.Scenario?.Name ?? "Story Card");
+            player.Id,
+            player.Name,
+            game.WinReason ?? SoloStoryRules.DefeatReason(game),
+            game.Scenario?.Name ?? "Story Card",
+            Won: false);
     }
 }

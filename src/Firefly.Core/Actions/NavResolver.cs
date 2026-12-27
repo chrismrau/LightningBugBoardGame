@@ -1323,6 +1323,7 @@ namespace Firefly.Core.Actions
             // Director's Cut Keep Flying: may move again up to Drive Core max Range.
             if (!stopped)
                 FlyAction.TryOfferFullBurnHopChoice(game, out _);
+            SoloStoryRules.AfterTableSettled(game);
 
             if (game.PendingChoice != null
                 && string.Equals(

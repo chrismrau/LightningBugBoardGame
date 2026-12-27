@@ -194,6 +194,9 @@ public sealed class HotseatGameSession : IGameSession
             throw new ArgumentException("Scenario id is required.", nameof(scenarioCardId));
         if (seatCount is < 1 or > 2)
             throw new ArgumentOutOfRangeException(nameof(seatCount), "Hotseat smoke supports 1 or 2 seats.");
+        // Printed Story Card: "1 Hour, Solo Play"
+        if (string.Equals(scenarioCardId, "scenario_awful-lonely-in-the-big-black", StringComparison.Ordinal))
+            seatCount = 1;
 
         lock (_gate)
         {
@@ -360,7 +363,12 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var kind = _game.PendingChoice?.Kind;
-            if (string.Equals(kind, PendingChoiceKinds.StartingJobDiscard, StringComparison.Ordinal))
+            if (string.Equals(kind, PendingChoiceKinds.SoloGoalPick, StringComparison.Ordinal))
+            {
+                ok = SoloStoryRules.TryResumeGoalPick(_game, submission, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (string.Equals(kind, PendingChoiceKinds.StartingJobDiscard, StringComparison.Ordinal))
             {
                 ok = StartingJobsRules.TryResume(_game, submission, out error);
                 suspended = !ok && _game.PendingChoice != null;
@@ -415,6 +423,7 @@ public sealed class HotseatGameSession : IGameSession
                 _stagedNpcDestinationSectorId = null;
             if (ok || !ShipNudgePick.IsActive(_game))
                 _stagedShipNudgeViaSectorId = null;
+            SoloStoryRules.AfterTableSettled(_game);
         }
         if (ok || suspended)
             Changed?.Invoke();
@@ -561,6 +570,7 @@ public sealed class HotseatGameSession : IGameSession
             ok = _nav.TryResolve(_game, optionIndex, out _, out error, _rng);
             // TryResolve returns false when it suspends into PendingChoice; still notify UI.
             suspended = !ok && _game.PendingChoice != null;
+            SoloStoryRules.AfterTableSettled(_game);
         }
         if (ok || suspended)
             Changed?.Invoke();
@@ -1286,6 +1296,7 @@ public sealed class HotseatGameSession : IGameSession
                 return false;
             ok = AlertTokenResolver.TryResolvePending(_game, _rng, out _, out error);
             suspended = !ok && _game.PendingChoice != null;
+            SoloStoryRules.AfterTableSettled(_game);
         }
         if (ok || suspended)
             Changed?.Invoke();
@@ -1302,6 +1313,7 @@ public sealed class HotseatGameSession : IGameSession
                 return false;
             ok = ResolveEncounterUnlocked(optionId, out error);
             suspended = !ok && _game.PendingChoice != null;
+            SoloStoryRules.AfterTableSettled(_game);
         }
         if (ok || suspended)
             Changed?.Invoke();

@@ -150,6 +150,11 @@ namespace Firefly.Core.State
         /// Scripted entries still apply immediately (tests / headless setup).
         /// </summary>
         public IDictionary<string, string>? HavenChoices { get; set; }
+        /// <summary>
+        /// Awful Lonely: printed Goal number to select at setup (tests / headless).
+        /// Null suspends <see cref="PendingChoiceKinds.SoloGoalPick"/> for the player.
+        /// </summary>
+        public int? SoloGoalNumber { get; set; }
     }
 
     /// <summary>
@@ -319,7 +324,10 @@ namespace Firefly.Core.State
                 if (options.InteractiveStartingJobDiscard)
                 {
                     // Standard Game Set Up: Starting Jobs (step 6) then Priming the Pump (step 7).
-                    game.DeferredSetup = new DeferredSetupFinish(primeCount, options.HavenChoices);
+                    game.DeferredSetup = new DeferredSetupFinish(
+                        primeCount,
+                        options.HavenChoices,
+                        options.SoloGoalNumber);
                     if (StartingJobsRules.TrySuspendNextDiscard(game, out var discardError))
                         return game;
                     if (!string.IsNullOrEmpty(discardError) && game.PendingChoice != null)
@@ -358,7 +366,11 @@ namespace Firefly.Core.State
                     player.LeaderId));
             }
 
-            var options = new GameSetupOptions { HavenChoices = deferred.HavenChoices };
+            var options = new GameSetupOptions
+            {
+                HavenChoices = deferred.HavenChoices,
+                SoloGoalNumber = deferred.SoloGoalNumber
+            };
             FinishSetupAfterJobs(game, seats, options, deferred.PrimeSupplyReveal);
         }
 
@@ -373,7 +385,10 @@ namespace Firefly.Core.State
             // revealed cards in their discard piles." No persistent FaceUp shop row.
             PrimeSupplyDecks(game.SupplyDecks, primeCount);
 
-            if (game.Setup?.GameLengthTokenCount is int tokenCount)
+            // Awful Lonely spends Game Length Tokens on Fly — do not apply Time's Not
+            // discard-at-turn-start when that Story Card is in play.
+            if ((game.Scenario == null || !SoloStoryRules.IsActive(game.Scenario))
+                && game.Setup?.GameLengthTokenCount is int tokenCount)
             {
                 // SetupCards.json Time's Not: pile of Disgruntled Tokens as Game Length Tokens,
                 // held by the player taking the first turn.
@@ -384,6 +399,7 @@ namespace Firefly.Core.State
 
             // Scenario setup (Any Port chooseHavens / warrants / Alliance Alert Tokens).
             ApplyScenarioSetup(game, seats, options);
+            SoloStoryRules.ApplySetup(game, options.SoloGoalNumber);
         }
 
         /// <summary>

@@ -1,0 +1,63 @@
+@using Firefly.Core.State
+@using Firefly.UI.Services
+
+@if (View is { } view)
+{
+    <div class="solo-goal-overlay" role="dialog" aria-modal="true" aria-labelledby="solo-goal-title">
+        <div class="solo-goal-panel">
+            <p class="eyebrow">Winning the Game</p>
+            <h2 id="solo-goal-title">@view.PlayerName — select one Goal</h2>
+            <p class="prompt">@view.Prompt</p>
+            <ol class="goal-list">
+                @foreach (var goal in view.Goals)
+                {
+                    <li>
+                        <button type="button"
+                                class="goal-btn @(_selected == goal.Number ? "is-selected" : null)"
+                                @onclick="() => _selected = goal.Number">
+                            <span class="goal-title">Goal @goal.Number: @goal.Name</span>
+                            <ul>
+                                @foreach (var line in goal.Lines)
+                                {
+                                    <li>@line</li>
+                                }
+                            </ul>
+                        </button>
+                    </li>
+                }
+            </ol>
+            <div class="actions">
+                <button type="button"
+                        class="confirm-btn"
+                        disabled="@(_selected is null)"
+                        @onclick="Confirm">
+                    Select Goal
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public SoloGoalPickView? View { get; set; }
+    [Parameter] public EventCallback<ChoiceSubmission> ConfirmRequested { get; set; }
+
+    private int? _selected;
+
+    protected override void OnParametersSet()
+    {
+        if (View == null)
+            _selected = null;
+    }
+
+    private Task Confirm()
+    {
+        if (_selected is not int number)
+            return Task.CompletedTask;
+        return ConfirmRequested.InvokeAsync(new ChoiceSubmission
+        {
+            SelectedOptionId = number.ToString(),
+            Value = number.ToString()
+        });
+    }
+}

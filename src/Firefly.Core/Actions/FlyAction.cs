@@ -75,6 +75,7 @@ namespace Firefly.Core.Actions
                 return false;
 
             ApplyMosey(game, player, plan, truncateOnEncounter: true, out result, useDecoyNavSat);
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 
@@ -288,6 +289,7 @@ namespace Firefly.Core.Actions
             }
 
             game.FullBurnRangeRemaining = 0;
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 
@@ -393,6 +395,7 @@ namespace Firefly.Core.Actions
                 truncateOnEncounter: true,
                 endBurnAfterPlan: true,
                 out result);
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 
@@ -650,6 +653,7 @@ namespace Firefly.Core.Actions
             if (!take)
             {
                 TryOfferFullBurnHopChoice(game, out _);
+                SoloStoryRules.AfterTableSettled(game);
                 return true;
             }
 
@@ -668,6 +672,7 @@ namespace Firefly.Core.Actions
             game.EmissionsFuelTakenThisFly = true;
             tookFuel = true;
             TryOfferFullBurnHopChoice(game, out _);
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 
@@ -786,6 +791,7 @@ namespace Firefly.Core.Actions
             if (result != null && !result.StoppedForEncounter)
                 TryOfferFullBurnHopChoice(game, out _);
 
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 

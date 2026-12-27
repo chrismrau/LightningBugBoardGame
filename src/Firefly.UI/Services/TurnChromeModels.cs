@@ -439,15 +439,22 @@ public static class ActionBarBuilder
                 game.PendingChoice.Kind,
                 PendingChoiceKinds.StartingJobDiscard,
                 StringComparison.Ordinal);
+        var soloGoalPick = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.SoloGoalPick,
+                StringComparison.Ordinal);
         list.Add(new ActionButtonView(
             "end-turn",
             "End Turn",
-            Enabled: !gameOver && !startingJobs,
+            Enabled: !gameOver && !startingJobs && !soloGoalPick,
             DisabledReason: gameOver
                 ? "The game is over."
                 : startingJobs
                     ? "Discard starting Jobs before the first turn."
-                    : null,
+                    : soloGoalPick
+                        ? "Select a solo Goal before the game begins."
+                        : null,
             TurnAction: null,
             ActionChromeKind.EndTurn));
 

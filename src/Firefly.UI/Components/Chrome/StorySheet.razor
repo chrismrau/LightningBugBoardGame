@@ -40,7 +40,19 @@
                 }
                 @if (Sheet.GoalsAreSelectable)
                 {
-                    <p class="order-note">Select one Goal before the game begins.</p>
+                    <p class="order-note">
+                        @(Sheet.SelectedSoloGoal is int selected
+                            ? $"Selected Goal {selected}."
+                            : "Select one Goal before the game begins.")
+                    </p>
+                }
+                @if (!string.IsNullOrWhiteSpace(Sheet.TimerHint))
+                {
+                    <p class="order-note">@Sheet.TimerHint</p>
+                }
+                @if (Sheet.SelectedSoloGoal == 3)
+                {
+                    <p class="order-note">Misbehave cards Proceeded past: @Sheet.MisbehaveCardsProceeded / 20.</p>
                 }
             </section>
 
@@ -93,13 +105,13 @@
                     <ol>
                         @foreach (var goal in Sheet.Goals)
                         {
-                            <li class="goal @(goal.Completed ? "is-complete" : null)">
+                            <li class="goal @(goal.Completed ? "is-complete" : null) @(Sheet.SelectedSoloGoal == goal.Number ? "is-selected" : null)">
                                 <header>
                                     <span class="flag" aria-label="@(goal.Completed ? "Complete" : "Incomplete")">
                                         @(goal.Completed ? "✓" : "○")
                                     </span>
                                     <span class="goal-title">Goal @goal.Number: @goal.Name</span>
-                                    <span class="goal-state">@(goal.Completed ? "Complete" : "Open")</span>
+                                    <span class="goal-state">@GoalState(goal)</span>
                                 </header>
                                 <ul class="lines">
                                     @foreach (var line in goal.Lines)
@@ -161,8 +173,21 @@
         Sheet.Goals.Count == 0
             ? Sheet.Name
             : Sheet.GoalsAreSelectable
-                ? $"{Sheet.Goals.Count} picks"
+                ? Sheet.SelectedSoloGoal is int selected
+                    ? $"Goal {selected}"
+                    : $"{Sheet.Goals.Count} picks"
                 : $"{Sheet.CompletedGoalCount}/{Sheet.Goals.Count}";
+
+    private string GoalState(StoryGoalView goal)
+    {
+        if (goal.Completed)
+            return "Complete";
+        if (Sheet.GoalsAreSelectable && Sheet.SelectedSoloGoal == goal.Number)
+            return "Selected";
+        if (Sheet.GoalsAreSelectable && Sheet.SelectedSoloGoal != null)
+            return "Not selected";
+        return "Open";
+    }
 
     private Task Toggle() => IsOpenChanged.InvokeAsync(!IsOpen);
     private Task Close() => IsOpenChanged.InvokeAsync(false);

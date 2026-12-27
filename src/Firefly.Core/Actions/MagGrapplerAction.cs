@@ -143,6 +143,7 @@ namespace Firefly.Core.Actions
 
             // Salvage Nav may have finished Keep Flying before this pick; re-offer the hop.
             FlyAction.TryOfferFullBurnHopChoice(game, out _);
+            SoloStoryRules.AfterTableSettled(game);
             return true;
         }
 

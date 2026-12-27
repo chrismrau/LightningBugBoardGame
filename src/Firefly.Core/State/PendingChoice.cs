@@ -309,6 +309,11 @@ namespace Firefly.Core.State
         /// <see cref="ChoiceSubmission.Values"/> = Job ids to keep (empty = discard all).
         /// </summary>
         public const string StartingJobDiscard = "starting-job-discard";
+        /// <summary>
+        /// Awful Lonely: "Before the Game begins, select one of the following Goals."
+        /// Options are printed Goal numbers as strings.
+        /// </summary>
+        public const string SoloGoalPick = "solo-goal-pick";
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavSkillResult"/>.</summary>
