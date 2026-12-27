@@ -90,6 +90,11 @@ namespace Firefly.Core.State
         /// </summary>
         public const string HavenSector = "haven-sector";
         /// <summary>
+        /// Wanted Men Nabbed!: choose among Crew tied for highest hiring cost.
+        /// Options = crew ids. <see cref="ChoiceSubmission.SelectedOptionId"/> or Value.
+        /// </summary>
+        public const string NabbedCrew = "nabbed-crew";
+        /// <summary>
         /// Any Rival piracy: choose a same-sector rival ship (PBH pp.3–5).
         /// <see cref="ChoiceSubmission.Value"/> or <see cref="ChoiceSubmission.SelectedOptionId"/> = rival player id.
         /// </summary>
@@ -611,6 +616,11 @@ namespace Firefly.Core.State
     public static class SectorDestinationContexts
     {
         public const string CruiserPatrol = "cruiser-patrol";
+        /// <summary>
+        /// Wanted Men: "Players' starting locations may not be within Alliance Space."
+        /// Map pick; <see cref="ChoiceSubmission.Value"/> = sector id.
+        /// </summary>
+        public const string WantedMenStart = "wanted-men-start";
         public const string AllianceEntanglements = "alliance-entanglements";
         public const string SafeHarborPrefix = "safe-harbor:";
         public const string ShipNudge = "ship-nudge";

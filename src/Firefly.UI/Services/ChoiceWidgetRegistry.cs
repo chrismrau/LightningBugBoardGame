@@ -83,6 +83,7 @@ public static class ChoiceWidgetRegistry
 
             // Discrete pick among crew / upgrade ids (kernel Options → SelectedOptionId)
             [PendingChoiceKinds.KillVictim] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.NabbedCrew] = ChoiceWidgetMode.Options,
 
             // Multi value
             [PendingChoiceKinds.WantedRollIgnoreCrew] = ChoiceWidgetMode.MultiValue,

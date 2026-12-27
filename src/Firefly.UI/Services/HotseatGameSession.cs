@@ -13,6 +13,9 @@ namespace Firefly.UI.Services;
 public sealed class HotseatGameSession : IGameSession
 {
     public const string DefaultStartSectorId = "alliance-lux-r1-01"; // Persephone
+    /// <summary>Wanted Men placeholder until the player picks a Sector outside Alliance Space.</summary>
+    public const string WantedMenStartSectorId = "border-red-sun-r3-08"; // Space Bazaar
+    public const string WantedMenSecondStartSectorId = "border-heinlein-r1-02"; // Silverhold
     public const string DefaultLeaderId = "leader_malcolm";
     public const string DefaultShipId = "ship_serenity";
 
@@ -376,6 +379,16 @@ public sealed class HotseatGameSession : IGameSession
             else if (string.Equals(kind, PendingChoiceKinds.StartingJobDiscard, StringComparison.Ordinal))
             {
                 ok = StartingJobsRules.TryResume(_game, submission, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (WantedMenRules.OwnsStartPick(_game))
+            {
+                ok = WantedMenRules.TryResumeStartPick(_game, submission, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (WantedMenRules.OwnsNabbedPending(_game))
+            {
+                ok = WantedMenRules.TryResumeNabbed(_game, submission, out error);
                 suspended = !ok && _game.PendingChoice != null;
             }
             else if (string.Equals(kind, PendingChoiceKinds.DealSellParts, StringComparison.Ordinal))
@@ -1691,12 +1704,13 @@ public sealed class HotseatGameSession : IGameSession
         bool useOperativesCorvette,
         int seatCount)
     {
+        var wantedMen = string.Equals(scenarioCardId, "scenario_wanted-men", StringComparison.Ordinal);
         var seats = new List<PlayerSeat>
         {
             new(
                 id: "p1",
                 name: "Mal",
-                sectorId: DefaultStartSectorId,
+                sectorId: wantedMen ? WantedMenStartSectorId : DefaultStartSectorId,
                 shipId: DefaultShipId,
                 leaderId: DefaultLeaderId)
         };
@@ -1706,7 +1720,7 @@ public sealed class HotseatGameSession : IGameSession
             seats.Add(new PlayerSeat(
                 id: "p2",
                 name: "Zoe",
-                sectorId: SecondStartSectorId,
+                sectorId: wantedMen ? WantedMenSecondStartSectorId : SecondStartSectorId,
                 shipId: SecondShipId,
                 leaderId: SecondLeaderId));
         }
@@ -1719,7 +1733,8 @@ public sealed class HotseatGameSession : IGameSession
             UseOperativesCorvette = useOperativesCorvette,
             UsePiratesBountyHunters = useBountyDeck,
             InteractiveStartingJobDiscard = true,
-            InteractiveBonusStartingCrew = true
+            InteractiveBonusStartingCrew = true,
+            InteractiveStartingLocationPick = wantedMen
         });
     }
 }

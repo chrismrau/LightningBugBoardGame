@@ -57,9 +57,9 @@
         "startingJobs": { "mode": "fromContactsOnly", "contacts": ["Patience", "Badger", "Niska", "Mr. Universe", "Fanty and Mingo"] }
       },
       "specialRules": [
-        { "name": "Crime Pays", "text": "Illegal Jobs pay +$1000 per current Warrant." },
-        { "name": "Didn't sign on to Sight-see", "text": "Completing a Legal Job Disgruntles all Wanted Crew." },
-        { "name": "Nabbed!", "text": "Alliance Cruiser contact removes your highest cost Crew member." }
+        { "name": "Crime Pays", "text": "When a player completes an Illegal Job, they Get Paid +$1000 Credits per Warrant they currently have." },
+        { "name": "Didn't sign on to Sight-see", "text": "Any time a player completes a Legal Job, all their Wanted Crew receive a Disgruntled Token." },
+        { "name": "Nabbed!", "text": "When a player resolves Contact with the Alliance Cruiser, you must remove your highest cost Crew member." }
       ],
       "win": { "type": "endTurnWithCash", "cash": 20000, "optionalCash": 30000 }
     },

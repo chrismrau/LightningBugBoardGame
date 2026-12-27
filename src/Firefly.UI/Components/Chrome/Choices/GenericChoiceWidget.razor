@@ -74,7 +74,8 @@
                 return "Confirm";
         }
 
-        if (string.Equals(Choice.Kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal)
+        if ((string.Equals(Choice.Kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal)
+                || string.Equals(Choice.Kind, PendingChoiceKinds.NabbedCrew, StringComparison.Ordinal))
             && id.StartsWith("crew_", StringComparison.OrdinalIgnoreCase))
         {
             return id["crew_".Length..].Replace('-', ' ').Replace('_', ' ');

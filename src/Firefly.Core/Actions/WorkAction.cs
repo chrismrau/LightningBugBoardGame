@@ -396,6 +396,7 @@ namespace Firefly.Core.Actions
             }
             _wrightBonusChoice = null;
             player.Cash += pay;
+            disgruntled += WantedMenRules.AfterJobCompleted(game, player, job);
             if (game.Contacts != null && game.Contacts.TryFindByName(job.ContactName, out var contact))
             {
                 ContactSolidBenefits.BecomeSolid(game, player, contact.Id);
@@ -559,6 +560,9 @@ namespace Firefly.Core.Actions
             // PBH: Lawmen stay onboard on Illegal Jobs.
             pay += JobTerms.KeywordBonus(job, kw => MisbehaveResolver.HasTag(game, player, kw, job));
             pay += ContactSolidBenefits.CompletionBonus(game, player, job);
+            // Wanted Men Crime Pays: +$1000 per Warrant currently held. FAQ Rival half-pay
+            // applies to Job Pay; Story extra Credits are added after.
+            pay += WantedMenRules.CrimePaysBonus(game, player, job);
             var partsBonus = JobTerms.ProfessionPartsBonus(job, p => LawmanRules.HasProfessionForJob(player, job, p));
             if (partsBonus > 0 && HoldSpace.Fits(player, addParts: partsBonus))
                 player.Parts += partsBonus;

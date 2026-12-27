@@ -320,10 +320,13 @@ public static class PendingHostBuilder
                     options);
             }
             case Firefly.Core.Movement.TokenKind.AllianceCruiser:
+                var nabbed = game.Scenario != null && game.Scenario.CruiserContactRemovesHighestCostCrew;
                 options.Add(new EncounterOptionView(
                     "board",
                     "Resolve Cruiser boarding",
-                    "Pay fine, clear warrants, seize Contraband / Fugitive Tokens."));
+                    nabbed
+                        ? "Pay fine, clear warrants, seize Contraband / Fugitive Tokens. Nabbed!: remove your highest cost Crew member."
+                        : "Pay fine, clear warrants, seize Contraband / Fugitive Tokens."));
                 if (ActiveAlertRules.CanUseIncarcerationOrder(game, AllianceCruiserContact.Subject(game)))
                 {
                     foreach (var member in AllianceCruiserContact.Subject(game).Roster.WantedMembers())

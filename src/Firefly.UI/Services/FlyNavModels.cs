@@ -367,6 +367,8 @@ public static class NavChoiceResume
                     return ElectronicDefenseSuiteAction.TryResumeEvadeContact(game, submission, out error);
                 if (string.Equals(contextId, SectorDestinationContexts.Evade, StringComparison.Ordinal))
                     return ReaverContact.TryResumeEvade(game, submission, rng, out _, out error);
+                if (string.Equals(contextId, SectorDestinationContexts.WantedMenStart, StringComparison.Ordinal))
+                    return WantedMenRules.TryResumeStartPick(game, submission, out error);
             }
 
             // Mag-Grappler after Salvage finishes Nav first; FaceUp is already clear.

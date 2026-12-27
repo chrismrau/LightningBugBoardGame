@@ -25,13 +25,15 @@ namespace Firefly.Core.Actions
         public int FugitivesSeized { get; }
         public WantedCrewFate[] WantedRolls { get; }
         public int WantedRemoved { get; }
+        public string? NabbedCrewId { get; }
 
         public CruiserBoardingResult(
             int fineAssessed,
             int finePaid,
             int contrabandSeized,
             int fugitivesSeized,
-            WantedCrewFate[] wantedRolls)
+            WantedCrewFate[] wantedRolls,
+            string? nabbedCrewId = null)
         {
             FineAssessed = fineAssessed;
             FinePaid = finePaid;
@@ -45,6 +47,7 @@ namespace Firefly.Core.Actions
                     removed++;
             }
             WantedRemoved = removed;
+            NabbedCrewId = nabbedCrewId;
         }
     }
 
@@ -57,6 +60,8 @@ namespace Firefly.Core.Actions
         /// of the first seized Wanted; false = decline for the boarding.
         /// </summary>
         public bool? AcceptMeadowsRedirect { get; set; }
+        /// <summary>Wanted Men Nabbed!: crew id when highest-cost Crew are tied.</summary>
+        public string? NabbedCrewId { get; set; }
     }
 
     /// <summary>
@@ -84,6 +89,12 @@ namespace Firefly.Core.Actions
             if (game.PendingEncounter != TokenKind.AllianceCruiser)
             {
                 error = "No Alliance Cruiser encounter is pending.";
+                return false;
+            }
+
+            if (WantedMenRules.OwnsNabbedPending(game))
+            {
+                error = WantedMenRules.NabbedPrompt;
                 return false;
             }
 
@@ -185,13 +196,21 @@ namespace Firefly.Core.Actions
                 player.Roster.Remove(wanted[i].Id);
             }
 
+            // Wanted Men Nabbed!: after Contact, remove highest-cost Crew. Leaders stay.
+            var nabbedOk = WantedMenRules.TryApplyNabbed(
+                game, player, choice?.NabbedCrewId, out var nabbedId, out error);
+
             // FAQ 4.1 p.14: Contact Full Stop ends the flyer's Fly. Interrupt Contact on another
             // seat must not wipe the active player's remaining Nav draws.
+            // Clear Contact even when Nabbed suspends a cost tie — boarding already resolved.
             var wipeFlyerNav = AllianceCruiserContact.ClearHeadOrAdvance(game);
             if (wipeFlyerNav)
                 game.PendingNavDraws.Clear();
 
-            result = new CruiserBoardingResult(fine, paid, contraband, fugitives, rolls);
+            if (!nabbedOk)
+                return false;
+
+            result = new CruiserBoardingResult(fine, paid, contraband, fugitives, rolls, nabbedId);
             return true;
         }
     }

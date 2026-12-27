@@ -59,7 +59,7 @@ HTTPS profile: `dotnet run --launch-profile https`
 
 1. `dotnet run --project src/Firefly.UI`
 2. **PBH / Most Wanted:** toggle **PBH / Bounties** on the scenario chip → strip shows 3 face-up Wanted; Work lists Confront/Lone/Betray/Deliver/Jump when legal.
-3. **Alliance Alert:** pick scenario **Wanted Men (starting Alliance Alert)** → Active Alert text card in the expansions strip. Misbehave “Alliance Alert!” / Cruiser Nav cycle via kernel.
+3. **Wanted Men:** pick scenario **Wanted Men** → keep starting Jobs, then place outside Alliance Space. Status shows 1 Warrant; expansions strip shows the starting Alliance Alert; Story sheet lists Crime Pays / Sight-see / Nabbed!.
 4. **Corvette:** toggle **Corvette** → marker at Cortex Relay 2; Outlaw sharing sector → PendingHost Corvette Contact.
 5. **Alert Tokens:** toggle **Blue Sun** → permanent Reaver Space chits (sprite logos); pending Alert Token sectors resolve in PendingHost.
 

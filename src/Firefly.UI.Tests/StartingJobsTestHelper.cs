@@ -49,5 +49,18 @@ internal static class StartingJobsTestHelper
                     out var declineError),
                 declineError);
         }
+
+        while (WantedMenRules.OwnsStartPick(session.Game) && session.Game.PendingChoice != null)
+        {
+            var options = session.Game.PendingChoice.Options;
+            Assert.NotNull(options);
+            Assert.NotEmpty(options!);
+            var pick = options![0];
+            Assert.True(
+                session.TrySubmitChoice(
+                    new ChoiceSubmission { Value = pick, SelectedOptionId = pick },
+                    out var startError),
+                startError);
+        }
     }
 }

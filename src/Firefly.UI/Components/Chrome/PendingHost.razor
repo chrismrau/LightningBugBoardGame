@@ -79,9 +79,9 @@
                         <SingleValueWidget Choice="choice"
                                            SubmitRequested="OnSubmit"
                                            MapPickEnabled="NpcMapPickEnabled"
-                                           StagedSectorId="StagedNpcSectorId"
+                                           StagedSectorId="@StagedNpcSectorId"
                                            IsShipNudge="IsShipNudgeMapPick"
-                                           StagedViaSectorId="StagedShipNudgeViaSectorId" />
+                                           StagedViaSectorId="@StagedShipNudgeViaSectorId" />
                         break;
                     case ChoiceWidgetMode.MultiValue:
                         <MultiValueWidget Choice="choice" SubmitRequested="OnSubmit" />
