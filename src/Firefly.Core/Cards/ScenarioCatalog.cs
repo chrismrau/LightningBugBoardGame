@@ -157,6 +157,14 @@ namespace Firefly.Core.Cards
         public int BonusStartingCrewMaxCards { get; }
         /// <summary>Awful Lonely: bonus starting Crew total printed cost cap.</summary>
         public int BonusStartingCrewMaxTotalCost { get; }
+        /// <summary>Wanted Men: starting locations may not be within Alliance Space.</summary>
+        public bool StartingLocationsNotInAllianceSpace { get; }
+        /// <summary>Wanted Men Crime Pays: Illegal Job +$1000 per current Warrant.</summary>
+        public bool CrimePays { get; }
+        /// <summary>Wanted Men: Legal Job Disgruntles Wanted Crew.</summary>
+        public bool LegalJobDisgruntlesWantedCrew { get; }
+        /// <summary>Wanted Men Nabbed!: Cruiser Contact removes highest-cost Crew.</summary>
+        public bool CruiserContactRemovesHighestCostCrew { get; }
 
         public ScenarioCard(
             string id,
@@ -185,7 +193,11 @@ namespace Firefly.Core.Cards
             bool solo = false,
             int? gameLengthTokenCount = null,
             int bonusStartingCrewMaxCards = 0,
-            int bonusStartingCrewMaxTotalCost = 0)
+            int bonusStartingCrewMaxTotalCost = 0,
+            bool startingLocationsNotInAllianceSpace = false,
+            bool crimePays = false,
+            bool legalJobDisgruntlesWantedCrew = false,
+            bool cruiserContactRemovesHighestCostCrew = false)
         {
             Id = id;
             Name = name;
@@ -214,6 +226,10 @@ namespace Firefly.Core.Cards
             GameLengthTokenCount = gameLengthTokenCount;
             BonusStartingCrewMaxCards = bonusStartingCrewMaxCards;
             BonusStartingCrewMaxTotalCost = bonusStartingCrewMaxTotalCost;
+            StartingLocationsNotInAllianceSpace = startingLocationsNotInAllianceSpace;
+            CrimePays = crimePays;
+            LegalJobDisgruntlesWantedCrew = legalJobDisgruntlesWantedCrew;
+            CruiserContactRemovesHighestCostCrew = cruiserContactRemovesHighestCostCrew;
         }
 
         public ScenarioGoal? Goal(int number)
@@ -290,6 +306,7 @@ namespace Firefly.Core.Cards
                 var bonusCrewMaxCost = 0;
                 var startingAlert = false;
                 var startingWarrants = 0;
+                var startingLocationsNotInAlliance = false;
                 ChooseHavensSetup? chooseHavens = null;
                 var alertTokensOnNonHaven = false;
                 StartingJobsPlan? startingJobs = null;
@@ -313,6 +330,9 @@ namespace Firefly.Core.Cards
                         && alertEl.ValueKind == JsonValueKind.True)
                         startingAlert = true;
                     startingWarrants = IntProp(setupEl, "startingWarrants");
+                    if (setupEl.TryGetProperty("startingLocationsNotInAllianceSpace", out var locEl)
+                        && locEl.ValueKind == JsonValueKind.True)
+                        startingLocationsNotInAlliance = true;
                     if (setupEl.TryGetProperty("allianceAlertTokensOnNonHavenAlliancePlanets", out var tok)
                         && tok.ValueKind == JsonValueKind.True)
                         alertTokensOnNonHaven = true;
@@ -344,6 +364,9 @@ namespace Firefly.Core.Cards
                 var friendsInLowPlaces = false;
                 var goalSolidGate = false;
                 var goalWarrantPreserve = false;
+                var crimePays = false;
+                var legalJobDisgruntlesWanted = false;
+                var nabbed = false;
                 var specialRules = new List<ScenarioSpecialRule>();
                 if (card.TryGetProperty("specialRules", out var rules)
                     && rules.ValueKind == JsonValueKind.Array)
@@ -365,6 +388,12 @@ namespace Firefly.Core.Cards
                             goalSolidGate = true;
                             goalWarrantPreserve = true;
                         }
+                        else if (string.Equals(ruleName, "Crime Pays", StringComparison.OrdinalIgnoreCase))
+                            crimePays = true;
+                        else if (string.Equals(ruleName, "Didn't sign on to Sight-see", StringComparison.OrdinalIgnoreCase))
+                            legalJobDisgruntlesWanted = true;
+                        else if (string.Equals(ruleName, "Nabbed!", StringComparison.OrdinalIgnoreCase))
+                            nabbed = true;
                     }
                 }
 
@@ -395,7 +424,11 @@ namespace Firefly.Core.Cards
                     solo,
                     gameLengthTokenCount,
                     bonusCrewMaxCards,
-                    bonusCrewMaxCost));
+                    bonusCrewMaxCost,
+                    startingLocationsNotInAlliance,
+                    crimePays,
+                    legalJobDisgruntlesWanted,
+                    nabbed));
             }
             return new ScenarioCatalog(list);
         }

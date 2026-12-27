@@ -791,7 +791,9 @@ namespace Firefly.Core.Actions
                 player.RemoveActive(job.Id);
             }
 
+            pay += WantedMenRules.CrimePaysBonus(game, player, job);
             player.Cash += pay;
+            WantedMenRules.AfterJobCompleted(game, player, job);
 
             // PBH Subjective Morality: Immoral when the target Leader is Moral.
             var moral = 0;

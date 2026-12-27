@@ -406,12 +406,16 @@
         {
             if (!_mapLegalSectorIds.Contains(sectorId, StringComparer.OrdinalIgnoreCase))
             {
-                _toast = "Not a legal NPC ship destination.";
+                _toast = WantedMenRules.OwnsStartPick(Session.Game)
+                    ? "Starting locations may not be within Alliance Space."
+                    : "Not a legal NPC ship destination.";
                 return;
             }
             if (Session.TryStageNpcDestination(sectorId, out var stageError))
             {
-                _toast = "Sector selected — confirm in the choice panel.";
+                _toast = WantedMenRules.OwnsStartPick(Session.Game)
+                    ? "Starting Sector selected — confirm in the choice panel."
+                    : "Sector selected — confirm in the choice panel.";
                 return;
             }
             _toast = stageError;

@@ -162,9 +162,21 @@ namespace Firefly.Core.Tests
             Assert.All(game.SupplyDecks!.Markets, m => Assert.Equal(3, m.Discard.Count));
         }
 
+        private const string SpaceBazaar = "border-red-sun-r3-08";
+
         private static GameState CreateInteractive(string scenarioId) =>
             GameSetup.Create(
-                new[] { new PlayerSeat("p1", "Mal", Persephone, shipId: "ship_serenity", leaderId: "leader_malcolm") },
+                new[]
+                {
+                    new PlayerSeat(
+                        "p1",
+                        "Mal",
+                        string.Equals(scenarioId, "scenario_wanted-men", StringComparison.Ordinal)
+                            ? SpaceBazaar
+                            : Persephone,
+                        shipId: "ship_serenity",
+                        leaderId: "leader_malcolm")
+                },
                 new GameSetupOptions
                 {
                     ScenarioCardId = scenarioId,

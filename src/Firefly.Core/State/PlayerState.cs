@@ -33,6 +33,10 @@ namespace Firefly.Core.State
         /// True after this seat has chosen which starting Jobs to keep (Set Up step 6).
         /// </summary>
         public bool StartingJobsDiscarded { get; set; }
+        /// <summary>
+        /// Wanted Men: true after this seat has placed outside Alliance Space.
+        /// </summary>
+        public bool StartingLocationPlaced { get; set; }
         public IList<ActiveJob> ActiveJobs { get; }
         public ISet<string> SolidWith { get; }
         public DealModifiers Deal { get; }

@@ -162,6 +162,11 @@ namespace Firefly.Core.State
         public bool InteractiveBonusStartingCrew { get; set; }
         /// <summary>Scripted Awful Lonely bonus Crew card ids. Null uses interactive or Decline.</summary>
         public IList<string>? BonusStartingCrewIds { get; set; }
+        /// <summary>
+        /// Wanted Men: suspend starting-location pick outside Alliance Space.
+        /// Kernel tests leave this false and must seat outside Alliance Space.
+        /// </summary>
+        public bool InteractiveStartingLocationPick { get; set; }
     }
 
     /// <summary>
@@ -336,7 +341,8 @@ namespace Firefly.Core.State
                         options.HavenChoices,
                         options.SoloGoalNumber,
                         options.InteractiveBonusStartingCrew,
-                        options.BonusStartingCrewIds);
+                        options.BonusStartingCrewIds,
+                        options.InteractiveStartingLocationPick);
                     if (StartingJobsRules.TrySuspendNextDiscard(game, out var discardError))
                         return game;
                     if (!string.IsNullOrEmpty(discardError) && game.PendingChoice != null)
@@ -380,7 +386,8 @@ namespace Firefly.Core.State
                 HavenChoices = deferred.HavenChoices,
                 SoloGoalNumber = deferred.SoloGoalNumber,
                 InteractiveBonusStartingCrew = deferred.InteractiveBonusStartingCrew,
-                BonusStartingCrewIds = deferred.BonusStartingCrewIds
+                BonusStartingCrewIds = deferred.BonusStartingCrewIds,
+                InteractiveStartingLocationPick = deferred.InteractiveStartingLocationPick
             };
             FinishSetupAfterJobs(game, seats, options, deferred.PrimeSupplyReveal);
         }
@@ -410,6 +417,7 @@ namespace Firefly.Core.State
 
             // Scenario setup (Any Port chooseHavens / warrants / Alliance Alert Tokens).
             ApplyScenarioSetup(game, seats, options);
+            WantedMenRules.ApplyStartingLocations(game, options.InteractiveStartingLocationPick);
             SoloStoryRules.ApplySetup(
                 game,
                 options.SoloGoalNumber,
