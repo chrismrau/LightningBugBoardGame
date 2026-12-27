@@ -29,7 +29,7 @@ public sealed class HotseatGameSession : IGameSession
     private string _scenarioCardId = SmokeScenarios.DefaultId;
     private bool _useBlueSun;
     private bool _useBountyDeck;
-    private bool _useOperativesCorvette;
+    private bool _useKalidasa;
     private int _seatCount = 1;
     private string? _selectedSectorId;
     private string? _stagedNpcDestinationSectorId;
@@ -71,7 +71,7 @@ public sealed class HotseatGameSession : IGameSession
     public HotseatGameSession(IRng? rng = null)
     {
         _rng = rng ?? new SystemRng(Environment.TickCount);
-        _game = CreateGame(_scenarioCardId, _useBlueSun, _useBountyDeck, _useOperativesCorvette, _seatCount);
+        _game = CreateGame(_scenarioCardId, _useBlueSun, _useBountyDeck, _useKalidasa, _seatCount);
         WireEngines(_game);
     }
 
@@ -97,9 +97,14 @@ public sealed class HotseatGameSession : IGameSession
         get { lock (_gate) return _useBountyDeck; }
     }
 
+    public bool UseKalidasa
+    {
+        get { lock (_gate) return _useKalidasa; }
+    }
+
     public bool UseOperativesCorvette
     {
-        get { lock (_gate) return _useOperativesCorvette; }
+        get { lock (_gate) return _useKalidasa; }
     }
 
     public int SeatCount
@@ -190,7 +195,7 @@ public sealed class HotseatGameSession : IGameSession
         string scenarioCardId,
         bool useBlueSun = false,
         bool useBountyDeck = false,
-        bool useOperativesCorvette = false,
+        bool useKalidasa = false,
         int seatCount = 1)
     {
         if (string.IsNullOrWhiteSpace(scenarioCardId))
@@ -206,14 +211,14 @@ public sealed class HotseatGameSession : IGameSession
             _scenarioCardId = scenarioCardId;
             _useBlueSun = useBlueSun;
             _useBountyDeck = useBountyDeck;
-            _useOperativesCorvette = useOperativesCorvette;
+            _useKalidasa = useKalidasa;
             _seatCount = seatCount;
             _selectedSectorId = null;
             _stagedNpcDestinationSectorId = null;
             _stagedShipNudgeViaSectorId = null;
             ClearDealStaging();
             CancelBuyConsiderUnlocked();
-            _game = CreateGame(scenarioCardId, useBlueSun, useBountyDeck, useOperativesCorvette, seatCount);
+            _game = CreateGame(scenarioCardId, useBlueSun, useBountyDeck, useKalidasa, seatCount);
             WireEngines(_game);
         }
 
@@ -1701,7 +1706,7 @@ public sealed class HotseatGameSession : IGameSession
         string scenarioCardId,
         bool useBlueSun,
         bool useBountyDeck,
-        bool useOperativesCorvette,
+        bool useKalidasa,
         int seatCount)
     {
         var wantedMen = string.Equals(scenarioCardId, "scenario_wanted-men", StringComparison.Ordinal);
@@ -1730,7 +1735,8 @@ public sealed class HotseatGameSession : IGameSession
             ScenarioCardId = scenarioCardId,
             UseBlueSun = useBlueSun,
             UseBountyDeck = useBountyDeck,
-            UseOperativesCorvette = useOperativesCorvette,
+            UseKalidasa = useKalidasa,
+            UseOperativesCorvette = useKalidasa,
             UsePiratesBountyHunters = useBountyDeck,
             InteractiveStartingJobDiscard = true,
             InteractiveBonusStartingCrew = true,

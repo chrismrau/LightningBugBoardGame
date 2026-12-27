@@ -72,6 +72,23 @@ namespace Firefly.Core.Cards
             return false;
         }
 
+        /// <summary>Copies of <paramref name="cardId"/> still in draw or discard.</summary>
+        public int CountCard(string cardId)
+        {
+            var n = 0;
+            for (var i = 0; i < _draw.Count; i++)
+            {
+                if (_draw[i].Id == cardId)
+                    n++;
+            }
+            for (var i = 0; i < _discard.Count; i++)
+            {
+                if (_discard[i].Id == cardId)
+                    n++;
+            }
+            return n;
+        }
+
         private void ReshuffleDiscardIntoDraw()
         {
             _draw.AddRange(_discard);

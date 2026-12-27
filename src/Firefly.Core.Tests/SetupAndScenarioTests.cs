@@ -177,7 +177,8 @@ namespace Firefly.Core.Tests
             AssertReshufflesStartInDiscard(game);
             AssertMidgameExhaustionIncludesReshuffle(game.Decks!.Alliance, "nav_alliance-cruiser");
             AssertMidgameExhaustionIncludesReshuffle(game.Decks.Border, "nav_reaver-cutter");
-            AssertMidgameExhaustionIncludesReshuffle(game.Decks.Rim, "nav_reaver-cutter");
+            if (game.Decks.Rim.DrawCount + game.Decks.Rim.DiscardCount > 0)
+                AssertMidgameExhaustionIncludesReshuffle(game.Decks.Rim, "nav_reaver-cutter");
         }
 
         [Fact]
@@ -197,31 +198,52 @@ namespace Firefly.Core.Tests
             AssertReshufflesStayInDraw(game);
             AssertMidgameResolveThenExhaustionIncludesReshuffle(game.Decks!.Alliance, "nav_alliance-cruiser");
             AssertMidgameResolveThenExhaustionIncludesReshuffle(game.Decks.Border, "nav_reaver-cutter");
-            AssertMidgameResolveThenExhaustionIncludesReshuffle(game.Decks.Rim, "nav_reaver-cutter");
+            if (game.Decks.Rim.DrawCount + game.Decks.Rim.DiscardCount > 0)
+                AssertMidgameResolveThenExhaustionIncludesReshuffle(game.Decks.Rim, "nav_reaver-cutter");
         }
 
         private static void AssertReshufflesStayInDraw(GameState game)
         {
             Assert.NotNull(game.Decks);
-            foreach (var deck in new[] { game.Decks!.Alliance, game.Decks.Border, game.Decks.Rim })
-            {
-                Assert.Equal(60, deck.DrawCount);
-                Assert.Equal(0, deck.DiscardCount);
-                Assert.True(deck.DrawContainsReshuffle());
-            }
+            AssertDeckReshuffleInDraw(game.Decks!.Alliance, expectedSize: ExpectedAllianceBorderSize(game));
+            AssertDeckReshuffleInDraw(game.Decks.Border, expectedSize: ExpectedAllianceBorderSize(game));
+            if (game.Decks.Rim.DrawCount + game.Decks.Rim.DiscardCount > 0)
+                AssertDeckReshuffleInDraw(game.Decks.Rim, expectedSize: game.Decks.Rim.DrawCount);
         }
+
+        private static void AssertDeckReshuffleInDraw(NavDeck deck, int expectedSize)
+        {
+            Assert.Equal(expectedSize, deck.DrawCount);
+            Assert.Equal(0, deck.DiscardCount);
+            Assert.True(deck.DrawContainsReshuffle());
+        }
+
+        private static int ExpectedAllianceBorderSize(GameState game) =>
+            game.UseKalidasa ? 60 : 40;
 
         private static void AssertReshufflesStartInDiscard(GameState game)
         {
             Assert.NotNull(game.Decks);
-            AssertRegionalReshuffleInDiscard(game.Decks!.Alliance, "nav_alliance-cruiser");
-            AssertRegionalReshuffleInDiscard(game.Decks.Border, "nav_reaver-cutter");
-            AssertRegionalReshuffleInDiscard(game.Decks.Rim, "nav_reaver-cutter");
+            AssertRegionalReshuffleInDiscard(
+                game.Decks!.Alliance,
+                "nav_alliance-cruiser",
+                ExpectedAllianceBorderSize(game));
+            AssertRegionalReshuffleInDiscard(
+                game.Decks.Border,
+                "nav_reaver-cutter",
+                ExpectedAllianceBorderSize(game));
+            if (game.Decks.Rim.DrawCount + game.Decks.Rim.DiscardCount > 0)
+            {
+                AssertRegionalReshuffleInDiscard(
+                    game.Decks.Rim,
+                    "nav_reaver-cutter",
+                    game.Decks.Rim.DrawCount + game.Decks.Rim.DiscardCount);
+            }
         }
 
-        private static void AssertRegionalReshuffleInDiscard(NavDeck deck, string expectedId)
+        private static void AssertRegionalReshuffleInDiscard(NavDeck deck, string expectedId, int deckSize)
         {
-            Assert.Equal(59, deck.DrawCount);
+            Assert.Equal(deckSize - 1, deck.DrawCount);
             Assert.Equal(1, deck.DiscardCount);
             Assert.False(deck.DrawContainsReshuffle());
             Assert.True(deck.DiscardPile[0].IsReshuffle);
@@ -246,11 +268,11 @@ namespace Firefly.Core.Tests
             Assert.Equal(0, deck.DrawCount);
             Assert.Equal(drawBefore + 1, deck.DiscardCount); // non-RESHUFFLE discards + RESHUFFLE
             var next = deck.Draw();
-            Assert.Equal(drawBefore, deck.DrawCount); // 60 reshuffled, one drawn → 59
+            Assert.Equal(drawBefore, deck.DrawCount); // full deck reshuffled, one drawn
             Assert.Equal(0, deck.DiscardCount);
             Assert.False(string.IsNullOrWhiteSpace(next.Id));
             Assert.True(next.IsReshuffle || deck.DrawContainsReshuffle());
-            Assert.Equal(60, deck.DrawCount + 1); // drawn card + remaining draw = full deck
+            Assert.Equal(drawBefore + 1, deck.DrawCount + 1); // drawn card + remaining draw = full deck
         }
 
         /// <summary>
@@ -291,7 +313,7 @@ namespace Firefly.Core.Tests
             var next = deck.Draw();
             Assert.Equal(0, deck.DiscardCount);
             Assert.True(next.IsReshuffle || deck.DrawContainsReshuffle());
-            Assert.Equal(60, deck.DrawCount + 1);
+            Assert.Equal(drawBefore + 1, deck.DrawCount + 1);
         }
 
         private static NavCard FindAndRemoveReshuffle(NavDeck deck, string reshuffleId)

@@ -34,7 +34,7 @@ HTTPS profile: `dotnet run --launch-profile https`
 - Ship token at sector centroid (1-player smoke setup); moves when sector changes
 - Alliance Cruiser / Cutter / Corvette markers when present
 - Scenario chip: King of All Londinium · First Time in the Captain's Chair · Awful Lonely in the Big Black
-- Optional expansion toggles (Blue Sun / PBH / Corvette) — restart the hotseat game
+- Optional expansion toggles (Blue Sun / PBH / Kalidasa) — restart the hotseat game
 - **Expansions chrome (P9)** — Most Wanted face-up (Crew portrait reuse) · Alliance Alert text card · Corvette sector chip · Blue Sun Alert Token chits on map (sprite logos)
 - Compact status strip (cash / fuel / parts / warrants / actions / pending) — ship name opens the sheet
 - **Own Ship Sheet** (left drawer) — hold/stash grids (kernel `HoldSpace` packing), drive + upgrades, crew + gear, active jobs + job hand, cash / warrants / Solid / Haven; ship card + Option B portraits when served from `reference/Cards/`
@@ -60,7 +60,7 @@ HTTPS profile: `dotnet run --launch-profile https`
 1. `dotnet run --project src/Firefly.UI`
 2. **PBH / Most Wanted:** toggle **PBH / Bounties** on the scenario chip → strip shows 3 face-up Wanted; Work lists Confront/Lone/Betray/Deliver/Jump when legal.
 3. **Wanted Men:** pick scenario **Wanted Men** → keep starting Jobs, then place outside Alliance Space. Status shows 1 Warrant; expansions strip shows the starting Alliance Alert; Story sheet lists Crime Pays / Sight-see / Nabbed!.
-4. **Corvette:** toggle **Corvette** → marker at Cortex Relay 2; Outlaw sharing sector → PendingHost Corvette Contact.
+4. **Kalidasa:** toggle **Kalidasa** → Operative's Corvette marker at Cortex Relay 2 and Kalidasa Nav cards in the decks; Outlaw sharing sector → PendingHost Corvette Contact.
 5. **Alert Tokens:** toggle **Blue Sun** → permanent Reaver Space chits (sprite logos); pending Alert Token sectors resolve in PendingHost.
 
 ## Not yet

@@ -20,7 +20,7 @@
     <div class="expansion-toggles" title="Optional expansion content stays available in UI">
         <label><input type="checkbox" @bind="_blueSun" @bind:after="OnChanged" /> Blue Sun</label>
         <label><input type="checkbox" @bind="_bounty" @bind:after="OnChanged" /> PBH / Bounties</label>
-        <label><input type="checkbox" @bind="_corvette" @bind:after="OnChanged" /> Corvette</label>
+        <label><input type="checkbox" @bind="_kalidasa" @bind:after="OnChanged" /> Kalidasa</label>
     </div>
 </div>
 
@@ -28,15 +28,15 @@
     [Parameter] public string ScenarioCardId { get; set; } = SmokeScenarios.DefaultId;
     [Parameter] public bool UseBlueSun { get; set; }
     [Parameter] public bool UseBountyDeck { get; set; }
-    [Parameter] public bool UseOperativesCorvette { get; set; }
+    [Parameter] public bool UseKalidasa { get; set; }
     [Parameter] public int SeatCount { get; set; } = 1;
-    [Parameter] public EventCallback<(string ScenarioId, bool BlueSun, bool Bounty, bool Corvette, int SeatCount)> RestartRequested { get; set; }
+    [Parameter] public EventCallback<(string ScenarioId, bool BlueSun, bool Bounty, bool Kalidasa, int SeatCount)> RestartRequested { get; set; }
 
     private string _selectedId = SmokeScenarios.DefaultId;
     private int _seatCount = 1;
     private bool _blueSun;
     private bool _bounty;
-    private bool _corvette;
+    private bool _kalidasa;
     private bool _syncing;
 
     protected override void OnParametersSet()
@@ -46,13 +46,13 @@
         _seatCount = SeatCount is 1 or 2 ? SeatCount : 1;
         _blueSun = UseBlueSun;
         _bounty = UseBountyDeck;
-        _corvette = UseOperativesCorvette;
+        _kalidasa = UseKalidasa;
         _syncing = false;
     }
 
     private async Task OnChanged()
     {
         if (_syncing) return;
-        await RestartRequested.InvokeAsync((_selectedId, _blueSun, _bounty, _corvette, _seatCount));
+        await RestartRequested.InvokeAsync((_selectedId, _blueSun, _bounty, _kalidasa, _seatCount));
     }
 }

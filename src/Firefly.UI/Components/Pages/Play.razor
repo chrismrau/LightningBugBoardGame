@@ -21,7 +21,7 @@
         <ScenarioChip ScenarioCardId="@_snap.ScenarioCardId"
                       UseBlueSun="@_snap.UseBlueSun"
                       UseBountyDeck="@_snap.UseBountyDeck"
-                      UseOperativesCorvette="@_snap.UseOperativesCorvette"
+                      UseKalidasa="@_snap.UseKalidasa"
                       SeatCount="@_snap.SeatCount"
                       RestartRequested="OnRestart" />
     </header>
@@ -1006,9 +1006,9 @@
         OnChoiceSubmitted(submission);
 
     private void OnGameOverRestart() =>
-        OnRestart((_snap.ScenarioCardId, _snap.UseBlueSun, _snap.UseBountyDeck, _snap.UseOperativesCorvette, _snap.SeatCount));
+        OnRestart((_snap.ScenarioCardId, _snap.UseBlueSun, _snap.UseBountyDeck, _snap.UseKalidasa, _snap.SeatCount));
 
-    private void OnRestart((string ScenarioId, bool BlueSun, bool Bounty, bool Corvette, int SeatCount) args)
+    private void OnRestart((string ScenarioId, bool BlueSun, bool Bounty, bool Kalidasa, int SeatCount) args)
     {
         ClearFlyUi();
         ClearEconomyUi(cancelConsider: true);
@@ -1019,7 +1019,7 @@
         _discardOpen = false;
         _discardFocus = null;
         _openRivalId = null;
-        Session.StartNew(args.ScenarioId, args.BlueSun, args.Bounty, args.Corvette, args.SeatCount);
+        Session.StartNew(args.ScenarioId, args.BlueSun, args.Bounty, args.Kalidasa, args.SeatCount);
         _map = Session.Game.Map;
         _toast = null;
     }
