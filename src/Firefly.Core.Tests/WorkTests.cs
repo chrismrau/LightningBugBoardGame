@@ -15,11 +15,13 @@ namespace Firefly.Core.Tests
         private const string Santo = "alliance-qin-shi-huang-r1-01";
         private const string Bazaar = "border-red-sun-r3-08";
         private const string Aphrodite = "border-murphy-r1-01";
+        private const string StAlbans = "border-red-sun-r2-03";
 
         private const string Shipping = "job_amnon-duul_feeding-alliance-fat-cats";
         private const string Crime = "job_badger_badgers-11-casino-caper";
         private const string Smuggling = "job_amnon-duul_courting-aphrodite";
         private const string Immoral = "job_badger_send-them-to-the-ruttin-mines";
+        private const string StAlbansCrime = "job_badger_withdraw-from-the-1st-bank-trust";
 
         private static GameState NewGame(string sectorId = Persephone)
         {
@@ -76,6 +78,27 @@ namespace Firefly.Core.Tests
             Assert.Equal(0, game.CurrentPlayer.Cargo);
             Assert.Null(game.CurrentPlayer.FindActive(Shipping));
             Assert.True(game.CurrentPlayer.IsSolidWith("contact_amnon-duul"));
+        }
+
+        [Fact]
+        public void Job_at_St_Albans_can_start_on_border_red_sun_r2_03()
+        {
+            // Director's Cut map and printed Job cards spell the planet St. Albans.
+            // Work matches Job location to the map planet on that sector.
+            var game = NewGame(StAlbans);
+            Assert.True(game.Map.TryGet(StAlbans, out var sector));
+            Assert.Equal("St. Albans", sector.Planet);
+            Assert.Equal("St. Albans", sector.DisplayName);
+            Assert.True(game.Jobs!.TryGet(StAlbansCrime, out var job));
+            Assert.Equal("St. Albans, Red Sun", job.PickupLocation);
+
+            game.CurrentPlayer.JobHand.Add(StAlbansCrime);
+            var work = new WorkAction();
+            Assert.True(work.TryWork(game, "p1", StAlbansCrime, out var start, out var error), error);
+            Assert.True(start!.AwaitingMisbehave);
+            Assert.True(start.BecameActive);
+            Assert.DoesNotContain(StAlbansCrime, game.CurrentPlayer.JobHand);
+            Assert.NotNull(game.CurrentPlayer.FindActive(StAlbansCrime));
         }
 
         [Fact]

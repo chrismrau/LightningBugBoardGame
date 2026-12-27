@@ -56,6 +56,18 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void St_Albans_is_border_red_sun_r2_03()
+        {
+            var map = LoadMap();
+            Assert.True(map.TryGet("border-red-sun-r2-03", out var stAlbans));
+            Assert.Equal("St. Albans", stAlbans.Planet);
+            Assert.Equal("St. Albans", stAlbans.DisplayName);
+            Assert.True(map.SatisfiesDestination("border-red-sun-r2-03", "St. Albans"));
+            Assert.True(map.TryResolveName("St. Albans", out var byName));
+            Assert.Equal("border-red-sun-r2-03", byName.Id);
+        }
+
+        [Fact]
         public void Santo_is_qin_shi_huang()
         {
             var map = LoadMap();

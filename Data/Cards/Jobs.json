@@ -2177,7 +2177,7 @@
       "immoral": false,
       "jobType": "Crime",
       "pickup": {
-        "location": "St. Alban's, Red Sun",
+        "location": "St. Albans, Red Sun",
         "details": "Misbehave 2"
       },
       "dropoff": null,
@@ -8687,7 +8687,7 @@
       "immoral": true,
       "jobType": "Crime",
       "pickup": {
-        "location": "St. Alban's, Red Sun",
+        "location": "St. Albans, Red Sun",
         "details": "Misbehave 3"
       },
       "dropoff": null,
@@ -10017,7 +10017,7 @@
       "immoral": true,
       "jobType": "Crime",
       "pickup": {
-        "location": "St. Alban's, Red Sun",
+        "location": "St. Albans, Red Sun",
         "details": "Misbehave 2"
       },
       "dropoff": null,
