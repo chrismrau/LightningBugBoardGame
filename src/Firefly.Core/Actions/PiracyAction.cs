@@ -30,6 +30,8 @@ namespace Firefly.Core.Actions
         public bool AttackSkillChosen { get; set; }
         public Skill DefendSkill { get; set; } = Skill.Fight;
         public bool DefendSkillChosen { get; set; }
+        public bool AttackerGearDecided { get; set; }
+        public bool DefenderGearDecided { get; set; }
 
         /// <summary>Defender stash rearrange decided (including Decline).</summary>
         public bool StashRearrangeDecided { get; set; }
@@ -308,6 +310,39 @@ namespace Firefly.Core.Actions
                     return false;
                 error = "Defender chooses a Showdown Skill.";
                 return false;
+            }
+
+            // PBH p.3: both players may allocate Gear before the Showdown roll.
+            if (choice.PromptTableChoices && !choice.AttackerGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(player))
+                    choice.AttackerGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, player, ShowdownSkillContexts.Attacker, out error))
+                        return false;
+                    _pendingBoarding = boarding;
+                    RememberPiracy(playerId, jobId, choice);
+                    error = "Attacker may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            if (choice.PromptTableChoices && !choice.DefenderGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(rival))
+                    choice.DefenderGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, rival, ShowdownSkillContexts.Defender, out error))
+                        return false;
+                    _pendingBoarding = boarding;
+                    RememberPiracy(playerId, jobId, choice);
+                    error = "Defender may allocate Gear before the Showdown roll.";
+                    return false;
+                }
             }
 
             var attackerSkill = Showdown.Of(player, choice.AttackSkill);
@@ -1133,6 +1168,7 @@ namespace Firefly.Core.Actions
             return string.Equals(kind, PendingChoiceKinds.RivalPlayer, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.ShowdownReroll, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.PiracyStealJobs, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.PiracyDiscardJobs, StringComparison.Ordinal)
@@ -1172,6 +1208,8 @@ namespace Firefly.Core.Actions
                 return TryResumeBoardingSkill(game, submission, rng, out result, out error);
             if (string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal))
                 return TryResumeShowdownSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal))
+                return TryResumeShowdownGear(game, submission, rng, out result, out error);
             if (string.Equals(kind, PendingChoiceKinds.GoodsMix, StringComparison.Ordinal))
                 return TryResumeGoodsMix(game, submission, rng, out result, out error);
             if (string.Equals(kind, PendingChoiceKinds.PiracyStealJobs, StringComparison.Ordinal))
@@ -1236,6 +1274,26 @@ namespace Firefly.Core.Actions
                 _pendingPiracyChoice!.AttackSkill = skill;
                 _pendingPiracyChoice.AttackSkillChosen = true;
             }
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeShowdownGear(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.ShowdownGear, out error))
+                return false;
+            var owner = game.GetPlayer(game.PendingChoice!.PlayerId);
+            var ctx = game.PendingChoice.ContextId ?? "";
+            if (!ShowdownGearPrompt.TryApply(game, owner, submission, out error))
+                return false;
+            if (!game.TrySubmitChoice(owner.Id, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+                _pendingPiracyChoice!.DefenderGearDecided = true;
+            else
+                _pendingPiracyChoice!.AttackerGearDecided = true;
             return Reenter(game, rng, out result, out error);
         }
 

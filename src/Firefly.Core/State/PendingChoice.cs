@@ -106,6 +106,14 @@ namespace Firefly.Core.State
         /// </summary>
         public const string ShowdownSkill = "showdown-skill";
         /// <summary>
+        /// PBH p.3 / Director's Cut p.30: may allocate Gear before the Showdown roll.
+        /// Options = <c>gear:{id}</c> and <c>crew:{id}</c> for the deciding player.
+        /// <see cref="ChoiceSubmission.Values"/> = <c>gearId:crewId</c> (empty crew = Onboard).
+        /// Decline via Accepted=false or SelectedOptionId <c>decline</c>.
+        /// ContextId <see cref="ShowdownSkillContexts"/>.
+        /// </summary>
+        public const string ShowdownGear = "showdown-gear";
+        /// <summary>
         /// Piracy Job that steals Inactive Jobs: attacker picks which rival hand Jobs to take
         /// (up to the printed max). Options = rival Inactive Job ids. Empty submit = steal none.
         /// </summary>

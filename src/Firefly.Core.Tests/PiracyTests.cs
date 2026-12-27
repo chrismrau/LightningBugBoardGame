@@ -454,6 +454,53 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void Prompted_showdown_offers_gear_allocate_and_decline()
+        {
+            // PBH p.3: "both players may allocate their Gear to any Crew they wish
+            // before the Showdown roll."
+            var (game, mal, zoe) = TwoShips();
+            game.Gear = GearIndex.LoadDefault();
+            Assert.True(mal.Roster.TryHire(game.Leaders!.Get("leader_malcolm"), out _));
+            Assert.True(zoe.Roster.TryHire(game.Leaders.Get("leader_zoe_jetwash"), out _));
+            mal.Gear.Add("gear_pistol");
+            mal.JobHand.Add(ContractJumper);
+            mal.TechBonus = 5;
+            zoe.JobHand.Add("job_badger_badgers-11-casino-caper");
+            var piracy = new PiracyAction();
+            var choice = new PiracyChoice { RivalId = "p2", PromptTableChoices = true };
+            Assert.False(piracy.TryPirate(
+                game, "p1", ContractJumper, choice, ScriptedRng.FromDieFaces(6), out _, out _));
+            Assert.True(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Tech },
+                ScriptedRng.FromDieFaces(6), out _, out var error) == false);
+            Assert.True(piracy.TryResume(
+                game, new ChoiceSubmission { Accepted = false, SelectedOptionId = "decline" },
+                ScriptedRng.FromDieFaces(6), out _, out error) == false);
+            Assert.True(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Fight },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error) == false);
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.ShowdownGear, game.PendingChoice!.Kind);
+            Assert.Equal(ShowdownSkillContexts.Attacker, game.PendingChoice.ContextId);
+            Assert.Contains("decline", game.PendingChoice.Options!);
+
+            var leaderId = mal.Roster.Leader!.Id;
+            Assert.False(piracy.TryResume(
+                game,
+                new ChoiceSubmission
+                {
+                    SelectedOptionId = "allocate",
+                    Values = new[] { "gear_pistol:" + leaderId }
+                },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error), error);
+            Assert.Equal(leaderId, Firefly.Core.Abilities.GearCarriage.CarrierOf(mal, "gear_pistol"));
+            // Zoe has no Gear, so defender allocate is skipped and the steal prompt opens after the roll.
+            Assert.Equal(PendingChoiceKinds.PiracyStealJobs, game.PendingChoice!.Kind);
+        }
+
+        [Fact]
         public void Prompted_bounty_confront_asks_for_boarding_skill()
         {
             var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);

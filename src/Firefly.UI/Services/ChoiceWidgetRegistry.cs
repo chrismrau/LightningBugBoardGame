@@ -22,6 +22,8 @@ public enum ChoiceWidgetMode
     GoodsMix,
     /// <summary>Split-crew team assignment stub.</summary>
     SplitCrew,
+    /// <summary>PBH Showdown Gear allocate / Decline.</summary>
+    ShowdownGear,
     /// <summary>Unknown / unconstrained — generic prompt + free SelectedOptionId or Value.</summary>
     Generic
 }
@@ -67,6 +69,7 @@ public static class ChoiceWidgetRegistry
             [PendingChoiceKinds.MisbehaveWarrantOrWanted] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.BoardingSkill] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.ShowdownSkill] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.ShowdownGear] = ChoiceWidgetMode.ShowdownGear,
 
             // Amount
             [PendingChoiceKinds.BribeAmount] = ChoiceWidgetMode.Amount,

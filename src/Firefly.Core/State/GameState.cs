@@ -157,6 +157,11 @@ namespace Firefly.Core.State
         /// Set while Work/Misbehave for the current attempt is in flight.
         /// </summary>
         public bool WorkGearLocked { get; set; }
+        /// <summary>
+        /// PBH p.3 / Director's Cut p.30: both players may allocate Gear before the Showdown roll.
+        /// While true, <see cref="Abilities.GearCarriage"/> may switch Gear even if Work is locked.
+        /// </summary>
+        public bool ShowdownGearAllocationOpen { get; set; }
         public BountyCatalog? Bounties { get; set; }
         public BountyDeck? BountyDeck { get; set; }
         public AllianceAlertCatalog? AllianceAlerts { get; set; }
@@ -255,6 +260,7 @@ namespace Firefly.Core.State
             PendingGoalWork = null;
             PendingChoice = null;
             WorkGearLocked = false;
+            ShowdownGearAllocationOpen = false;
             AlertTokenResolver.ClearSuspend(this);
             FlyRangeBonusThisAction = 0;
             FullBurnRangeRemaining = 0;
@@ -503,6 +509,7 @@ namespace Firefly.Core.State
                 return;
             ClearPendingEvents();
             WorkGearLocked = false;
+            ShowdownGearAllocationOpen = false;
             ActionsUsedThisTurn = 0;
             LastAction = TurnAction.None;
             CatalyzerRangeBonusThisTurn = 0;

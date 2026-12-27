@@ -87,6 +87,8 @@ namespace Firefly.Core.Actions
         private bool _pendingPromptSkills;
         private bool _pendingLone;
         private bool _pendingBoardingPassed;
+        private bool _pendingAttackerGearDecided;
+        private bool _pendingDefenderGearDecided;
         private bool _pendingRescue;
         private SkillCheckChoice? _pendingBoardingSkillCheck;
         private KillChoice? _pendingKillChoice;
@@ -219,6 +221,15 @@ namespace Firefly.Core.Actions
             }
             if (_pendingDefendChosen)
                 defendSkill = _pendingDefend;
+
+            if (!TryPromptShowdownGear(game, player, rival, promptBoth: true, out error))
+            {
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                return false;
+            }
 
             var showdown = Showdown.Resolve(
                 Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng,
@@ -511,6 +522,17 @@ namespace Firefly.Core.Actions
             if (_pendingAttackChosen)
                 attackSkill = _pendingAttack;
 
+            if (!TryPromptShowdownGear(game, player, defender: null, promptBoth: false, out error))
+            {
+                _pendingKind = PendingBountyKind.Lone;
+                _pendingLone = true;
+                _pendingPlayerId = playerId;
+                _pendingBountyId = bounty.Id;
+                _pendingCrewId = crewId;
+                _pendingAttack = attackSkill;
+                return false;
+            }
+
             ClearPending();
             var fugitiveSkill = Showdown.BestSkill(crew);
             var showdown = Showdown.Resolve(
@@ -760,6 +782,15 @@ namespace Firefly.Core.Actions
             if (_pendingDefendChosen)
                 defendSkill = _pendingDefend;
 
+            if (!TryPromptShowdownGear(game, player, rival, promptBoth: true, out error))
+            {
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                return false;
+            }
+
             var showdown = Showdown.Resolve(
                 Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng,
                 player, rival, attackSkill, defendSkill, game);
@@ -961,6 +992,8 @@ namespace Firefly.Core.Actions
             _pendingPromptSkills = false;
             _pendingLone = false;
             _pendingBoardingPassed = false;
+            _pendingAttackerGearDecided = false;
+            _pendingDefenderGearDecided = false;
         }
 
         private bool TryApplyBotch(
@@ -984,6 +1017,7 @@ namespace Firefly.Core.Actions
             var ctx = game.PendingChoice.ContextId ?? "";
             return string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal)
                 || string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal)
                 || (string.Equals(kind, PendingChoiceKinds.BribeAmount, StringComparison.Ordinal)
                     && ctx.StartsWith("bounty-board:", StringComparison.Ordinal))
                 || string.Equals(kind, PendingChoiceKinds.MeadowsRedirect, StringComparison.Ordinal)
@@ -1013,6 +1047,8 @@ namespace Firefly.Core.Actions
                 return TryResumeBoardingSkill(game, submission, rng, out result, out error);
             if (string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal))
                 return TryResumeShowdownSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal))
+                return TryResumeShowdownGear(game, submission, rng, out result, out error);
             if (string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal))
                 return TryResumeKill(game, submission, rng, out result, out error);
             error = $"Bounty cannot resume PendingChoice '{kind}'.";
@@ -1082,6 +1118,70 @@ namespace Firefly.Core.Actions
             _pendingKillChoice = merged;
             if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
                 return false;
+            return ReenterHunt(game, rng, out result, out error);
+        }
+
+        /// <summary>
+        /// Returns false when a Gear PendingChoice was set (caller should Remember and return false).
+        /// Scripted hunts (promptSkills false) skip the may.
+        /// </summary>
+        private bool TryPromptShowdownGear(
+            GameState game,
+            PlayerState attacker,
+            PlayerState? defender,
+            bool promptBoth,
+            out string? error)
+        {
+            error = null;
+            if (!_pendingPromptSkills)
+                return true;
+
+            if (!_pendingAttackerGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(attacker))
+                    _pendingAttackerGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, attacker, ShowdownSkillContexts.Attacker, out error))
+                        return false;
+                    error = "Attacker may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            if (promptBoth && defender != null && !_pendingDefenderGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(defender))
+                    _pendingDefenderGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, defender, ShowdownSkillContexts.Defender, out error))
+                        return false;
+                    error = "Defender may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool TryResumeShowdownGear(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out BountyResult? result, out string? error)
+        {
+            result = null;
+            var owner = game.GetPlayer(game.PendingChoice!.PlayerId);
+            var ctx = game.PendingChoice.ContextId ?? "";
+            if (!ShowdownGearPrompt.TryApply(game, owner, submission, out error))
+                return false;
+            if (!game.TrySubmitChoice(owner.Id, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+                _pendingDefenderGearDecided = true;
+            else
+                _pendingAttackerGearDecided = true;
             return ReenterHunt(game, rng, out result, out error);
         }
 

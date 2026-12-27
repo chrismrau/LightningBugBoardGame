@@ -1,0 +1,62 @@
+@using Firefly.Core.Actions
+@using Firefly.Core.State
+@using Firefly.UI.Services
+
+<div class="choice-widget">
+    <p class="hint">Assign each Gear to a Crew, or leave it Onboard. Decline keeps the current loadout.</p>
+    @foreach (var gearId in GearIds)
+    {
+        <label class="field">
+            <span>@gearId</span>
+            <select value="@CarrierOf(gearId)" @onchange="e => SetCarrier(gearId, e.Value?.ToString())">
+                <option value="">Onboard Ship</option>
+                @foreach (var crewId in CrewIds)
+                {
+                    <option value="@crewId">@crewId</option>
+                }
+            </select>
+        </label>
+    }
+    <button type="button" class="option-btn primary" @onclick="SubmitAllocate">Submit Gear</button>
+    <button type="button" class="option-btn" @onclick="Decline">Decline</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PendingChoiceView Choice { get; set; } = default!;
+    [Parameter] public EventCallback<ChoiceSubmission> SubmitRequested { get; set; }
+
+    private readonly Dictionary<string, string> _carriers = new(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<string> GearIds =>
+        (Choice.Options ?? Array.Empty<string>())
+            .Where(o => o.StartsWith(ShowdownGearPrompt.GearPrefix, StringComparison.Ordinal))
+            .Select(o => o.Substring(ShowdownGearPrompt.GearPrefix.Length));
+
+    private IEnumerable<string> CrewIds =>
+        (Choice.Options ?? Array.Empty<string>())
+            .Where(o => o.StartsWith(ShowdownGearPrompt.CrewPrefix, StringComparison.Ordinal))
+            .Select(o => o.Substring(ShowdownGearPrompt.CrewPrefix.Length));
+
+    private string CarrierOf(string gearId) =>
+        _carriers.TryGetValue(gearId, out var crew) ? crew : "";
+
+    private void SetCarrier(string gearId, string? crewId) =>
+        _carriers[gearId] = crewId ?? "";
+
+    private Task SubmitAllocate()
+    {
+        var values = GearIds.Select(id => id + ":" + CarrierOf(id)).ToList();
+        return SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            SelectedOptionId = "allocate",
+            Values = values
+        });
+    }
+
+    private Task Decline() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Accepted = false,
+            SelectedOptionId = ShowdownGearPrompt.Decline
+        });
+}

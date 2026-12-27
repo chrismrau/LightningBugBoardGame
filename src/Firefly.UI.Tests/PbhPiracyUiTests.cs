@@ -48,6 +48,54 @@ public sealed class PbhPiracyUiTests
     }
 
     [Fact]
+    public void Piracy_showdown_offers_gear_decline_when_attacker_has_gear()
+    {
+        var session = PbhTwoSeatSameSector();
+        var mal = session.Game.CurrentPlayer;
+        mal.JobHand.Add(ContractJumper);
+        mal.Gear.Add("gear_pistol");
+        mal.TechBonus = 8;
+        mal.FightBonus = 8;
+
+        Assert.True(session.TryWork(ContractJumper, out var error), error);
+        Assert.True(session.TrySubmitChoice(new ChoiceSubmission { SelectedOptionId = "p2" }, out error), error);
+        Assert.True(session.TrySubmitChoice(
+            new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk }, out error), error);
+
+        // Boarding can fail on live RNG; retry Work until the Showdown gear prompt or a loss path ends.
+        for (var i = 0; i < 12 && session.Game.PendingChoice == null && mal.FindActive(ContractJumper) != null; i++)
+        {
+            if (!session.Game.CanTakeAction(TurnAction.Work, out _))
+                session.EndTurn();
+            if (session.Game.CurrentPlayer.Id != "p1")
+                session.EndTurn();
+            Assert.True(session.TryWork(ContractJumper, out error), error);
+            if (session.Game.PendingChoice?.Kind == PendingChoiceKinds.RivalPlayer)
+                Assert.True(session.TrySubmitChoice(new ChoiceSubmission { SelectedOptionId = "p2" }, out error), error);
+            if (session.Game.PendingChoice?.Kind == PendingChoiceKinds.BoardingSkill)
+                Assert.True(session.TrySubmitChoice(
+                    new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk }, out error), error);
+        }
+
+        if (session.Game.PendingChoice?.Kind == PendingChoiceKinds.GoodsMix)
+            Assert.True(session.TrySubmitChoice(
+                new ChoiceSubmission { Accepted = false, SelectedOptionId = "decline" }, out error), error);
+
+        if (session.Game.PendingChoice?.Kind == PendingChoiceKinds.ShowdownSkill)
+            Assert.True(session.TrySubmitChoice(
+                new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Fight }, out error), error);
+        if (session.Game.PendingChoice?.Kind == PendingChoiceKinds.ShowdownSkill)
+            Assert.True(session.TrySubmitChoice(
+                new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Fight }, out error), error);
+
+        Assert.Equal(PendingChoiceKinds.ShowdownGear, session.Game.PendingChoice!.Kind);
+        var host = PendingHostBuilder.From(session.Game);
+        Assert.Equal(ChoiceWidgetMode.ShowdownGear, host.Choice!.WidgetMode);
+        Assert.True(session.TrySubmitChoice(
+            new ChoiceSubmission { Accepted = false, SelectedOptionId = "decline" }, out error), error);
+    }
+
+    [Fact]
     public void Bounty_confront_does_not_auto_pick_boarding_or_showdown_skills()
     {
         var session = PbhTwoSeatSameSector();
