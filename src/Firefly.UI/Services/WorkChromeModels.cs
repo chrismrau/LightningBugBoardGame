@@ -187,7 +187,7 @@ public static class WorkChromeBuilder
 
     /// <summary>
     /// PBH pp.8–12: face-up Most Wanted + own bound deliveries + jumps of rival-bound stacks.
-    /// Skills are chosen at submit time (best Fight/Tech/Talk; boarding Tech/Talk).
+    /// Boarding and Showdown Skills are chosen by the players (PBH p.3), not auto-picked.
     /// </summary>
     private static void AddBountyAttempts(
         GameState game,
@@ -558,7 +558,29 @@ public static class WorkChromeBuilder
             var dropoff = JobTerms.Dropoff(job);
             var hasDropoff = JobTerms.HasDropoff(job);
 
-            if (active == null)
+            if (PiracyAction.IsAnyRivalPiracy(job))
+            {
+                if (!game.UsePiratesBountyHunters)
+                {
+                    enabled = false;
+                    block = "Piracy Jobs require the Pirates & Bounty Hunters expansion.";
+                }
+                else if (active == null && player.ActiveJobs.Count >= player.ActiveJobLimit)
+                {
+                    enabled = false;
+                    block = $"Already have {player.ActiveJobLimit} active job(s).";
+                }
+                else if (PiracyAction.SameSectorRivalIds(game, player.Id).Count == 0)
+                {
+                    enabled = false;
+                    block = "Must share a sector with a rival ship (PBH: Any Rival).";
+                }
+                else
+                {
+                    site = WorkSite.Pickup;
+                }
+            }
+            else if (active == null)
             {
                 if (player.ActiveJobs.Count >= player.ActiveJobLimit)
                 {
@@ -569,11 +591,6 @@ public static class WorkChromeBuilder
                 {
                     enabled = false;
                     block = "Cortex Alert / Various pickups use the Bounty deck (PBH).";
-                }
-                else if (JobTerms.IsAnyRival(pickup.Location))
-                {
-                    enabled = false;
-                    block = "Any Rival piracy Jobs use PiracyAction.";
                 }
                 else if (!AtSite(game, player.SectorId, pickup.Location))
                 {

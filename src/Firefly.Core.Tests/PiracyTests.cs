@@ -344,6 +344,145 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void Prompted_piracy_asks_boarding_then_attacker_then_defender_skills()
+        {
+            // PBH p.3: "The player may choose to use either TECH or NEGOTIATE skill."
+            // "The Attacker must first choose which Skill they will use in the Showdown.
+            // The Defender then chooses which Skill they'll defend with."
+            var (game, mal, zoe) = TwoShips();
+            mal.JobHand.Add(ContractJumper);
+            mal.TechBonus = 5;
+            mal.FightBonus = 5;
+            zoe.JobHand.Add("job_badger_badgers-11-casino-caper");
+            var piracy = new PiracyAction();
+            var choice = new PiracyChoice { RivalId = "p2", PromptTableChoices = true };
+            Assert.False(piracy.TryPirate(
+                game, "p1", ContractJumper, choice, ScriptedRng.FromDieFaces(6, 5, 1),
+                out _, out var error));
+            Assert.Equal(PendingChoiceKinds.BoardingSkill, game.PendingChoice!.Kind);
+            Assert.Contains(SkillChoiceOptions.Tech, game.PendingChoice.Options!);
+            Assert.Contains(SkillChoiceOptions.Talk, game.PendingChoice.Options!);
+
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Tech },
+                ScriptedRng.FromDieFaces(6, 5, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.GoodsMix, game.PendingChoice!.Kind);
+            Assert.True(GoodsMixContexts.IsPiracyStash(game.PendingChoice.ContextId));
+            Assert.Equal("p2", game.PendingChoice.PlayerId);
+
+            Assert.False(piracy.TryResume(
+                game,
+                new ChoiceSubmission { Accepted = false, SelectedOptionId = "decline" },
+                ScriptedRng.FromDieFaces(6, 5, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.ShowdownSkill, game.PendingChoice!.Kind);
+            Assert.Equal(ShowdownSkillContexts.Attacker, game.PendingChoice.ContextId);
+            Assert.Equal("p1", game.PendingChoice.PlayerId);
+
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Fight },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.ShowdownSkill, game.PendingChoice!.Kind);
+            Assert.Equal(ShowdownSkillContexts.Defender, game.PendingChoice.ContextId);
+            Assert.Equal("p2", game.PendingChoice.PlayerId);
+
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.PiracyStealJobs, game.PendingChoice!.Kind);
+
+            Assert.True(piracy.TryResume(
+                game,
+                new ChoiceSubmission
+                {
+                    SelectedOptionId = "job_badger_badgers-11-casino-caper",
+                    Values = new[] { "job_badger_badgers-11-casino-caper" }
+                },
+                ScriptedRng.FromDieFaces(5, 1), out var result, out error), error);
+            Assert.True(result!.Success);
+            Assert.Equal(1, result.JobsStolen);
+        }
+
+        [Fact]
+        public void Prompted_stash_rearrange_can_protect_goods_the_max_pack_would_leave_open()
+        {
+            var (game, mal, zoe) = TwoShips();
+            mal.JobHand.Add(Pilfer);
+            mal.TechBonus = 5;
+            mal.FightBonus = 5;
+            mal.Fuel = 0;
+            mal.Parts = 0;
+            zoe.StashHold = 1;
+            zoe.Fuel = 0;
+            zoe.Parts = 0;
+            zoe.Cargo = 1;
+            zoe.Contraband = 1;
+            var piracy = new PiracyAction();
+            var choice = new PiracyChoice { RivalId = "p2", PromptTableChoices = true };
+            Assert.False(piracy.TryPirate(
+                game, "p1", Pilfer, choice, ScriptedRng.FromDieFaces(6), out _, out _));
+            Assert.True(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Tech },
+                ScriptedRng.FromDieFaces(6), out _, out var error) == false);
+            Assert.True(GoodsMixContexts.IsPiracyStash(game.PendingChoice!.ContextId));
+
+            // Defender hides Cargo, leaving Contraband stealable.
+            Assert.False(piracy.TryResume(
+                game,
+                new ChoiceSubmission { Values = new[] { "0", "0", "1", "0", "0", "0" } },
+                ScriptedRng.FromDieFaces(6, 5, 1), out _, out error));
+            Assert.Equal(ShowdownSkillContexts.Attacker, game.PendingChoice!.ContextId);
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Fight },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.True(GoodsMixContexts.IsPiracyJettison(game.PendingChoice!.ContextId));
+            Assert.False(piracy.TryResume(
+                game, new ChoiceSubmission { Accepted = false, SelectedOptionId = "decline" },
+                ScriptedRng.FromDieFaces(5, 1), out _, out error));
+            Assert.True(GoodsMixContexts.IsPiracySteal(game.PendingChoice!.ContextId));
+            Assert.True(piracy.TryResume(
+                game,
+                new ChoiceSubmission { Values = new[] { "0", "0", "0", "1" } },
+                ScriptedRng.FromDieFaces(5, 1), out var result, out error), error);
+            Assert.True(result!.Success);
+            Assert.Equal(1, result.GoodsStolen);
+            Assert.Equal(1, zoe.Cargo);
+            Assert.Equal(0, zoe.Contraband);
+            Assert.Equal(1, mal.Contraband);
+        }
+
+        [Fact]
+        public void Prompted_bounty_confront_asks_for_boarding_skill()
+        {
+            var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);
+            var mal = new PlayerState("p1", "Mal", Persephone) { TalkBonus = 1 };
+            var zoe = new PlayerState("p2", "Zoe", Persephone);
+            var game = new GameState(map, new[] { mal, zoe })
+            {
+                Bounties = BountyCatalog.LoadDefault(),
+                Crew = CrewCatalog.LoadDefault(),
+                UsePiratesBountyHunters = true
+            };
+            game.BountyDeck = new BountyDeck(
+                new[] { game.Bounties.Get("bounty_billy") }, new SystemRng(2), game.Bounties);
+            Assert.True(zoe.Roster.TryHire(game.Crew.Get("crew_billy"), out _));
+
+            var hunt = new BountyAction();
+            Assert.False(hunt.TryApprehendRival(
+                game, "p1", "bounty_billy", "p2", "crew_billy",
+                Skill.Fight, Skill.Talk, Skill.Talk, ScriptedRng.FromDieFaces(5, 6, 1),
+                out _, out var error, promptSkills: true));
+            Assert.Equal(PendingChoiceKinds.BoardingSkill, game.PendingChoice!.Kind);
+            Assert.False(hunt.TryResume(
+                game, new ChoiceSubmission { SelectedOptionId = SkillChoiceOptions.Talk },
+                ScriptedRng.FromDieFaces(5, 6, 1), out _, out error));
+            Assert.Equal(PendingChoiceKinds.ShowdownSkill, game.PendingChoice!.Kind);
+            Assert.Equal(ShowdownSkillContexts.Attacker, game.PendingChoice.ContextId);
+        }
+
+        [Fact]
         public void Bounty_confrontation_boarding_uses_shared_boarding_test()
         {
             var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);

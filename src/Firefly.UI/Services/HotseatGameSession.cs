@@ -43,6 +43,7 @@ public sealed class HotseatGameSession : IGameSession
     private MisbehaveResolver _misbehave = null!;
     private GoalWorkAction _goals = null!;
     private BountyAction _bounty = null!;
+    private PiracyAction _piracy = null!;
     private readonly IRng _rng;
 
     private sealed class DealStagedJob
@@ -381,6 +382,16 @@ public sealed class HotseatGameSession : IGameSession
             else if (string.Equals(kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal))
             {
                 ok = _morale.TryResume(_game, submission, out _, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (_piracy.OwnsPending(_game))
+            {
+                ok = _piracy.TryResume(_game, submission, _rng, out _, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (_bounty.OwnsPending(_game))
+            {
+                ok = _bounty.TryResume(_game, submission, _rng, out _, out error);
                 suspended = !ok && _game.PendingChoice != null;
             }
             else if (MisbehaveChoiceResume.OwnsPendingChoice(_game))
@@ -999,7 +1010,23 @@ public sealed class HotseatGameSession : IGameSession
         {
             if (GameIsOver(out error))
                 return false;
-            ok = _work.TryWork(_game, _game.CurrentPlayer.Id, jobId, out _, out error);
+            if (_game.Jobs != null
+                && _game.Jobs.TryGet(jobId, out var workJob)
+                && PiracyAction.IsAnyRivalPiracy(workJob))
+            {
+                ok = _piracy.TryPirate(
+                    _game,
+                    _game.CurrentPlayer.Id,
+                    jobId,
+                    new PiracyChoice { PromptTableChoices = true },
+                    _rng,
+                    out _,
+                    out error);
+            }
+            else
+            {
+                ok = _work.TryWork(_game, _game.CurrentPlayer.Id, jobId, out _, out error);
+            }
             suspended = !ok && _game.PendingChoice != null;
         }
         if (ok || suspended)
@@ -1164,14 +1191,11 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var player = _game.CurrentPlayer;
-            var rival = _game.GetPlayer(rivalId);
-            var attack = WorkChromeBuilder.BestAttackSkill(player);
-            var defend = WorkChromeBuilder.BestDefendSkill(rival);
-            var board = WorkChromeBuilder.BestBoardSkill(player, rival);
             ok = _bounty.TryApprehendRival(
                 _game, player.Id, bountyId, rivalId, crewId,
-                attack, defend, board, _rng,
-                out _, out error);
+                Skill.Fight, Skill.Fight, Skill.Tech, _rng,
+                out _, out error,
+                promptSkills: true);
             suspended = !ok && _game.PendingChoice != null;
         }
         if (ok || suspended)
@@ -1188,10 +1212,10 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var player = _game.CurrentPlayer;
-            var attack = WorkChromeBuilder.BestAttackSkill(player);
             ok = _bounty.TryApprehendLone(
-                _game, player.Id, bountyId, crewId, attack, _rng,
-                out _, out error);
+                _game, player.Id, bountyId, crewId, Skill.Fight, _rng,
+                out _, out error,
+                promptSkills: true);
             suspended = !ok && _game.PendingChoice != null;
         }
         if (ok || suspended)
@@ -1240,14 +1264,11 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var player = _game.CurrentPlayer;
-            var rival = _game.GetPlayer(fromPlayerId);
-            var attack = WorkChromeBuilder.BestAttackSkill(player);
-            var defend = WorkChromeBuilder.BestDefendSkill(rival);
-            var board = WorkChromeBuilder.BestBoardSkill(player, rival);
             ok = _bounty.TryJump(
                 _game, player.Id, fromPlayerId, bountyId,
-                attack, defend, board, _rng, rescue,
-                out _, out error);
+                Skill.Fight, Skill.Fight, Skill.Tech, _rng, rescue,
+                out _, out error,
+                promptSkills: true);
             suspended = !ok && _game.PendingChoice != null;
         }
         if (ok || suspended)
@@ -1642,6 +1663,7 @@ public sealed class HotseatGameSession : IGameSession
         _misbehave = new MisbehaveResolver();
         _goals = new GoalWorkAction();
         _bounty = new BountyAction();
+        _piracy = new PiracyAction();
         ClearDealStaging();
     }
 
