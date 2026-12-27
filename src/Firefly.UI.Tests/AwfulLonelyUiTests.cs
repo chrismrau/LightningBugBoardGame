@@ -21,12 +21,33 @@ public sealed class AwfulLonelyUiTests
 
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.Equal(1, snap.SeatCount);
+        Assert.Null(snap.BonusStartingCrew);
         Assert.NotNull(snap.SoloGoalPick);
         Assert.Equal(3, snap.SoloGoalPick!.Goals.Count);
         Assert.Contains(snap.ActionButtons, b => b.Id == "fly" && !b.Enabled);
         Assert.Contains(snap.ActionButtons, b => b.Kind == ActionChromeKind.EndTurn && !b.Enabled);
         Assert.Equal(20, snap.StorySheet.GameLengthTokensRemaining);
         Assert.Equal(4, snap.ActionsPerTurn);
+    }
+
+    [Fact]
+    public void After_starting_jobs_bonus_crew_overlay_offers_decline()
+    {
+        var session = new HotseatGameSession();
+        session.StartNew("scenario_awful-lonely-in-the-big-black");
+        while (session.Game.PendingChoice != null
+            && session.Game.PendingChoice.Kind == PendingChoiceKinds.StartingJobDiscard)
+        {
+            var keep = session.Game.CurrentPlayer.JobHand.Take(3).ToList();
+            Assert.True(session.TrySubmitChoice(new ChoiceSubmission { Values = keep }, out var error), error);
+        }
+
+        var snap = PlayViewSnapshot.From(session, session.Game.Map);
+        Assert.NotNull(snap.BonusStartingCrew);
+        Assert.Contains("up to 4 Crew", snap.BonusStartingCrew!.Prompt);
+        Assert.Contains("$1000", snap.BonusStartingCrew.Prompt);
+        Assert.True(snap.BonusStartingCrew.Cards.Count > 0);
+        Assert.Null(snap.SoloGoalPick);
     }
 
     [Fact]
@@ -59,7 +80,13 @@ public sealed class AwfulLonelyUiTests
         session.Game.GameLengthTokensRemaining = 1;
         Assert.True(session.TryMosey(Pelorum, out var error), error);
         Assert.True(session.Game.SoloFinalTurnInProgress);
-        Assert.False(session.Game.CanTakeAction(TurnAction.Fly, out _));
+        Assert.False(session.Game.CanTakeAction(TurnAction.Fly, out var flyError));
+        Assert.Contains("final turn", flyError, StringComparison.OrdinalIgnoreCase);
+        var finalSnap = PlayViewSnapshot.From(session, session.Game.Map);
+        Assert.Contains(finalSnap.ActionButtons, b => b.Id == "fly" && !b.Enabled);
+        Assert.Contains(
+            finalSnap.ActionButtons,
+            b => b.Id == "fly" && (b.DisabledReason ?? "").Contains("final turn", StringComparison.OrdinalIgnoreCase));
         session.EndTurn();
 
         var snap = PlayViewSnapshot.From(session, session.Game.Map);

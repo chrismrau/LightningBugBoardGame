@@ -194,6 +194,10 @@ namespace Firefly.Core.State
         /// Ending that turn checks the selected Goal.
         /// </summary>
         public bool SoloFinalTurnInProgress { get; set; }
+        /// <summary>
+        /// Awful Lonely bonus starting Crew choice has been taken or Declined.
+        /// </summary>
+        public bool BonusStartingCrewResolved { get; set; }
 
         /// <summary>
         /// Time's Not on Our Side: Disgruntled Tokens used as Game Length Tokens.
@@ -533,6 +537,10 @@ namespace Firefly.Core.State
                         || string.Equals(
                             PendingChoice.Kind,
                             PendingChoiceKinds.SoloGoalPick,
+                            StringComparison.Ordinal)
+                        || string.Equals(
+                            PendingChoice.Kind,
+                            PendingChoiceKinds.BonusStartingCrew,
                             StringComparison.Ordinal))))
             {
                 return;

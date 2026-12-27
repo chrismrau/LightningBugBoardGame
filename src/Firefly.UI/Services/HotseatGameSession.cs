@@ -363,7 +363,12 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             var kind = _game.PendingChoice?.Kind;
-            if (string.Equals(kind, PendingChoiceKinds.SoloGoalPick, StringComparison.Ordinal))
+            if (string.Equals(kind, PendingChoiceKinds.BonusStartingCrew, StringComparison.Ordinal))
+            {
+                ok = SoloStoryRules.TryResumeBonusCrew(_game, submission, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (string.Equals(kind, PendingChoiceKinds.SoloGoalPick, StringComparison.Ordinal))
             {
                 ok = SoloStoryRules.TryResumeGoalPick(_game, submission, out error);
                 suspended = !ok && _game.PendingChoice != null;
@@ -1713,7 +1718,8 @@ public sealed class HotseatGameSession : IGameSession
             UseBountyDeck = useBountyDeck,
             UseOperativesCorvette = useOperativesCorvette,
             UsePiratesBountyHunters = useBountyDeck,
-            InteractiveStartingJobDiscard = true
+            InteractiveStartingJobDiscard = true,
+            InteractiveBonusStartingCrew = true
         });
     }
 }

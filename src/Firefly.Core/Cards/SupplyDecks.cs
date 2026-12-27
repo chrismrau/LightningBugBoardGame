@@ -74,6 +74,25 @@ namespace Firefly.Core.Cards
             return false;
         }
 
+        /// <summary>
+        /// Removes a card from the draw pile or discard. Awful Lonely bonus Crew
+        /// may be selected "from any deck."
+        /// </summary>
+        public bool TryTakeFromDeckOrDiscard(string cardId, out SupplyCard card)
+        {
+            card = null!;
+            for (var i = 0; i < Deck.Count; i++)
+            {
+                if (string.Equals(Deck[i].Id, cardId, StringComparison.OrdinalIgnoreCase))
+                {
+                    card = Deck[i];
+                    Deck.RemoveAt(i);
+                    return true;
+                }
+            }
+            return TryTakeFromDiscard(cardId, out card);
+        }
+
         public bool TryTakeFromDiscard(string cardId, out SupplyCard card)
         {
             card = null!;

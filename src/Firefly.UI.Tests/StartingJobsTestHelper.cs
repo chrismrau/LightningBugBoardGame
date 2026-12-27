@@ -32,5 +32,22 @@ internal static class StartingJobsTestHelper
                 session.TrySubmitChoice(new ChoiceSubmission { Values = keep }, out var error),
                 error);
         }
+
+        if (session.Game.PendingChoice != null
+            && string.Equals(
+                session.Game.PendingChoice.Kind,
+                PendingChoiceKinds.BonusStartingCrew,
+                StringComparison.Ordinal))
+        {
+            Assert.True(
+                session.TrySubmitChoice(
+                    new ChoiceSubmission
+                    {
+                        Accepted = false,
+                        SelectedOptionId = SoloStoryRules.DeclineOption
+                    },
+                    out var declineError),
+                declineError);
+        }
     }
 }

@@ -40,8 +40,10 @@
 
 .action-btn.is-disabled,
 .action-btn:disabled {
-    opacity: 0.42;
+    opacity: 0.28;
     cursor: not-allowed;
+    filter: grayscale(0.7);
+    border-style: dashed;
 }
 
 .action-btn.kind-shoreleave {

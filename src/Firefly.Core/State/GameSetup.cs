@@ -155,6 +155,13 @@ namespace Firefly.Core.State
         /// Null suspends <see cref="PendingChoiceKinds.SoloGoalPick"/> for the player.
         /// </summary>
         public int? SoloGoalNumber { get; set; }
+        /// <summary>
+        /// Awful Lonely: suspend the printed bonus starting Crew "may" for the player.
+        /// Kernel tests leave this false and Decline.
+        /// </summary>
+        public bool InteractiveBonusStartingCrew { get; set; }
+        /// <summary>Scripted Awful Lonely bonus Crew card ids. Null uses interactive or Decline.</summary>
+        public IList<string>? BonusStartingCrewIds { get; set; }
     }
 
     /// <summary>
@@ -327,7 +334,9 @@ namespace Firefly.Core.State
                     game.DeferredSetup = new DeferredSetupFinish(
                         primeCount,
                         options.HavenChoices,
-                        options.SoloGoalNumber);
+                        options.SoloGoalNumber,
+                        options.InteractiveBonusStartingCrew,
+                        options.BonusStartingCrewIds);
                     if (StartingJobsRules.TrySuspendNextDiscard(game, out var discardError))
                         return game;
                     if (!string.IsNullOrEmpty(discardError) && game.PendingChoice != null)
@@ -369,7 +378,9 @@ namespace Firefly.Core.State
             var options = new GameSetupOptions
             {
                 HavenChoices = deferred.HavenChoices,
-                SoloGoalNumber = deferred.SoloGoalNumber
+                SoloGoalNumber = deferred.SoloGoalNumber,
+                InteractiveBonusStartingCrew = deferred.InteractiveBonusStartingCrew,
+                BonusStartingCrewIds = deferred.BonusStartingCrewIds
             };
             FinishSetupAfterJobs(game, seats, options, deferred.PrimeSupplyReveal);
         }
@@ -399,7 +410,11 @@ namespace Firefly.Core.State
 
             // Scenario setup (Any Port chooseHavens / warrants / Alliance Alert Tokens).
             ApplyScenarioSetup(game, seats, options);
-            SoloStoryRules.ApplySetup(game, options.SoloGoalNumber);
+            SoloStoryRules.ApplySetup(
+                game,
+                options.SoloGoalNumber,
+                options.InteractiveBonusStartingCrew,
+                options.BonusStartingCrewIds);
         }
 
         /// <summary>

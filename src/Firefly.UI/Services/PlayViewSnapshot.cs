@@ -41,6 +41,7 @@ public sealed class PlayViewSnapshot
     public GameOverView? GameOverOverlay { get; init; }
     public StartingJobsDiscardView? StartingJobsDiscard { get; init; }
     public SoloGoalPickView? SoloGoalPick { get; init; }
+    public BonusStartingCrewView? BonusStartingCrew { get; init; }
 
     public static PlayViewSnapshot From(IGameSession session, SectorMap map)
     {
@@ -182,7 +183,8 @@ public sealed class PlayViewSnapshot
             GameOver = game.GameOver,
             GameOverOverlay = GameOverBuilder.From(game),
             StartingJobsDiscard = StartingJobsDiscardBuilder.From(game),
-            SoloGoalPick = SoloGoalPickBuilder.From(game)
+            SoloGoalPick = SoloGoalPickBuilder.From(game),
+            BonusStartingCrew = BonusStartingCrewBuilder.From(game)
         };
     }
 

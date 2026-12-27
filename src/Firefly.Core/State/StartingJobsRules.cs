@@ -253,15 +253,21 @@ namespace Firefly.Core.State
         public int PrimeSupplyReveal { get; }
         public IDictionary<string, string>? HavenChoices { get; }
         public int? SoloGoalNumber { get; }
+        public bool InteractiveBonusStartingCrew { get; }
+        public IList<string>? BonusStartingCrewIds { get; }
 
         public DeferredSetupFinish(
             int primeSupplyReveal,
             IDictionary<string, string>? havenChoices,
-            int? soloGoalNumber = null)
+            int? soloGoalNumber = null,
+            bool interactiveBonusStartingCrew = false,
+            IList<string>? bonusStartingCrewIds = null)
         {
             PrimeSupplyReveal = primeSupplyReveal;
             HavenChoices = havenChoices;
             SoloGoalNumber = soloGoalNumber;
+            InteractiveBonusStartingCrew = interactiveBonusStartingCrew;
+            BonusStartingCrewIds = bonusStartingCrewIds;
         }
     }
 }

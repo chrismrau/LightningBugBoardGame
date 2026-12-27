@@ -1,3 +1,4 @@
+using System.Linq;
 using Firefly.Core.Actions;
 using Firefly.Core.Cards;
 using Firefly.Core.Map;
@@ -25,6 +26,8 @@ namespace Firefly.Core.Tests
             var card = ScenarioCatalog.LoadDefault().Get("scenario_awful-lonely-in-the-big-black");
             Assert.True(card.Solo);
             Assert.Equal(20, card.GameLengthTokenCount);
+            Assert.Equal(4, card.BonusStartingCrewMaxCards);
+            Assert.Equal(1000, card.BonusStartingCrewMaxTotalCost);
             Assert.Equal("selectedSoloGoalBeforeTimeExpires", card.WinType);
             Assert.Equal(3, card.SelectableGoals.Count);
             Assert.Equal("solidWithDistinctContacts", card.SelectableGoals[0].Type);
@@ -46,6 +49,73 @@ namespace Firefly.Core.Tests
             Assert.Null(game.SelectedSoloGoal);
             Assert.Equal(PendingChoiceKinds.SoloGoalPick, game.PendingChoice!.Kind);
             Assert.Null(WinCheck.Evaluate(game, WinPhase.Immediate));
+        }
+
+        [Fact]
+        public void Interactive_setup_offers_bonus_crew_with_decline()
+        {
+            var game = GameSetup.Create(
+                new[]
+                {
+                    new PlayerSeat("p1", "Mal", Persephone, shipId: "ship_serenity", leaderId: "leader_malcolm")
+                },
+                new GameSetupOptions
+                {
+                    ScenarioCardId = "scenario_awful-lonely-in-the-big-black",
+                    DealStartingJobs = false,
+                    InteractiveBonusStartingCrew = true,
+                    Rng = new SystemRng(1)
+                });
+
+            Assert.Equal(PendingChoiceKinds.BonusStartingCrew, game.PendingChoice!.Kind);
+            Assert.Contains(SoloStoryRules.DeclineOption, game.PendingChoice.Options!);
+            Assert.True(
+                SoloStoryRules.TryResumeBonusCrew(
+                    game,
+                    new ChoiceSubmission
+                    {
+                        Accepted = false,
+                        SelectedOptionId = SoloStoryRules.DeclineOption
+                    },
+                    out var error),
+                error);
+            Assert.True(game.BonusStartingCrewResolved);
+            Assert.Equal(1, game.CurrentPlayer.Roster.Count);
+            Assert.Equal(PendingChoiceKinds.SoloGoalPick, game.PendingChoice!.Kind);
+        }
+
+        [Fact]
+        public void Bonus_crew_select_hires_up_to_four_cards_totaling_one_thousand()
+        {
+            var game = GameSetup.Create(
+                new[]
+                {
+                    new PlayerSeat("p1", "Mal", Persephone, shipId: "ship_serenity", leaderId: "leader_malcolm")
+                },
+                new GameSetupOptions
+                {
+                    ScenarioCardId = "scenario_awful-lonely-in-the-big-black",
+                    DealStartingJobs = false,
+                    InteractiveBonusStartingCrew = true,
+                    Rng = new SystemRng(1)
+                });
+
+            var pick = SoloStoryRules.ListBonusCrewCandidates(game)
+                .Where(c => c.Cost > 0 && c.Cost <= 1000)
+                .OrderBy(c => c.Cost)
+                .Take(1)
+                .Select(c => c.Id)
+                .ToList();
+            Assert.NotEmpty(pick);
+            var cash = game.CurrentPlayer.Cash;
+            Assert.True(
+                SoloStoryRules.TryResumeBonusCrew(
+                    game,
+                    new ChoiceSubmission { SelectedOptionId = pick[0], Values = pick },
+                    out var error),
+                error);
+            Assert.Equal(2, game.CurrentPlayer.Roster.Count);
+            Assert.Equal(cash, game.CurrentPlayer.Cash);
         }
 
         [Fact]
