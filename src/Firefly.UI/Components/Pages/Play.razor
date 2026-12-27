@@ -96,9 +96,9 @@
                          OpenPlayerIdChanged="OnRivalOpenChanged"
                          InspectRequested="OnCardInspect" />
             <DiscardBrowser View="_snap.Discards"
-                            IsOpen="_discardOpen"
+                            IsOpen="_discardPanel.IsOpen"
                             IsOpenChanged="OnDiscardOpenChanged"
-                            FocusTarget="_discardFocus"
+                            FocusTarget="_discardPanel.FocusTarget"
                             FocusTargetConsumed="OnDiscardFocusConsumed"
                             InspectRequested="OnDiscardInspect" />
             <VerseMap SelectedSectorId="_snap.SelectedSectorId"
@@ -168,8 +168,7 @@
     private string? _dealContact;
     private bool _shipSheetOpen;
     private bool _storySheetOpen;
-    private bool _discardOpen;
-    private string? _discardFocus;
+    private readonly DiscardPanelState _discardPanel = new();
     private string? _openRivalId;
     private CardFaceView? _inspectedCard;
 
@@ -284,6 +283,8 @@
         }
         else if (_economyMode == EconomyUiMode.BuyPick)
         {
+            // Collapse Buy chrome on pending / spent Buy. Do not close the discard
+            // panel here — a map pick or pending choice is not Buy finishing.
             if (_snap.HasPendingEvents || !Session.Game.CanTakeAction(TurnAction.Buy, out _))
                 _economyMode = EconomyUiMode.None;
         }
@@ -553,7 +554,7 @@
             _economyMode = EconomyUiMode.BuyPick;
             RebuildEconomyChrome();
             if (_buyChrome.Planet != null)
-                OpenDiscardBrowser(DiscardBrowseTargets.Supply(_buyChrome.Planet));
+                OpenDiscardBrowserForBuy(DiscardBrowseTargets.Supply(_buyChrome.Planet));
             _toast = null;
             return;
         }
@@ -939,9 +940,9 @@
     private void OnBuyBrowseDiscard()
     {
         if (!string.IsNullOrEmpty(_buyChrome.Planet))
-            OpenDiscardBrowser(DiscardBrowseTargets.Supply(_buyChrome.Planet));
+            OpenDiscardBrowserForBuy(DiscardBrowseTargets.Supply(_buyChrome.Planet));
         else
-            OpenDiscardBrowser();
+            OpenDiscardBrowserForBuy();
     }
 
     private void OnPoach(BetterOfferTargetView target)
@@ -1016,8 +1017,7 @@
         ClearCrewUi();
         _shipSheetOpen = false;
         _storySheetOpen = false;
-        _discardOpen = false;
-        _discardFocus = null;
+        _discardPanel.Close();
         _openRivalId = null;
         Session.StartNew(args.ScenarioId, args.BlueSun, args.Bounty, args.Kalidasa, args.SeatCount);
         _map = Session.Game.Map;
@@ -1136,32 +1136,36 @@
         _openRivalId = playerId;
         // Right-edge polish: rival drawer and discards are mutually exclusive.
         if (!string.IsNullOrEmpty(playerId))
-        {
-            _discardOpen = false;
-            _discardFocus = null;
-        }
+            _discardPanel.Close();
     }
 
     /// <summary>
     /// Opens the discard browser, optionally focused on a <see cref="DiscardBrowseTargets"/> key.
+    /// Player / Deal browse: stays open until the player closes it.
     /// </summary>
     private void OpenDiscardBrowser(string? focusTarget = null)
     {
         _openRivalId = null;
-        _discardFocus = focusTarget;
-        _discardOpen = true;
+        _discardPanel.OpenManual(focusTarget);
+    }
+
+    /// <summary>
+    /// Buy flow auto-open / Inspect discards. Closes when Buy finishes or is cancelled.
+    /// </summary>
+    private void OpenDiscardBrowserForBuy(string? focusTarget = null)
+    {
+        _openRivalId = null;
+        _discardPanel.OpenForBuy(focusTarget);
     }
 
     private void OnDiscardOpenChanged(bool open)
     {
-        _discardOpen = open;
+        _discardPanel.UserSetOpen(open);
         if (open)
             _openRivalId = null;
-        if (!open)
-            _discardFocus = null;
     }
 
-    private void OnDiscardFocusConsumed() => _discardFocus = null;
+    private void OnDiscardFocusConsumed() => _discardPanel.FocusConsumed();
 
     private void ClearFlyUi()
     {
@@ -1178,6 +1182,7 @@
 
     private void ClearEconomyUi(bool cancelConsider)
     {
+        var endingBuy = _economyMode == EconomyUiMode.BuyPick || _discardPanel.OpenedForBuy;
         if (cancelConsider)
         {
             if (Session.DealConsideredJobs != null)
@@ -1187,6 +1192,8 @@
         }
         _economyMode = EconomyUiMode.None;
         _dealContact = null;
+        if (endingBuy)
+            _discardPanel.OnBuyEnded();
         RebuildEconomyChrome();
     }
 
