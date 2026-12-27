@@ -37,6 +37,7 @@ public sealed class HotseatGameSession : IGameSession
     private DealAction _deal = null!;
     private BuyAction _buy = null!;
     private ShoreLeaveAction _shore = null!;
+    private MoraleBoosterAction _morale = null!;
     private PoachAction _poach = null!;
     private WorkAction _work = null!;
     private MisbehaveResolver _misbehave = null!;
@@ -375,6 +376,11 @@ public sealed class HotseatGameSession : IGameSession
             else if (string.Equals(kind, PendingChoiceKinds.HavenFuelAmount, StringComparison.Ordinal))
             {
                 ok = _shore.TryResumeHavenFuel(_game, submission, out _, out error);
+                suspended = !ok && _game.PendingChoice != null;
+            }
+            else if (string.Equals(kind, PendingChoiceKinds.MoraleBoosterTarget, StringComparison.Ordinal))
+            {
+                ok = _morale.TryResume(_game, submission, out _, out error);
                 suspended = !ok && _game.PendingChoice != null;
             }
             else if (MisbehaveChoiceResume.OwnsPendingChoice(_game))
@@ -937,6 +943,27 @@ public sealed class HotseatGameSession : IGameSession
             if (GameIsOver(out error))
                 return false;
             ok = _shore.TryShoreLeave(_game, _game.CurrentPlayer.Id, out _, out error);
+            suspended = !ok && _game.PendingChoice != null;
+        }
+        if (ok || suspended)
+            Changed?.Invoke();
+        return ok || suspended;
+    }
+
+    public bool TryMoraleBooster(string? targetCrewId, out string? error)
+    {
+        bool ok;
+        var suspended = false;
+        lock (_gate)
+        {
+            if (GameIsOver(out error))
+                return false;
+            ok = _morale.TryClearDisgruntled(
+                _game,
+                _game.CurrentPlayer.Id,
+                new MoraleBoosterRequest { TargetCrewId = targetCrewId },
+                out _,
+                out error);
             suspended = !ok && _game.PendingChoice != null;
         }
         if (ok || suspended)
@@ -1609,6 +1636,7 @@ public sealed class HotseatGameSession : IGameSession
         _deal = new DealAction();
         _buy = new BuyAction();
         _shore = new ShoreLeaveAction();
+        _morale = new MoraleBoosterAction();
         _poach = new PoachAction();
         _work = new WorkAction();
         _misbehave = new MisbehaveResolver();

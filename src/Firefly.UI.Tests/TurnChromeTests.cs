@@ -25,7 +25,7 @@ public sealed class TurnChromeTests
         Assert.Contains(buttons, b => b.Id == "deal" && b.Enabled);
         Assert.Contains(buttons, b => b.Id == "work" && b.Enabled);
         Assert.Contains(buttons, b => b.Id == "buy" && b.Enabled);
-        Assert.Contains(buttons, b => b.Id == "crew" && b.Enabled);
+        Assert.Contains(buttons, b => b.Id == "crew" && !b.Enabled);
         Assert.Contains(buttons, b => b.Id == "shore-leave" && b.Enabled);
         Assert.Contains(buttons, b => b.Kind == ActionChromeKind.EndTurn && b.Enabled);
         Assert.Contains(buttons, b => b.Kind == ActionChromeKind.BetterOffer && !b.Enabled);
@@ -123,8 +123,9 @@ public sealed class TurnChromeTests
         snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.False(snap.Pending.HasPending);
         Assert.All(
-            snap.ActionButtons.Where(b => b.Kind == ActionChromeKind.TurnAction),
+            snap.ActionButtons.Where(b => b.Kind == ActionChromeKind.TurnAction && b.Id != "crew"),
             b => Assert.True(b.Enabled));
+        Assert.Contains(snap.ActionButtons, b => b.Id == "crew" && !b.Enabled);
     }
 
     [Fact]

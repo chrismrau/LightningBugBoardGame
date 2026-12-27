@@ -1,0 +1,80 @@
+@using Firefly.UI.Services
+
+@if (Chrome.Mode == CrewUiMode.PickTarget)
+{
+    <div class="crew-chrome" role="region" aria-label="Crew action">
+        <div class="crew-label">
+            <strong>Crew</strong>
+            <span class="hint">@(Chrome.StatusHint ?? "Morale Booster / Love Bot")</span>
+        </div>
+
+        @if (Chrome.Targets.Count == 0)
+        {
+            <div class="crew-actions">
+                <span class="status warn">@(Chrome.BlockReason ?? "No legal Disgruntled crew.")</span>
+                <button type="button" class="crew-btn ghost" @onclick="CancelRequested">Cancel</button>
+            </div>
+        }
+        else
+        {
+            <div class="chip-row">
+                @foreach (var target in Chrome.Targets)
+                {
+                    var selected = string.Equals(_selectedId, target.CrewId, StringComparison.Ordinal);
+                    <button type="button"
+                            class="chip @(selected ? "is-on" : null)"
+                            @onclick="() => Select(target.CrewId)">
+                        @target.Name
+                        @if (target.IsLeader)
+                        {
+                            <span class="tag">Leader</span>
+                        }
+                        <span class="tag">Disgruntled</span>
+                    </button>
+                }
+            </div>
+            <div class="crew-actions">
+                <button type="button"
+                        class="crew-btn primary"
+                        disabled="@string.IsNullOrEmpty(_selectedId)"
+                        @onclick="Confirm">
+                    Clear Disgruntled
+                </button>
+                <button type="button" class="crew-btn ghost" @onclick="CancelRequested">Cancel</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public CrewChromeView Chrome { get; set; } = default!;
+    [Parameter] public EventCallback CancelRequested { get; set; }
+    [Parameter] public EventCallback<string> ConfirmRequested { get; set; }
+
+    private string? _selectedId;
+    private string? _syncedKey;
+
+    protected override void OnParametersSet()
+    {
+        var key = string.Join("|", Chrome.Targets.Select(t => t.CrewId));
+        if (!string.Equals(_syncedKey, key, StringComparison.Ordinal))
+        {
+            _syncedKey = key;
+            _selectedId = Chrome.Targets.Count == 1 ? Chrome.Targets[0].CrewId : null;
+        }
+        else if (_selectedId != null
+            && Chrome.Targets.All(t => !string.Equals(t.CrewId, _selectedId, StringComparison.Ordinal)))
+        {
+            _selectedId = null;
+        }
+    }
+
+    private void Select(string crewId) => _selectedId = crewId;
+
+    private Task Confirm()
+    {
+        if (string.IsNullOrEmpty(_selectedId))
+            return Task.CompletedTask;
+        return ConfirmRequested.InvokeAsync(_selectedId);
+    }
+}
