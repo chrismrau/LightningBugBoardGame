@@ -121,6 +121,8 @@
 
     <CardInspectOverlay Face="_inspectedCard" Closed="OnCardInspectClosed" />
     <StartingJobsChrome View="_snap.StartingJobsDiscard" ConfirmRequested="OnStartingJobsConfirmed" />
+    <BonusStartingCrewChrome View="_snap.BonusStartingCrew" ConfirmRequested="OnBonusCrewConfirmed" />
+    <SoloGoalPickChrome View="_snap.SoloGoalPick" ConfirmRequested="OnSoloGoalConfirmed" />
     <GameOverOverlay View="_snap.GameOverOverlay" RestartRequested="OnGameOverRestart" />
 
     @if (!string.IsNullOrEmpty(_toast))
@@ -424,12 +426,17 @@
                 _toast = "Not a legal Mosey destination.";
                 return;
             }
+            // Drop Mosey mode before the kernel call so a Fly-ends-turn refresh
+            // does not rebuild Mosey chrome on the new turn.
+            _flyMode = FlyUiMode.None;
             if (Session.TryMosey(sectorId, out var error))
             {
-                _flyMode = FlyUiMode.None;
+                Refresh();
                 _toast = $"Moseyed to {sectorId}.";
                 return;
             }
+            _flyMode = FlyUiMode.Mosey;
+            Refresh();
             _toast = error;
             _pendingHost?.SetError(error);
             return;
@@ -507,6 +514,11 @@
             return;
         if (action == TurnAction.Fly)
         {
+            if (!Session.Game.CanTakeAction(TurnAction.Fly, out var flyError))
+            {
+                _toast = flyError;
+                return;
+            }
             ClearEconomyUi(cancelConsider: true);
             ClearWorkUi();
             ClearCrewUi();
@@ -576,6 +588,7 @@
         }
         _flyMode = kind;
         _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
+        _mapLegalSectorIds = _flyChrome.LegalSectorIds;
         _toast = null;
     }
 
@@ -982,6 +995,12 @@
     private void OnStartingJobsConfirmed(ChoiceSubmission submission) =>
         OnChoiceSubmitted(submission);
 
+    private void OnBonusCrewConfirmed(ChoiceSubmission submission) =>
+        OnChoiceSubmitted(submission);
+
+    private void OnSoloGoalConfirmed(ChoiceSubmission submission) =>
+        OnChoiceSubmitted(submission);
+
     private void OnGameOverRestart() =>
         OnRestart((_snap.ScenarioCardId, _snap.UseBlueSun, _snap.UseBountyDeck, _snap.UseOperativesCorvette, _snap.SeatCount));
 
@@ -1144,6 +1163,7 @@
     {
         _flyMode = FlyUiMode.None;
         _flyChrome = FlyLegalBuilder.Build(Session.Game, Session.Movement, _flyMode, null);
+        _mapLegalSectorIds = Array.Empty<string>();
     }
 
     private static bool IsFullBurnHopPending(GameState game) =>

@@ -398,9 +398,12 @@ public static class ActionBarBuilder
                 ok = crewOk;
                 error = crewReason;
             }
+            var label = action.ToString();
+            if (!ok && action == TurnAction.Fly && game.SoloFinalTurnInProgress)
+                label = "Fly (final turn)";
             list.Add(new ActionButtonView(
                 action.ToString().ToLowerInvariant(),
-                action.ToString(),
+                label,
                 ok,
                 ok ? null : error,
                 action,
@@ -439,15 +442,29 @@ public static class ActionBarBuilder
                 game.PendingChoice.Kind,
                 PendingChoiceKinds.StartingJobDiscard,
                 StringComparison.Ordinal);
+        var soloGoalPick = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.SoloGoalPick,
+                StringComparison.Ordinal);
+        var bonusCrew = game.PendingChoice != null
+            && string.Equals(
+                game.PendingChoice.Kind,
+                PendingChoiceKinds.BonusStartingCrew,
+                StringComparison.Ordinal);
         list.Add(new ActionButtonView(
             "end-turn",
             "End Turn",
-            Enabled: !gameOver && !startingJobs,
+            Enabled: !gameOver && !startingJobs && !soloGoalPick && !bonusCrew,
             DisabledReason: gameOver
                 ? "The game is over."
                 : startingJobs
                     ? "Discard starting Jobs before the first turn."
-                    : null,
+                    : bonusCrew
+                        ? "Choose or Decline bonus starting Crew before the game begins."
+                        : soloGoalPick
+                            ? "Select a solo Goal before the game begins."
+                            : null,
             TurnAction: null,
             ActionChromeKind.EndTurn));
 

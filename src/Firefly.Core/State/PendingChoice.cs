@@ -309,6 +309,18 @@ namespace Firefly.Core.State
         /// <see cref="ChoiceSubmission.Values"/> = Job ids to keep (empty = discard all).
         /// </summary>
         public const string StartingJobDiscard = "starting-job-discard";
+        /// <summary>
+        /// Awful Lonely: "Before the Game begins, select one of the following Goals."
+        /// Options are printed Goal numbers as strings.
+        /// </summary>
+        public const string SoloGoalPick = "solo-goal-pick";
+        /// <summary>
+        /// Awful Lonely Set Up: "you may also select up to 4 Crew cards from any deck
+        /// - up to a total value of $1000." Printed "may" — Decline is legal.
+        /// <see cref="ChoiceSubmission.Values"/> = Crew card ids. Decline via Accepted=false
+        /// or SelectedOptionId <c>decline</c>.
+        /// </summary>
+        public const string BonusStartingCrew = "bonus-starting-crew";
     }
 
     /// <summary>Discrete option ids for <see cref="PendingChoiceKinds.NavSkillResult"/>.</summary>

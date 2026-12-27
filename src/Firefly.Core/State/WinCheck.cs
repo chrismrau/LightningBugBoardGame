@@ -151,8 +151,12 @@ namespace Firefly.Core.State
                         return null;
                     return MostSolidThenCrewValue(game);
                 case "deferredConsensus":
-                case "selectedSoloGoalBeforeTimeExpires":
                     return null;
+                case "selectedSoloGoalBeforeTimeExpires":
+                    // Goal 3 can complete during play. Goals 1–2 wait for "End the game".
+                    return SoloStoryRules.EvaluateSelectedGoal(
+                        game,
+                        gameEnd: game.SoloFinalTurnInProgress && phase == WinPhase.EndOfTurn);
                 default:
                     return null;
             }

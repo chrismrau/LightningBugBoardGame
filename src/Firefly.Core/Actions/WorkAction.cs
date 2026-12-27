@@ -181,6 +181,8 @@ namespace Firefly.Core.Actions
                 return false;
             }
             var player = game.GetPlayer(playerId);
+            if (proceed)
+                SoloStoryRules.NoteMisbehaveProceed(game);
             if (pending.IsGoalWork)
             {
                 if (!proceed)

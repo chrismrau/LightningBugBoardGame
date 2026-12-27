@@ -1,0 +1,92 @@
+@using Firefly.Core.State
+@using Firefly.UI.Services
+
+@if (View is { } view)
+{
+    <div class="bonus-crew-overlay" role="dialog" aria-modal="true" aria-labelledby="bonus-crew-title">
+        <div class="bonus-crew-panel">
+            <p class="eyebrow">The Set Up</p>
+            <h2 id="bonus-crew-title">@view.PlayerName — bonus starting Crew</h2>
+            <p class="prompt">@view.Prompt</p>
+            <p class="hint">Selected @_selected.Count / @view.MaxCards · $@TotalCost / $@view.MaxTotalCost</p>
+
+            <div class="card-grid">
+                @foreach (var card in view.Cards)
+                {
+                    var keeping = _selected.Contains(card.Id);
+                    var wouldExceed = !keeping && (_selected.Count >= view.MaxCards || TotalCost + card.Cost > view.MaxTotalCost);
+                    <div class="card-slot @(keeping ? "is-keep" : null)">
+                        <CardFace Face="card.Face" />
+                        <p class="meta">@card.Planet · $@card.Cost</p>
+                        <button type="button"
+                                class="keep-btn @(keeping ? "primary" : null)"
+                                disabled="@wouldExceed"
+                                @onclick="() => Toggle(card.Id)">
+                            @(keeping ? "Selected" : "Select")
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="actions">
+                <button type="button" class="decline-btn" @onclick="Decline">Decline</button>
+                <button type="button"
+                        class="confirm-btn"
+                        disabled="@(_selected.Count == 0)"
+                        @onclick="Confirm">
+                    Take selected Crew
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public BonusStartingCrewView? View { get; set; }
+    [Parameter] public EventCallback<ChoiceSubmission> ConfirmRequested { get; set; }
+
+    private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
+    private string? _boundKey;
+
+    private int TotalCost =>
+        View == null
+            ? 0
+            : View.Cards.Where(c => _selected.Contains(c.Id)).Sum(c => c.Cost);
+
+    protected override void OnParametersSet()
+    {
+        var key = View == null ? null : string.Join("|", View.Cards.Select(c => c.Id));
+        if (!string.Equals(key, _boundKey, StringComparison.Ordinal))
+        {
+            _selected.Clear();
+            _boundKey = key;
+        }
+    }
+
+    private void Toggle(string id)
+    {
+        if (!_selected.Add(id))
+            _selected.Remove(id);
+    }
+
+    private Task Decline() =>
+        ConfirmRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Accepted = false,
+            SelectedOptionId = SoloStoryRules.DeclineOption,
+            Values = new List<string>()
+        });
+
+    private Task Confirm()
+    {
+        var ids = View == null
+            ? new List<string>()
+            : View.Cards.Where(c => _selected.Contains(c.Id)).Select(c => c.Id).ToList();
+        return ConfirmRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Accepted = true,
+            SelectedOptionId = ids.Count > 0 ? ids[0] : SoloStoryRules.DeclineOption,
+            Values = ids
+        });
+    }
+}

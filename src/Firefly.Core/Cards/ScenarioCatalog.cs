@@ -113,7 +113,7 @@ namespace Firefly.Core.Cards
         public IReadOnlyList<ScenarioGoal> Goals { get; }
         /// <summary>
         /// Solo Story Cards (Awful Lonely) print selectable win Goals instead of
-        /// sequential Work Goals. Display-only until the kernel applies a pick.
+        /// sequential Work Goals. The player picks one before the game begins.
         /// </summary>
         public IReadOnlyList<ScenarioGoal> SelectableGoals { get; }
         public IReadOnlyList<ScenarioSpecialRule> SpecialRules { get; }
@@ -146,6 +146,17 @@ namespace Firefly.Core.Cards
         /// Story Cards take precedence over Set Up Cards.
         /// </summary>
         public StartingJobsPlan? StartingJobs { get; }
+        /// <summary>Printed Solo Play Story Card (Awful Lonely).</summary>
+        public bool Solo { get; }
+        /// <summary>
+        /// Story Card Game Length Tokens (Awful Lonely: 20 Disgruntled Tokens).
+        /// Distinct from Time's Not on Our Side Setup tokens.
+        /// </summary>
+        public int? GameLengthTokenCount { get; }
+        /// <summary>Awful Lonely: up to this many bonus starting Crew cards.</summary>
+        public int BonusStartingCrewMaxCards { get; }
+        /// <summary>Awful Lonely: bonus starting Crew total printed cost cap.</summary>
+        public int BonusStartingCrewMaxTotalCost { get; }
 
         public ScenarioCard(
             string id,
@@ -170,7 +181,11 @@ namespace Firefly.Core.Cards
             IReadOnlyList<ScenarioGoal>? selectableGoals = null,
             IReadOnlyList<ScenarioSpecialRule>? specialRules = null,
             int winOptionalCash = 0,
-            StartingJobsPlan? startingJobs = null)
+            StartingJobsPlan? startingJobs = null,
+            bool solo = false,
+            int? gameLengthTokenCount = null,
+            int bonusStartingCrewMaxCards = 0,
+            int bonusStartingCrewMaxTotalCost = 0)
         {
             Id = id;
             Name = name;
@@ -195,6 +210,10 @@ namespace Firefly.Core.Cards
             GoalWorkRequiresSolidPatienceAndMrUniverse = goalWorkRequiresSolidPatienceAndMrUniverse;
             GoalWarrantsPreserveSolidPatienceAndMrUniverse = goalWarrantsPreserveSolidPatienceAndMrUniverse;
             StartingJobs = startingJobs;
+            Solo = solo;
+            GameLengthTokenCount = gameLengthTokenCount;
+            BonusStartingCrewMaxCards = bonusStartingCrewMaxCards;
+            BonusStartingCrewMaxTotalCost = bonusStartingCrewMaxTotalCost;
         }
 
         public ScenarioGoal? Goal(int number)
@@ -264,6 +283,11 @@ namespace Firefly.Core.Cards
                 var goals = ParseGoals(card, "goals");
                 var selectableGoals = ParseGoals(card, "selectableGoals");
 
+                var solo = card.TryGetProperty("solo", out var soloEl)
+                    && soloEl.ValueKind == JsonValueKind.True;
+                int? gameLengthTokenCount = null;
+                var bonusCrewMaxCards = 0;
+                var bonusCrewMaxCost = 0;
                 var startingAlert = false;
                 var startingWarrants = 0;
                 ChooseHavensSetup? chooseHavens = null;
@@ -272,6 +296,19 @@ namespace Firefly.Core.Cards
                 if (card.TryGetProperty("setup", out var setupEl))
                 {
                     startingJobs = StartingJobsPlan.Parse(setupEl);
+                    if (setupEl.TryGetProperty("gameLengthTokens", out var glt)
+                        && glt.ValueKind == JsonValueKind.Object)
+                    {
+                        var count = IntProp(glt, "count");
+                        if (count > 0)
+                            gameLengthTokenCount = count;
+                    }
+                    if (setupEl.TryGetProperty("bonusStartingCrew", out var bonus)
+                        && bonus.ValueKind == JsonValueKind.Object)
+                    {
+                        bonusCrewMaxCards = IntProp(bonus, "maxCards");
+                        bonusCrewMaxCost = IntProp(bonus, "maxTotalCost");
+                    }
                     if (setupEl.TryGetProperty("startingAlertCard", out var alertEl)
                         && alertEl.ValueKind == JsonValueKind.True)
                         startingAlert = true;
@@ -354,7 +391,11 @@ namespace Firefly.Core.Cards
                     selectableGoals,
                     specialRules,
                     winOptionalCash,
-                    startingJobs));
+                    startingJobs,
+                    solo,
+                    gameLengthTokenCount,
+                    bonusCrewMaxCards,
+                    bonusCrewMaxCost));
             }
             return new ScenarioCatalog(list);
         }

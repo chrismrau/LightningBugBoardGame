@@ -34,6 +34,17 @@
         <span class="label">Warrants</span>
         <span class="value">@Snapshot.Warrants</span>
     </div>
+    @if (Snapshot.StorySheet.GameLengthTokensRemaining is int tokens)
+    {
+        <div class="stat timer">
+            <span class="label">Game Length</span>
+            <span class="value">
+                @(Snapshot.StorySheet.SoloFinalTurn
+                    ? "Final turn"
+                    : tokens == 1 ? "1 token" : $"{tokens} tokens")
+            </span>
+        </div>
+    }
     @if (Snapshot.StorySheet.UsesGoalTokens)
     {
         <div class="stat">
@@ -71,7 +82,9 @@
             if (sheet.Goals.Count == 0)
                 return "Win conditions";
             if (sheet.GoalsAreSelectable)
-                return $"{sheet.Goals.Count} Goals to pick";
+                return sheet.SelectedSoloGoal is int selected
+                    ? $"Goal {selected}"
+                    : $"{sheet.Goals.Count} Goals to pick";
             return $"{sheet.CompletedGoalCount}/{sheet.Goals.Count} Goals";
         }
     }

@@ -31,6 +31,11 @@ public sealed class StorySheetView
     public required IReadOnlyList<StorySpecialRuleView> SpecialRules { get; init; }
     public required IReadOnlyList<StorySeatProgressView> SeatProgress { get; init; }
     public required int CompletedGoalCount { get; init; }
+    public int? SelectedSoloGoal { get; init; }
+    public int? GameLengthTokensRemaining { get; init; }
+    public bool SoloFinalTurn { get; init; }
+    public int MisbehaveCardsProceeded { get; init; }
+    public string? TimerHint { get; init; }
     /// <summary>
     /// Printed travel/pay/arrive Goal finish (FAQ 4.1 p.7: no Work Action without a Skill Test).
     /// Null when the Story has no such open Goal.
@@ -80,9 +85,16 @@ public static class StorySheetBuilder
 
         var goalsAreSelectable = scenario.Goals.Count == 0 && scenario.SelectableGoals.Count > 0;
         var sourceGoals = scenario.Goals.Count > 0 ? scenario.Goals : scenario.SelectableGoals;
+        IReadOnlyList<ScenarioGoal> cashGoals = sourceGoals;
+        if (goalsAreSelectable)
+        {
+            cashGoals = game.SelectedSoloGoal is int selected
+                ? sourceGoals.Where(g => g.Number == selected).ToList()
+                : Array.Empty<ScenarioGoal>();
+        }
         var usesTokens = UsesGoalTokens(scenario);
         var goals = sourceGoals
-            .Select(g => ToGoal(player, g, goalsAreSelectable))
+            .Select(g => ToGoal(player, g, goalsAreSelectable, game.SelectedSoloGoal))
             .ToList();
 
         var seats = game.Players
@@ -106,8 +118,8 @@ public static class StorySheetBuilder
             GoalTokenUrl = usesTokens ? TokenArtUrls.Goal : null,
             GoalTokens = player.GoalTokens,
             GoalTokensToWin = WinGoalTokens(scenario),
-            CashHint = CashHint(scenario, player, sourceGoals),
-            CompactCashHint = CompactCashHint(scenario, sourceGoals),
+            CashHint = CashHint(scenario, player, cashGoals),
+            CompactCashHint = CompactCashHint(scenario, cashGoals),
             SeatCash = player.Cash,
             SeatName = player.Name,
             Goals = goals,
@@ -117,8 +129,14 @@ public static class StorySheetBuilder
                 .ToList(),
             SeatProgress = seats,
             CompletedGoalCount = goalsAreSelectable
-                ? 0
+                ? (game.SelectedSoloGoal != null
+                    && player.CompletedGoals.Contains(game.SelectedSoloGoal.Value) ? 1 : 0)
                 : goals.Count(g => g.Completed),
+            SelectedSoloGoal = game.SelectedSoloGoal,
+            GameLengthTokensRemaining = game.SoloFlyEndsTurn ? game.GameLengthTokensRemaining : null,
+            SoloFinalTurn = game.SoloFinalTurnInProgress,
+            MisbehaveCardsProceeded = game.MisbehaveCardsProceeded,
+            TimerHint = TimerHint(game),
             TravelPayFinish = TravelPayFinish(game, player, scenario)
         };
     }
@@ -174,7 +192,7 @@ public static class StorySheetBuilder
             "deferredConsensus" =>
                 "This Story is resolved by table consensus.",
             "selectedSoloGoalBeforeTimeExpires" =>
-                "Before the game begins, select one Goal. Complete it before time expires.",
+                "Before the Game begins, select one Goal. Complete it before time expires.",
             _ => string.IsNullOrWhiteSpace(type)
                 ? "The Story Card details how to win."
                 : type
@@ -203,6 +221,11 @@ public static class StorySheetBuilder
             SpecialRules = Array.Empty<StorySpecialRuleView>(),
             SeatProgress = Array.Empty<StorySeatProgressView>(),
             CompletedGoalCount = 0,
+            SelectedSoloGoal = null,
+            GameLengthTokensRemaining = null,
+            SoloFinalTurn = false,
+            MisbehaveCardsProceeded = 0,
+            TimerHint = null,
             TravelPayFinish = null
         };
 
@@ -240,17 +263,37 @@ public static class StorySheetBuilder
         return $"Complete Goal {goal.Number}: {goal.Name}";
     }
 
-    private static StoryGoalView ToGoal(PlayerState player, ScenarioGoal goal, bool selectable)
+    private static StoryGoalView ToGoal(
+        PlayerState player,
+        ScenarioGoal goal,
+        bool selectable,
+        int? selectedSoloGoal)
     {
         var lines = GoalLines(goal);
+        var completed = player.CompletedGoals.Contains(goal.Number);
+        if (selectable && selectedSoloGoal is int selected && selected != goal.Number)
+            completed = false;
         return new StoryGoalView(
             goal.Number,
             goal.Name,
-            !selectable && player.CompletedGoals.Contains(goal.Number),
+            completed,
             lines,
             goal.Cash > 0 ? goal.Cash : null,
             goal.Pay > 0 ? goal.Pay : null,
             goal.GoalTokens > 0 ? goal.GoalTokens : null);
+    }
+
+    private static string? TimerHint(GameState game)
+    {
+        if (!game.SoloFlyEndsTurn)
+            return null;
+        if (game.SoloFinalTurnInProgress)
+            return "Final turn — no Fly.";
+        if (game.GameLengthTokensRemaining is int remaining)
+            return remaining == 1
+                ? "1 Game Length Token left."
+                : $"{remaining} Game Length Tokens left.";
+        return null;
     }
 
     private static List<string> GoalLines(ScenarioGoal goal)
