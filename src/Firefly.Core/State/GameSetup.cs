@@ -115,7 +115,14 @@ namespace Firefly.Core.State
         /// </summary>
         public Action<GameState>? AfterLeadersHired { get; set; }
         /// <summary>
-        /// Blue Sun / Kalidasa: place the Operative's Corvette. Off for core-only setup.
+        /// Kalidasa: Operative's Corvette and Kalidasa Nav cards. Off for core-only setup.
+        /// Director's Cut p.43–44: Kalidasa Nav cards and the Corvette enter when Kalidasa is used.
+        /// </summary>
+        public bool UseKalidasa { get; set; }
+
+        /// <summary>
+        /// Places the Operative's Corvette. Implied by <see cref="UseKalidasa"/>;
+        /// kept so older setup callers that only set the ship still bring Kalidasa cards.
         /// </summary>
         public bool UseOperativesCorvette { get; set; }
 
@@ -194,8 +201,8 @@ namespace Firefly.Core.State
         public const string AllianceCruiserStartSectorId = "alliance-white-sun-r1-02";
 
         /// <summary>
-        /// Blue Sun / Kalidasa: Operative's Corvette starts at Cortex Relay 2
-        /// when that ship is in the game.
+        /// Kalidasa: Operative's Corvette starts at Cortex Relay 2
+        /// when that expansion is in the game.
         /// </summary>
         public const string OperativeCorvetteStartSectorId = "rim-cortex-relay-2-r1-11";
 
@@ -263,7 +270,8 @@ namespace Firefly.Core.State
                     shipId: setup.PurchaseShipsFromBank ? null : seat.ShipId));
             }
 
-            var corvette = options.UseOperativesCorvette ? OperativeCorvetteStartSectorId : null;
+            var kalidasa = options.UseKalidasa || options.UseOperativesCorvette;
+            var corvette = kalidasa ? OperativeCorvetteStartSectorId : null;
             var reavers = options.UseBlueSun
                 ? BlueSunReaverCutterStartSectorIds
                 : new[] { CoreReaverCutterStartSectorId };
@@ -275,6 +283,7 @@ namespace Firefly.Core.State
                 Setup = setup,
                 Scenario = scenario,
                 UseBlueSun = options.UseBlueSun,
+                UseKalidasa = kalidasa,
                 UseAlertTokens = options.UseBlueSun && options.UseAlertTokens != false,
                 Jobs = JobCatalog.LoadDefault(),
                 Contacts = ContactCatalog.LoadDefault(),
@@ -287,7 +296,12 @@ namespace Firefly.Core.State
                 Supply = SupplyCatalog.LoadDefault()
             };
 
-            game.Decks = NavCatalog.BuildDecks(GameData.NavCardsPath, rng);
+            // Director's Cut p.4 / p.43: expansion Nav cards enter the decks only with that expansion.
+            game.Decks = NavCatalog.BuildDecks(
+                GameData.NavCardsPath,
+                rng,
+                useBlueSun: options.UseBlueSun,
+                useKalidasa: kalidasa);
             // GF9 p.4 / FAQ 4.1 p.1 / SetupCards.json navReshuffle:
             // Standard: place RESHUFFLE (Alliance Cruiser / Reaver Cutter) in discard for 3+ players.
             game.Decks.ApplyReshuffleSetup(setup, players.Count);

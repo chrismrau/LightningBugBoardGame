@@ -50,7 +50,7 @@ public sealed class ExpansionChromeTests
     public void Corvette_toggle_places_map_marker()
     {
         var session = StartingJobsTestHelper.Ready();
-        session.StartNew(SmokeScenarios.DefaultId, useOperativesCorvette: true);
+        session.StartNew(SmokeScenarios.DefaultId, useKalidasa: true);
         StartingJobsTestHelper.KeepUpToLimit(session);
 
         Assert.Equal(
@@ -112,7 +112,7 @@ public sealed class ExpansionChromeTests
     public void PendingHost_shows_Corvette_encounter_options()
     {
         var session = StartingJobsTestHelper.Ready();
-        session.StartNew(SmokeScenarios.DefaultId, useOperativesCorvette: true);
+        session.StartNew(SmokeScenarios.DefaultId, useKalidasa: true);
         StartingJobsTestHelper.KeepUpToLimit(session);
         var game = session.Game;
         var player = game.CurrentPlayer;
@@ -134,7 +134,7 @@ public sealed class ExpansionChromeTests
     public void Snapshot_includes_ExpansionChrome_when_PBH_on()
     {
         var session = StartingJobsTestHelper.Ready();
-        session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, useOperativesCorvette: true);
+        session.StartNew(SmokeScenarios.DefaultId, useBountyDeck: true, useKalidasa: true);
         StartingJobsTestHelper.KeepUpToLimit(session);
         var snap = PlayViewSnapshot.From(session, session.Game.Map);
         Assert.True(snap.Expansions.BountyDeckInPlay);

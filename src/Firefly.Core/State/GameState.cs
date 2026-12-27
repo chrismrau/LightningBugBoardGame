@@ -108,6 +108,11 @@ namespace Firefly.Core.State
         /// </summary>
         public bool UseBlueSun { get; set; }
         /// <summary>
+        /// Kalidasa expansion in play (Operative's Corvette and Kalidasa Nav cards).
+        /// Set from <see cref="GameSetupOptions.UseKalidasa"/>.
+        /// </summary>
+        public bool UseKalidasa { get; set; }
+        /// <summary>
         /// Blue Sun physical Alert Tokens (spawn / resolve / permanent Reaver Space).
         /// Off for core-only; on when <see cref="GameSetupOptions.UseBlueSun"/> unless a Setup card disables them.
         /// </summary>

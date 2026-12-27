@@ -17,6 +17,7 @@ public interface IGameSession
     string ScenarioCardId { get; }
     bool UseBlueSun { get; }
     bool UseBountyDeck { get; }
+    bool UseKalidasa { get; }
     bool UseOperativesCorvette { get; }
     string? SelectedSectorId { get; }
 
@@ -46,7 +47,7 @@ public interface IGameSession
         string scenarioCardId,
         bool useBlueSun = false,
         bool useBountyDeck = false,
-        bool useOperativesCorvette = false,
+        bool useKalidasa = false,
         int seatCount = 1);
 
     /// <summary>Configured hotseat seat count (1 or 2 for smoke).</summary>

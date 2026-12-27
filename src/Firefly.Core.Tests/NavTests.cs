@@ -20,10 +20,24 @@ namespace Firefly.Core.Tests
         [Fact]
         public void Regional_decks_each_have_sixty_cards()
         {
+            // Combined Blue Sun + Kalidasa (Director's Cut p.43).
             var decks = NavCatalog.BuildDecks(NavPath, new SystemRng(1));
             Assert.Equal(60, decks.Alliance.DrawCount);
             Assert.Equal(60, decks.Border.DrawCount);
             Assert.Equal(60, decks.Rim.DrawCount);
+        }
+
+        [Fact]
+        public void Core_regional_decks_are_forty_and_have_no_rim_or_corvette_cards()
+        {
+            // GF9 p.2 / Director's Cut p.4: two Nav Decks, 40 cards each.
+            var decks = NavCatalog.BuildDecks(NavPath, new SystemRng(1), useBlueSun: false, useKalidasa: false);
+            Assert.Equal(40, decks.Alliance.DrawCount);
+            Assert.Equal(40, decks.Border.DrawCount);
+            Assert.Equal(0, decks.Rim.DrawCount);
+            Assert.Equal(0, decks.Alliance.CountCard("nav_persistent-pursuit"));
+            Assert.Equal(0, decks.Border.CountCard("nav_persistent-pursuit"));
+            Assert.Equal(0, decks.Rim.CountCard("nav_persistent-pursuit"));
         }
 
         [Fact]

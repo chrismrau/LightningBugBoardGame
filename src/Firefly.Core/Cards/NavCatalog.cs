@@ -37,7 +37,19 @@ namespace Firefly.Core.Cards
             return new NavCatalog(cards);
         }
 
-        public static NavDecks BuildDecks(string navCardsPath, IRng? rng = null)
+        /// <summary>
+        /// Builds regional Nav decks from expansion copy counts.
+        /// Defaults keep the combined 60/60/60 decks used by existing kernel tests.
+        /// Game setup passes the expansions actually in play.
+        /// Director's Cut p.4: core is two 40-card decks. p.43: Kalidasa adds 20 Alliance
+        /// and 20 Border cards. p.6: Blue Sun 30 Rim cards, Kalidasa 31 Rim cards;
+        /// p.43: both expansions combine Rim to 60 and keep one Reaver Cutter.
+        /// </summary>
+        public static NavDecks BuildDecks(
+            string navCardsPath,
+            IRng? rng = null,
+            bool useBlueSun = true,
+            bool useKalidasa = true)
         {
             var catalog = LoadFromFile(navCardsPath);
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -52,9 +64,10 @@ namespace Firefly.Core.Cards
             {
                 var card = catalog.Get(dto.Id);
                 var counts = dto.Counts ?? new NavCountsDto();
-                AddCopies(alliance, card, counts.Alliance);
-                AddCopies(border, card, counts.Border);
-                AddCopies(rim, card, counts.Rim);
+                RegionalCopies(dto.Id, counts, useBlueSun, useKalidasa, out var a, out var b, out var r);
+                AddCopies(alliance, card, a);
+                AddCopies(border, card, b);
+                AddCopies(rim, card, r);
             }
 
             rng ??= new SystemRng();
@@ -197,6 +210,104 @@ namespace Firefly.Core.Cards
                 pile.Add(card);
         }
 
+        /// <summary>
+        /// Regional copies for the expansions in play. Combined alliance/border/rim
+        /// counts in JSON are the both-expansions totals; mixed cards are split using
+        /// those totals plus the per-expansion copy counts.
+        /// </summary>
+        internal static void RegionalCopies(
+            string id,
+            int core,
+            int blueSun,
+            int kalidasa,
+            int alliance,
+            int border,
+            int rim,
+            bool useBlueSun,
+            bool useKalidasa,
+            out int allianceCopies,
+            out int borderCopies,
+            out int rimCopies)
+        {
+            allianceCopies = 0;
+            borderCopies = 0;
+            rimCopies = 0;
+
+            // Mixed cards appear in more than one expansion; JSON dest counts are
+            // the both-on totals, so reconstruct the printed splits.
+            if (id == "nav_cruiser-patrol")
+            {
+                allianceCopies = core + (useKalidasa ? kalidasa : 0);
+                return;
+            }
+
+            if (id == "nav_reaver-cutter")
+            {
+                // Core Border reshuffle stays. Rim gets one Cutter when either Rim
+                // expansion is on; both-on still keeps a single reshuffle (DC p.43).
+                borderCopies = core;
+                rimCopies = (useBlueSun || useKalidasa) ? 1 : 0;
+                return;
+            }
+
+            if (id == "nav_reavers-on-the-hunt")
+            {
+                // Combined: border 7 = core 5 + Kalidasa 2; rim 8 = Kalidasa 2 + Blue Sun 6.
+                borderCopies = core + (useKalidasa ? 2 : 0);
+                rimCopies = (useKalidasa ? 2 : 0) + (useBlueSun ? blueSun : 0);
+                return;
+            }
+
+            if (id == "nav_the-big-black")
+            {
+                // Combined: alliance 27 = core 25 + Kalidasa 2; border 21 = core 18 + Kalidasa 3;
+                // rim 20 = Kalidasa 10 + Blue Sun 10.
+                allianceCopies = 25 + (useKalidasa ? 2 : 0);
+                borderCopies = 18 + (useKalidasa ? 3 : 0);
+                rimCopies = (useKalidasa ? 10 : 0) + (useBlueSun ? 10 : 0);
+                return;
+            }
+
+            var sources = (core > 0 ? 1 : 0) + (blueSun > 0 ? 1 : 0) + (kalidasa > 0 ? 1 : 0);
+            if (sources > 1)
+            {
+                throw new InvalidDataException(
+                    $"Nav card '{id}' has mixed expansion copies without a regional split.");
+            }
+
+            var include = (core > 0)
+                || (useBlueSun && blueSun > 0)
+                || (useKalidasa && kalidasa > 0);
+            if (!include)
+                return;
+
+            allianceCopies = alliance;
+            borderCopies = border;
+            rimCopies = rim;
+        }
+
+        private static void RegionalCopies(
+            string id,
+            NavCountsDto counts,
+            bool useBlueSun,
+            bool useKalidasa,
+            out int allianceCopies,
+            out int borderCopies,
+            out int rimCopies) =>
+            RegionalCopies(
+                id,
+                counts.Core,
+                counts.BlueSun,
+                counts.Kalidasa,
+                counts.Alliance,
+                counts.Border,
+                counts.Rim,
+                useBlueSun,
+                useKalidasa,
+                out allianceCopies,
+                out borderCopies,
+                out rimCopies);
+
         private sealed class NavFile
         {
             public List<NavCardDto>? NavCards { get; set; }
@@ -249,6 +360,9 @@ namespace Firefly.Core.Cards
 
         private sealed class NavCountsDto
         {
+            public int Core { get; set; }
+            public int BlueSun { get; set; }
+            public int Kalidasa { get; set; }
             public int Alliance { get; set; }
             public int Border { get; set; }
             public int Rim { get; set; }

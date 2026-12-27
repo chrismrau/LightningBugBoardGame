@@ -33,6 +33,7 @@ public sealed class PlayViewSnapshot
     public required DiscardBrowserView Discards { get; init; }
     public required bool UseBlueSun { get; init; }
     public required bool UseBountyDeck { get; init; }
+    public required bool UseKalidasa { get; init; }
     public required bool UseOperativesCorvette { get; init; }
     public required int SeatCount { get; init; }
     public required ExpansionChromeView Expansions { get; init; }
@@ -176,6 +177,7 @@ public sealed class PlayViewSnapshot
             Discards = DiscardBrowserBuilder.From(game),
             UseBlueSun = session.UseBlueSun,
             UseBountyDeck = session.UseBountyDeck,
+            UseKalidasa = session.UseKalidasa,
             UseOperativesCorvette = session.UseOperativesCorvette,
             SeatCount = game.Players.Count,
             Expansions = ExpansionChromeBuilder.From(game),
