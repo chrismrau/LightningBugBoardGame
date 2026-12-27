@@ -17,6 +17,10 @@
         <button type="button" class="option-btn" @onclick="SubmitSelected">
             Submit (@_selected.Count)
         </button>
+        @if (string.Equals(Choice.Kind, PendingChoiceKinds.PiracyStealJobs, StringComparison.Ordinal))
+        {
+            <button type="button" class="option-btn" @onclick="SubmitStealNone">Steal none</button>
+        }
     }
     else
     {
@@ -64,6 +68,16 @@
         });
     }
 
+    private Task SubmitStealNone() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            SelectedOptionId = "steal-none",
+            Accepted = false,
+            Values = new List<string>()
+        });
+
     private static string FormatLabel(string id) =>
-        id.Replace('-', ' ').Replace('_', ' ');
+        string.Equals(id, "steal-none", StringComparison.Ordinal)
+            ? "Steal none"
+            : id.Replace('-', ' ').Replace('_', ' ');
 }

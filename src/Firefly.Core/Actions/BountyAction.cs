@@ -69,7 +69,8 @@ namespace Firefly.Core.Actions
         {
             None,
             Confront,
-            Jump
+            Jump,
+            Lone
         }
 
         private PendingBountyKind _pendingKind;
@@ -80,6 +81,14 @@ namespace Firefly.Core.Actions
         private Skill _pendingAttack;
         private Skill _pendingDefend;
         private Skill _pendingBoard;
+        private bool _pendingAttackChosen;
+        private bool _pendingDefendChosen;
+        private bool _pendingBoardChosen;
+        private bool _pendingPromptSkills;
+        private bool _pendingLone;
+        private bool _pendingBoardingPassed;
+        private bool _pendingAttackerGearDecided;
+        private bool _pendingDefenderGearDecided;
         private bool _pendingRescue;
         private SkillCheckChoice? _pendingBoardingSkillCheck;
         private KillChoice? _pendingKillChoice;
@@ -103,11 +112,14 @@ namespace Firefly.Core.Actions
             out string? error,
             KillChoice? killChoice = null,
             SkillCheckChoice? boardingSkillCheck = null,
-            bool? acceptMeadowsRedirect = null)
+            bool? acceptMeadowsRedirect = null,
+            bool promptSkills = false)
         {
             result = null;
             if (!_resuming)
                 ClearPending();
+            if (promptSkills)
+                _pendingPromptSkills = true;
 
             if (!BeginWork(game, playerId, bountyId, out var player, out var bounty, out error))
                 return false;
@@ -135,13 +147,32 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
+            if (_pendingPromptSkills && !_pendingBoardChosen)
+            {
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendBoardingSkill(game, player, rival, bounty.Id, out error))
+                    return false;
+                error = "Choose Tech or Negotiate for the Boarding Test.";
+                return false;
+            }
+            if (_pendingBoardChosen)
+                boardSkill = _pendingBoard;
+
             if (!BoardingTest.IsAllowedSkill(boardSkill, rival, out error))
                 return false;
 
-            if (!TryPassBoarding(
+            bool boarded;
+            if (_pendingBoardingPassed)
+            {
+                boarded = true;
+            }
+            else if (!TryPassBoarding(
                     game, player, rival, boardSkill, boardingSkillCheck, rng,
                     contextId: $"bounty-board:confront:{bounty.Id}",
-                    out var boarded, out error))
+                    out boarded, out error))
             {
                 if (game.PendingChoice != null)
                 {
@@ -161,17 +192,63 @@ namespace Firefly.Core.Actions
                 result = new BountyResult(BountyHuntKind.Confrontation, bounty.Id, success: false, boardingFailed: true);
                 return true;
             }
+            _pendingBoardingPassed = true;
 
-            ClearPending();
-            var showdown = Showdown.Resolve(Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng);
+            if (_pendingPromptSkills && !_pendingAttackChosen)
+            {
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendShowdownSkill(game, player, ShowdownSkillContexts.Attacker, out error))
+                    return false;
+                error = "Attacker chooses a Showdown Skill.";
+                return false;
+            }
+            if (_pendingAttackChosen)
+                attackSkill = _pendingAttack;
+
+            if (_pendingPromptSkills && !_pendingDefendChosen)
+            {
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendShowdownSkill(game, rival, ShowdownSkillContexts.Defender, out error))
+                    return false;
+                error = "Defender chooses a Showdown Skill.";
+                return false;
+            }
+            if (_pendingDefendChosen)
+                defendSkill = _pendingDefend;
+
+            if (!TryPromptShowdownGear(game, player, rival, promptBoth: true, out error))
+            {
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                return false;
+            }
+
+            var showdown = Showdown.Resolve(
+                Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng,
+                player, rival, attackSkill, defendSkill, game);
             if (!showdown.AttackerWins)
             {
-                var killed = ApplyBotch(game, player, bounty, rng, killChoice);
+                RememberConfront(
+                    playerId, bounty.Id, rivalId, crewId,
+                    attackSkill, defendSkill, boardSkill,
+                    boardingSkillCheck, killChoice);
+                if (!TryApplyBotch(game, player, bounty, rng, killChoice, out var killed, out error))
+                    return false;
+                ClearPending();
                 if (!game.TryConsumeAction(TurnAction.Work, out error))
                     return false;
                 result = new BountyResult(BountyHuntKind.Confrontation, bounty.Id, false, crewKilled: killed, showdown: showdown);
                 return true;
             }
+            ClearPending();
 
             // Meadows on the defender: may Kill Meadows instead of Apprehend.
             if (MeadowsRedirect.NeedsChoice(rival, acceptMeadowsRedirect))
@@ -352,7 +429,8 @@ namespace Firefly.Core.Actions
                         out result,
                         out error,
                         _pendingKillChoice,
-                        _pendingBoardingSkillCheck);
+                        _pendingBoardingSkillCheck,
+                        promptSkills: _pendingPromptSkills);
                 }
 
                 return TryApprehendRival(
@@ -368,7 +446,8 @@ namespace Firefly.Core.Actions
                     out result,
                     out error,
                     _pendingKillChoice,
-                    _pendingBoardingSkillCheck);
+                    _pendingBoardingSkillCheck,
+                    promptSkills: _pendingPromptSkills);
             }
             finally
             {
@@ -385,9 +464,14 @@ namespace Firefly.Core.Actions
             IRng rng,
             out BountyResult? result,
             out string? error,
-            KillChoice? killChoice = null)
+            KillChoice? killChoice = null,
+            bool promptSkills = false)
         {
             result = null;
+            if (!_resuming)
+                ClearPending();
+            if (promptSkills)
+                _pendingPromptSkills = true;
             if (!BeginWork(game, playerId, bountyId, out var player, out var bounty, out error))
                 return false;
             if (game.Crew == null || !game.Crew.TryGet(crewId, out var crew))
@@ -421,10 +505,49 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            var showdown = Showdown.Resolve(Showdown.Of(player, attackSkill), Showdown.BestSkill(crew), rng);
+            // PBH p.10: attacker still chooses a Showdown Skill; the Fugitive uses best available Skill.
+            if (_pendingPromptSkills && !_pendingAttackChosen)
+            {
+                _pendingKind = PendingBountyKind.Lone;
+                _pendingLone = true;
+                _pendingPlayerId = playerId;
+                _pendingBountyId = bounty.Id;
+                _pendingCrewId = crewId;
+                _pendingAttack = attackSkill;
+                if (!TrySuspendShowdownSkill(game, player, ShowdownSkillContexts.Attacker, out error))
+                    return false;
+                error = "Attacker chooses a Showdown Skill.";
+                return false;
+            }
+            if (_pendingAttackChosen)
+                attackSkill = _pendingAttack;
+
+            if (!TryPromptShowdownGear(game, player, defender: null, promptBoth: false, out error))
+            {
+                _pendingKind = PendingBountyKind.Lone;
+                _pendingLone = true;
+                _pendingPlayerId = playerId;
+                _pendingBountyId = bounty.Id;
+                _pendingCrewId = crewId;
+                _pendingAttack = attackSkill;
+                return false;
+            }
+
+            ClearPending();
+            var fugitiveSkill = Showdown.BestSkill(crew);
+            var showdown = Showdown.Resolve(
+                Showdown.Of(player, attackSkill), fugitiveSkill, rng,
+                player, null, attackSkill, Skill.Fight, game);
             if (!showdown.AttackerWins)
             {
-                var killed = ApplyBotch(game, player, bounty, rng, killChoice);
+                _pendingKind = PendingBountyKind.Lone;
+                _pendingLone = true;
+                _pendingPlayerId = playerId;
+                _pendingBountyId = bounty.Id;
+                _pendingCrewId = crewId;
+                if (!TryApplyBotch(game, player, bounty, rng, killChoice, out var killed, out error))
+                    return false;
+                ClearPending();
                 if (!game.TryConsumeAction(TurnAction.Work, out error))
                     return false;
                 result = new BountyResult(BountyHuntKind.LoneTarget, bounty.Id, false, crewKilled: killed, showdown: showdown);
@@ -550,11 +673,14 @@ namespace Firefly.Core.Actions
             out BountyResult? result,
             out string? error,
             KillChoice? killChoice = null,
-            SkillCheckChoice? boardingSkillCheck = null)
+            SkillCheckChoice? boardingSkillCheck = null,
+            bool promptSkills = false)
         {
             result = null;
             if (!_resuming)
                 ClearPending();
+            if (promptSkills)
+                _pendingPromptSkills = true;
 
             if (!CanStart(game, playerId, out var player, out error))
                 return false;
@@ -581,13 +707,32 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
+            if (_pendingPromptSkills && !_pendingBoardChosen)
+            {
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendBoardingSkill(game, player, rival, bounty.Id, out error))
+                    return false;
+                error = "Choose Tech or Negotiate for the Boarding Test.";
+                return false;
+            }
+            if (_pendingBoardChosen)
+                boardSkill = _pendingBoard;
+
             if (!BoardingTest.IsAllowedSkill(boardSkill, rival, out error))
                 return false;
 
-            if (!TryPassBoarding(
+            bool boarded;
+            if (_pendingBoardingPassed)
+            {
+                boarded = true;
+            }
+            else if (!TryPassBoarding(
                     game, player, rival, boardSkill, boardingSkillCheck, rng,
                     contextId: $"bounty-board:jump:{bounty.Id}",
-                    out var boarded, out error))
+                    out boarded, out error))
             {
                 if (game.PendingChoice != null)
                 {
@@ -607,17 +752,63 @@ namespace Firefly.Core.Actions
                 result = new BountyResult(BountyHuntKind.Jump, bounty.Id, false, boardingFailed: true);
                 return true;
             }
+            _pendingBoardingPassed = true;
 
-            ClearPending();
-            var showdown = Showdown.Resolve(Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng);
+            if (_pendingPromptSkills && !_pendingAttackChosen)
+            {
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendShowdownSkill(game, player, ShowdownSkillContexts.Attacker, out error))
+                    return false;
+                error = "Attacker chooses a Showdown Skill.";
+                return false;
+            }
+            if (_pendingAttackChosen)
+                attackSkill = _pendingAttack;
+
+            if (_pendingPromptSkills && !_pendingDefendChosen)
+            {
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                if (!TrySuspendShowdownSkill(game, rival, ShowdownSkillContexts.Defender, out error))
+                    return false;
+                error = "Defender chooses a Showdown Skill.";
+                return false;
+            }
+            if (_pendingDefendChosen)
+                defendSkill = _pendingDefend;
+
+            if (!TryPromptShowdownGear(game, player, rival, promptBoth: true, out error))
+            {
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                return false;
+            }
+
+            var showdown = Showdown.Resolve(
+                Showdown.Of(player, attackSkill), Showdown.Of(rival, defendSkill), rng,
+                player, rival, attackSkill, defendSkill, game);
             if (!showdown.AttackerWins)
             {
-                var killed = ApplyBotch(game, player, bounty, rng, killChoice);
+                RememberJump(
+                    playerId, fromPlayerId, bounty.Id,
+                    attackSkill, defendSkill, boardSkill, rescue,
+                    boardingSkillCheck, killChoice);
+                if (!TryApplyBotch(game, player, bounty, rng, killChoice, out var killed, out error))
+                    return false;
+                ClearPending();
                 if (!game.TryConsumeAction(TurnAction.Work, out error))
                     return false;
                 result = new BountyResult(BountyHuntKind.Jump, bounty.Id, false, crewKilled: killed, showdown: showdown);
                 return true;
             }
+            ClearPending();
 
             rival.BoundBounties.Remove(bound);
             if (rescue)
@@ -795,22 +986,267 @@ namespace Firefly.Core.Actions
             _pendingBoardingSkillCheck = null;
             _pendingKillChoice = null;
             _pendingRescue = false;
+            _pendingAttackChosen = false;
+            _pendingDefendChosen = false;
+            _pendingBoardChosen = false;
+            _pendingPromptSkills = false;
+            _pendingLone = false;
+            _pendingBoardingPassed = false;
+            _pendingAttackerGearDecided = false;
+            _pendingDefenderGearDecided = false;
         }
 
-        private static int ApplyBotch(
+        private bool TryApplyBotch(
             GameState game,
             PlayerState player,
             BountyCard bounty,
             IRng rng,
-            KillChoice? killChoice = null)
+            KillChoice? killChoice,
+            out int killed,
+            out string? error)
         {
-            if (!CrewKill.TryKillUpTo(
-                    game, player, bounty.BotchKill, rng, out var killed, out var error, killChoice))
+            return CrewKill.TryKillUpTo(
+                game, player, bounty.BotchKill, rng, out killed, out error, killChoice);
+        }
+
+        public bool OwnsPending(GameState game)
+        {
+            if (game.PendingChoice == null || string.IsNullOrWhiteSpace(_pendingPlayerId))
+                return false;
+            var kind = game.PendingChoice.Kind;
+            var ctx = game.PendingChoice.ContextId ?? "";
+            return string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal)
+                || (string.Equals(kind, PendingChoiceKinds.BribeAmount, StringComparison.Ordinal)
+                    && ctx.StartsWith("bounty-board:", StringComparison.Ordinal))
+                || string.Equals(kind, PendingChoiceKinds.MeadowsRedirect, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal);
+        }
+
+        public bool TryResume(
+            GameState game,
+            ChoiceSubmission submission,
+            IRng rng,
+            out BountyResult? result,
+            out string? error)
+        {
+            result = null;
+            error = null;
+            if (game.PendingChoice == null)
             {
-                throw new System.InvalidOperationException(
-                    error ?? "Bounty botch Kill N requires KillChoice.VictimCrewIds or PendingChoice.");
+                error = "No choice is pending.";
+                return false;
             }
-            return killed;
+            var kind = game.PendingChoice.Kind;
+            if (string.Equals(kind, PendingChoiceKinds.BribeAmount, StringComparison.Ordinal))
+                return TryResumeBoardingBribe(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.MeadowsRedirect, StringComparison.Ordinal))
+                return TryResumeMeadowsRedirect(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal))
+                return TryResumeBoardingSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal))
+                return TryResumeShowdownSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal))
+                return TryResumeShowdownGear(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal))
+                return TryResumeKill(game, submission, rng, out result, out error);
+            error = $"Bounty cannot resume PendingChoice '{kind}'.";
+            return false;
+        }
+
+        private bool TryResumeBoardingSkill(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out BountyResult? result, out string? error)
+        {
+            result = null;
+            var id = submission.SelectedOptionId ?? submission.Value;
+            if (!SkillChoiceOptions.TryParse(id, out var skill)
+                || (skill != Skill.Tech && skill != Skill.Talk))
+            {
+                error = "Boarding Test uses Tech or Negotiate only (PBH p.3).";
+                return false;
+            }
+            if (!game.TrySubmitChoice(game.PendingChoice!.PlayerId, submission, out _, out error))
+                return false;
+            _pendingBoard = skill;
+            _pendingBoardChosen = true;
+            return ReenterHunt(game, rng, out result, out error);
+        }
+
+        private bool TryResumeShowdownSkill(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out BountyResult? result, out string? error)
+        {
+            result = null;
+            var id = submission.SelectedOptionId ?? submission.Value;
+            if (!SkillChoiceOptions.TryParse(id, out var skill))
+            {
+                error = "Showdown Skill must be Fight, Tech, or Negotiate.";
+                return false;
+            }
+            var ctx = game.PendingChoice!.ContextId ?? "";
+            if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+            {
+                _pendingDefend = skill;
+                _pendingDefendChosen = true;
+            }
+            else
+            {
+                _pendingAttack = skill;
+                _pendingAttackChosen = true;
+            }
+            return ReenterHunt(game, rng, out result, out error);
+        }
+
+        private bool TryResumeKill(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out BountyResult? result, out string? error)
+        {
+            result = null;
+            if (!CrewKill.TryParseKillCount(game.PendingChoice!.ContextId, out var count))
+            {
+                error = "Kill-victim context is missing the kill count.";
+                return false;
+            }
+            var victim = game.GetPlayer(game.PendingChoice.PlayerId);
+            if (!CrewKill.TryMergeVictimSubmission(
+                    victim, count, submission, _pendingKillChoice, out var merged, out error))
+                return false;
+            _pendingKillChoice = merged;
+            if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                return false;
+            return ReenterHunt(game, rng, out result, out error);
+        }
+
+        /// <summary>
+        /// Returns false when a Gear PendingChoice was set (caller should Remember and return false).
+        /// Scripted hunts (promptSkills false) skip the may.
+        /// </summary>
+        private bool TryPromptShowdownGear(
+            GameState game,
+            PlayerState attacker,
+            PlayerState? defender,
+            bool promptBoth,
+            out string? error)
+        {
+            error = null;
+            if (!_pendingPromptSkills)
+                return true;
+
+            if (!_pendingAttackerGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(attacker))
+                    _pendingAttackerGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, attacker, ShowdownSkillContexts.Attacker, out error))
+                        return false;
+                    error = "Attacker may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            if (promptBoth && defender != null && !_pendingDefenderGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(defender))
+                    _pendingDefenderGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, defender, ShowdownSkillContexts.Defender, out error))
+                        return false;
+                    error = "Defender may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool TryResumeShowdownGear(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out BountyResult? result, out string? error)
+        {
+            result = null;
+            var owner = game.GetPlayer(game.PendingChoice!.PlayerId);
+            var ctx = game.PendingChoice.ContextId ?? "";
+            if (!ShowdownGearPrompt.TryApply(game, owner, submission, out error))
+                return false;
+            if (!game.TrySubmitChoice(owner.Id, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+                _pendingDefenderGearDecided = true;
+            else
+                _pendingAttackerGearDecided = true;
+            return ReenterHunt(game, rng, out result, out error);
+        }
+
+        private bool ReenterHunt(
+            GameState game, IRng rng, out BountyResult? result, out string? error)
+        {
+            _resuming = true;
+            try
+            {
+                if (_pendingKind == PendingBountyKind.Jump)
+                {
+                    return TryJump(
+                        game, _pendingPlayerId!, _pendingRivalId!, _pendingBountyId!,
+                        _pendingAttack, _pendingDefend, _pendingBoard, rng, _pendingRescue,
+                        out result, out error, _pendingKillChoice, _pendingBoardingSkillCheck,
+                        promptSkills: _pendingPromptSkills);
+                }
+                if (_pendingKind == PendingBountyKind.Lone || _pendingLone)
+                {
+                    return TryApprehendLone(
+                        game, _pendingPlayerId!, _pendingBountyId!, _pendingCrewId!,
+                        _pendingAttack, rng, out result, out error, _pendingKillChoice,
+                        promptSkills: _pendingPromptSkills);
+                }
+                return TryApprehendRival(
+                    game, _pendingPlayerId!, _pendingBountyId!, _pendingRivalId!, _pendingCrewId!,
+                    _pendingAttack, _pendingDefend, _pendingBoard, rng,
+                    out result, out error, _pendingKillChoice, _pendingBoardingSkillCheck,
+                    promptSkills: _pendingPromptSkills);
+            }
+            finally
+            {
+                _resuming = false;
+            }
+        }
+
+        private static bool TrySuspendBoardingSkill(
+            GameState game, PlayerState player, PlayerState rival, string bountyId, out string? error)
+        {
+            var options = new System.Collections.Generic.List<string>();
+            if (BoardingTest.IsAllowedSkill(Skill.Tech, rival, out _))
+                options.Add(SkillChoiceOptions.Tech);
+            if (BoardingTest.IsAllowedSkill(Skill.Talk, rival, out _))
+                options.Add(SkillChoiceOptions.Talk);
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.BoardingSkill,
+                contextId: bountyId,
+                options: options,
+                prompt: "Choose Tech or Negotiate for the Boarding Test (PBH: either TECH or NEGOTIATE).");
+            return game.TrySetPendingChoice(pending, out error);
+        }
+
+        private static bool TrySuspendShowdownSkill(
+            GameState game, PlayerState chooser, string context, out string? error)
+        {
+            var pending = new PendingChoice(
+                chooser.Id,
+                PendingChoiceKinds.ShowdownSkill,
+                contextId: context,
+                options: new[] { SkillChoiceOptions.Fight, SkillChoiceOptions.Tech, SkillChoiceOptions.Talk },
+                prompt: string.Equals(context, ShowdownSkillContexts.Defender, StringComparison.Ordinal)
+                    ? "Defender chooses a Showdown Skill (Fight, Tech, or Negotiate)."
+                    : "Attacker chooses a Showdown Skill (Fight, Tech, or Negotiate).");
+            return game.TrySetPendingChoice(pending, out error);
         }
 
         private static bool AtPlanet(GameState game, PlayerState player, string planet)

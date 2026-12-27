@@ -1,3 +1,4 @@
+using Firefly.Core.Abilities;
 using Firefly.Core.State;
 
 namespace Firefly.Core.Cards
@@ -40,16 +41,62 @@ namespace Firefly.Core.Cards
 
     /// <summary>
     /// PBH Showdown: attacker and defender each add 1d6 to a chosen skill.
-    /// Defender wins ties. Thrillin' Heroics apply at the call site.
+    /// Defender wins ties. Thrillin' Heroics Bonus Rolls apply (PBH p.3).
+    /// FAQ 4.1 p.9: after choosing the Showdown Skill, treat it as that type of Skill Test.
     /// Guardian / Chari may re-rolls suspend via PendingChoice (FAQ 4.1 p.8).
     /// </summary>
     public static class Showdown
     {
-        public static ShowdownResult Resolve(int attackerSkill, int defenderSkill, IRng rng)
+        public static ShowdownResult Resolve(int attackerSkill, int defenderSkill, IRng rng) =>
+            Resolve(attackerSkill, defenderSkill, rng, null, null, Skill.Fight, Skill.Fight, null);
+
+        /// <summary>
+        /// Showdown roll with Thrillin' Heroics (and Bester: Tech Showdowns skip Heroics).
+        /// Dice faces are summed into <see cref="ShowdownResult.AttackerDie"/> /
+        /// <see cref="ShowdownResult.DefenderDie"/> so totals stay skill + dice.
+        /// </summary>
+        public static ShowdownResult Resolve(
+            int attackerSkill,
+            int defenderSkill,
+            IRng rng,
+            PlayerState? attacker,
+            PlayerState? defender,
+            Skill attackSkill,
+            Skill defendSkill,
+            GameState? game)
         {
-            var attackDie = Dice.D6(rng);
-            var defendDie = Dice.D6(rng);
+            var attackDie = RollShowdownDice(attacker, attackSkill, rng, game);
+            var defendDie = RollShowdownDice(defender, defendSkill, rng, game);
             return new ShowdownResult(attackerSkill, attackDie, defenderSkill, defendDie);
+        }
+
+        /// <summary>
+        /// Director's Cut p.14 / PBH p.3: Firefly face counts as 6 and grants a Bonus Roll.
+        /// FAQ 4.1 p.2: re-roll any 1 when the chosen Skill's gear applies.
+        /// </summary>
+        public static int RollShowdownDice(
+            PlayerState? player,
+            Skill skill,
+            IRng rng,
+            GameState? game)
+        {
+            var sum = 0;
+            var heroics = player == null
+                || skill != Skill.Tech
+                || !AbilityDispatcher.HasNoHeroicsOnTech(player);
+            int face;
+            do
+            {
+                face = Dice.D6(rng);
+                if (game != null && player != null
+                    && AbilityDispatcher.HasRerollOnes(game, player, skill))
+                {
+                    while (face == 1)
+                        face = Dice.D6(rng);
+                }
+                sum += face;
+            } while (heroics && face == 6);
+            return sum;
         }
 
         public static int BestSkill(CrewCard card)
@@ -97,18 +144,34 @@ namespace Firefly.Core.Cards
             int attackerSkill,
             int defenderSkill,
             ShowdownChoice choice,
-            IRng rng)
+            IRng rng) =>
+            ApplyRerolls(
+                initial, attackerSkill, defenderSkill, choice, rng,
+                null, null, Skill.Fight, Skill.Fight, null);
+
+        public static ShowdownResult ApplyRerolls(
+            ShowdownResult initial,
+            int attackerSkill,
+            int defenderSkill,
+            ShowdownChoice choice,
+            IRng rng,
+            PlayerState? attacker,
+            PlayerState? defender,
+            Skill attackSkill,
+            Skill defendSkill,
+            GameState? game)
         {
             var attackDie = initial.AttackerDie;
             var defendDie = initial.DefenderDie;
+            // FAQ 4.1 p.12: a Showdown re-roll starts over from scratch (Heroics included).
             if (choice.AttackerAcceptReroll == true)
-                attackDie = Dice.D6(rng);
+                attackDie = RollShowdownDice(attacker, attackSkill, rng, game);
             if (choice.DefenderAcceptReroll == true)
-                defendDie = Dice.D6(rng);
+                defendDie = RollShowdownDice(defender, defendSkill, rng, game);
             if (choice.AttackerForceRivalReroll == true)
-                defendDie = Dice.D6(rng);
+                defendDie = RollShowdownDice(defender, defendSkill, rng, game);
             if (choice.DefenderForceRivalReroll == true)
-                attackDie = Dice.D6(rng);
+                attackDie = RollShowdownDice(attacker, attackSkill, rng, game);
             return new ShowdownResult(attackerSkill, attackDie, defenderSkill, defendDie);
         }
 

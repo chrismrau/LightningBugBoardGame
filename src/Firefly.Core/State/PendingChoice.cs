@@ -68,7 +68,8 @@ namespace Firefly.Core.State
     /// <see cref="ShowdownReroll"/>, <see cref="HavenFuelAmount"/>, <see cref="MedicReroll"/>,
     /// <see cref="DiscardOrLoseSolid"/>, <see cref="MisbehaveDiscardRedraw"/>,
     /// <see cref="AlertAllianceShip"/>, <see cref="AlertReaverCutter"/>, <see cref="GoodsMix"/>,
-    /// <see cref="MisbehaveWarrantOrWanted"/>.
+    /// <see cref="MisbehaveWarrantOrWanted"/>, <see cref="BoardingSkill"/>, <see cref="ShowdownSkill"/>,
+    /// <see cref="PiracyStealJobs"/>, <see cref="PiracyDiscardJobs"/>.
     /// </summary>
     public static class PendingChoiceKinds
     {
@@ -93,6 +94,35 @@ namespace Firefly.Core.State
         /// <see cref="ChoiceSubmission.Value"/> or <see cref="ChoiceSubmission.SelectedOptionId"/> = rival player id.
         /// </summary>
         public const string RivalPlayer = "rival-player";
+        /// <summary>
+        /// PBH Boarding Test: attacker chooses Tech or Negotiate (PBH p.3 / Director's Cut p.30).
+        /// Options: <see cref="SkillChoiceOptions.Tech"/>, <see cref="SkillChoiceOptions.Talk"/>.
+        /// </summary>
+        public const string BoardingSkill = "boarding-skill";
+        /// <summary>
+        /// PBH Showdown: attacker chooses a Skill, then the defender chooses
+        /// (PBH p.3 / Director's Cut p.30). Options: Fight / Tech / Talk.
+        /// ContextId <see cref="ShowdownSkillContexts"/>.
+        /// </summary>
+        public const string ShowdownSkill = "showdown-skill";
+        /// <summary>
+        /// PBH p.3 / Director's Cut p.30: may allocate Gear before the Showdown roll.
+        /// Options = <c>gear:{id}</c> and <c>crew:{id}</c> for the deciding player.
+        /// <see cref="ChoiceSubmission.Values"/> = <c>gearId:crewId</c> (empty crew = Onboard).
+        /// Decline via Accepted=false or SelectedOptionId <c>decline</c>.
+        /// ContextId <see cref="ShowdownSkillContexts"/>.
+        /// </summary>
+        public const string ShowdownGear = "showdown-gear";
+        /// <summary>
+        /// Piracy Job that steals Inactive Jobs: attacker picks which rival hand Jobs to take
+        /// (up to the printed max). Options = rival Inactive Job ids. Empty submit = steal none.
+        /// </summary>
+        public const string PiracyStealJobs = "piracy-steal-jobs";
+        /// <summary>
+        /// After stealing Jobs, discard down to 3 Inactive Jobs (PBH p.7 / Director's Cut p.32).
+        /// Options = current hand Job ids. <see cref="ChoiceSubmission.Values"/> = ids to discard.
+        /// </summary>
+        public const string PiracyDiscardJobs = "piracy-discard-jobs";
         /// <summary>
         /// Cruiser / Reaver / Corvette / ship-nudge / Safe Harbor destination.
         /// PTR or drawer per card text. <see cref="ChoiceSubmission.Value"/> = sector id;
@@ -359,6 +389,23 @@ namespace Firefly.Core.State
         /// or SelectedOptionId <c>decline</c>.
         /// </summary>
         public const string OpportunityBuyPrefix = "opportunity-buy:";
+        /// <summary>
+        /// PBH piracy: defender rearranges Hold/Stash before the Showdown is rolled
+        /// (Director's Cut p.32). Values = fuel, parts, cargo, contraband, passengers, fugitives
+        /// placed in Stash. Decline keeps the current max-protect packing.
+        /// </summary>
+        public const string PiracyStashPrefix = "piracy-stash:";
+        /// <summary>
+        /// PBH piracy: after winning the Showdown, attacker may jettison Goods / kick people
+        /// before stealing (Director's Cut p.32). Values = fuel, parts, cargo, contraband,
+        /// passengers, fugitives to remove. Decline = jettison none.
+        /// </summary>
+        public const string PiracyJettisonPrefix = "piracy-jettison:";
+        /// <summary>
+        /// PBH piracy: attacker chooses which unprotected Goods to steal.
+        /// Values = fuel, parts, cargo, contraband. Decline = steal none.
+        /// </summary>
+        public const string PiracyStealPrefix = "piracy-steal:";
 
         public static string Load(int count) => LoadPrefix + count;
         public static string Seize(int count) => SeizePrefix + count;
@@ -366,6 +413,21 @@ namespace Firefly.Core.State
         public static string StashKeep(int keepTotal) => StashKeepPrefix + keepTotal;
         public static string OpportunityBuy(bool sellsContraband) =>
             OpportunityBuyPrefix + (sellsContraband ? "contraband" : "cargo");
+        public static string PiracyStash(string jobId) => PiracyStashPrefix + jobId;
+        public static string PiracyJettison(string jobId) => PiracyJettisonPrefix + jobId;
+        public static string PiracySteal(string jobId) => PiracyStealPrefix + jobId;
+
+        public static bool IsPiracyStash(string? contextId) =>
+            !string.IsNullOrWhiteSpace(contextId)
+            && contextId.StartsWith(PiracyStashPrefix, StringComparison.Ordinal);
+        public static bool IsPiracyJettison(string? contextId) =>
+            !string.IsNullOrWhiteSpace(contextId)
+            && contextId.StartsWith(PiracyJettisonPrefix, StringComparison.Ordinal);
+        public static bool IsPiracySteal(string? contextId) =>
+            !string.IsNullOrWhiteSpace(contextId)
+            && contextId.StartsWith(PiracyStealPrefix, StringComparison.Ordinal);
+        public static bool IsPiracyGoodsMix(string? contextId) =>
+            IsPiracyStash(contextId) || IsPiracyJettison(contextId) || IsPiracySteal(contextId);
 
         public static bool TryParseLoad(string? contextId, out int count) =>
             TryParseCount(contextId, LoadPrefix, out count);
@@ -473,6 +535,48 @@ namespace Firefly.Core.State
     {
         public const string Discard = "discard";
         public const string Decline = "decline";
+    }
+
+    /// <summary>Discrete Skill option ids for Boarding / Showdown PendingChoice.</summary>
+    public static class SkillChoiceOptions
+    {
+        public const string Fight = "fight";
+        public const string Tech = "tech";
+        public const string Talk = "talk";
+
+        public static bool TryParse(string? id, out Firefly.Core.Cards.Skill skill)
+        {
+            skill = Firefly.Core.Cards.Skill.Fight;
+            if (string.Equals(id, Fight, StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Firefly.Core.Cards.Skill.Fight;
+                return true;
+            }
+            if (string.Equals(id, Tech, StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Firefly.Core.Cards.Skill.Tech;
+                return true;
+            }
+            if (string.Equals(id, Talk, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(id, "negotiate", StringComparison.OrdinalIgnoreCase))
+            {
+                skill = Firefly.Core.Cards.Skill.Talk;
+                return true;
+            }
+            return false;
+        }
+
+        public static string FromSkill(Firefly.Core.Cards.Skill skill) =>
+            skill == Firefly.Core.Cards.Skill.Tech ? Tech
+            : skill == Firefly.Core.Cards.Skill.Talk ? Talk
+            : Fight;
+    }
+
+    /// <summary>ContextId values for <see cref="PendingChoiceKinds.ShowdownSkill"/>.</summary>
+    public static class ShowdownSkillContexts
+    {
+        public const string Attacker = "attacker";
+        public const string Defender = "defender";
     }
 
     /// <summary>ContextId values for <see cref="PendingChoiceKinds.ShowdownReroll"/>.</summary>

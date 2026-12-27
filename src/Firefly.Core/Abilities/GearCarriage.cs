@@ -85,9 +85,10 @@ namespace Firefly.Core.Abilities
                 error = "The game is over.";
                 return false;
             }
-            if (game.WorkGearLocked)
+            if (game.WorkGearLocked && !game.ShowdownGearAllocationOpen)
             {
                 // FAQ 4.1 p.2: "The only time you may not switch Gear is during a Work Action."
+                // PBH p.3 Showdown exception is applied via ShowdownGearAllocationOpen.
                 error = "Cannot switch Gear during a Work Action.";
                 return false;
             }
@@ -136,7 +137,7 @@ namespace Firefly.Core.Abilities
                 error = "The game is over.";
                 return false;
             }
-            if (game.WorkGearLocked)
+            if (game.WorkGearLocked && !game.ShowdownGearAllocationOpen)
             {
                 error = "Cannot switch Gear during a Work Action.";
                 return false;

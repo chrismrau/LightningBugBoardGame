@@ -16,10 +16,41 @@ namespace Firefly.Core.Actions
         /// rivals share the sector; scripted tests set this to skip suspend.
         /// </summary>
         public string RivalId { get; set; } = "";
-        /// <summary>Tech or Negotiate (Talk) only — PBH p.3.</summary>
+        /// <summary>
+        /// When true, unset Boarding / Showdown skills and post-Showdown steal steps
+        /// suspend via PendingChoice instead of scripted defaults. Session / UI set this.
+        /// Scripted tests leave this false and keep Tech / Fight defaults.
+        /// </summary>
+        public bool PromptTableChoices { get; set; }
+
+        /// <summary>Tech or Negotiate (Talk) only — PBH p.3. Ignored until chosen when prompting.</summary>
         public Skill BoardSkill { get; set; } = Skill.Tech;
+        public bool BoardSkillChosen { get; set; }
         public Skill AttackSkill { get; set; } = Skill.Fight;
+        public bool AttackSkillChosen { get; set; }
         public Skill DefendSkill { get; set; } = Skill.Fight;
+        public bool DefendSkillChosen { get; set; }
+        public bool AttackerGearDecided { get; set; }
+        public bool DefenderGearDecided { get; set; }
+
+        /// <summary>Defender stash rearrange decided (including Decline).</summary>
+        public bool StashRearrangeDecided { get; set; }
+        /// <summary>Counts placed in Stash. Negative = max-protect default (scripted / Decline).</summary>
+        public int StashFuel { get; set; } = -1;
+        public int StashParts { get; set; } = -1;
+        public int StashCargo { get; set; } = -1;
+        public int StashContraband { get; set; } = -1;
+        public int StashPassengers { get; set; } = -1;
+        public int StashFugitives { get; set; } = -1;
+
+        /// <summary>Attacker jettison / kick decided (including Decline = none).</summary>
+        public bool JettisonDecided { get; set; }
+
+        /// <summary>Attacker steal-Goods mix decided. Steal* stay -1 until then when prompting.</summary>
+        public bool StealGoodsDecided { get; set; }
+
+        /// <summary>Attacker Inactive Job steal decided. Null until then when prompting.</summary>
+        public bool StealJobsDecided { get; set; }
 
         /// <summary>Boarding Bribes / Cortland (Negotiate Boarding is not a Showdown).</summary>
         public SkillCheckChoice? BoardingSkillCheck { get; set; }
@@ -198,11 +229,20 @@ namespace Firefly.Core.Actions
 
             var terms = PiracyTerms.FromJob(job);
 
+            if (choice.PromptTableChoices && !choice.BoardSkillChosen)
+            {
+                if (!TrySuspendBoardingSkill(game, player, rival, jobId, choice, out error))
+                    return false;
+                error = "Choose Tech or Negotiate for the Boarding Test.";
+                return false;
+            }
+
             if (!BoardingTest.IsAllowedSkill(choice.BoardSkill, rival, out error))
                 return false;
 
             // PBH p.5: place the card in the Active Job area when attempting.
             ActivatePiracyJob(player, jobId);
+            game.WorkGearLocked = true;
 
             SkillCheckResult boarding;
             if (_pendingBoarding != null)
@@ -240,8 +280,69 @@ namespace Firefly.Core.Actions
                 if (!game.TryConsumeAction(TurnAction.Work, out error))
                     return false;
                 ClearPiracyPending();
+                game.WorkGearLocked = false;
                 result = new PiracyResult(job, boardingFailed: true, boarding: boarding);
                 return true;
+            }
+
+            // Director's Cut p.32: defender may rearrange Hold/Stash; too late once Showdown is rolled.
+            if (choice.PromptTableChoices && !choice.StashRearrangeDecided)
+            {
+                if (!TrySuspendStashRearrange(game, rival, jobId, choice, boarding, out error))
+                    return false;
+                error = "Defender may rearrange Goods between Hold and Stash before the Showdown.";
+                return false;
+            }
+
+            if (choice.PromptTableChoices && !choice.AttackSkillChosen)
+            {
+                if (!TrySuspendShowdownSkill(
+                        game, player, jobId, choice, boarding, ShowdownSkillContexts.Attacker, out error))
+                    return false;
+                error = "Attacker chooses a Showdown Skill.";
+                return false;
+            }
+
+            if (choice.PromptTableChoices && !choice.DefendSkillChosen)
+            {
+                if (!TrySuspendShowdownSkill(
+                        game, rival, jobId, choice, boarding, ShowdownSkillContexts.Defender, out error))
+                    return false;
+                error = "Defender chooses a Showdown Skill.";
+                return false;
+            }
+
+            // PBH p.3: both players may allocate Gear before the Showdown roll.
+            if (choice.PromptTableChoices && !choice.AttackerGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(player))
+                    choice.AttackerGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, player, ShowdownSkillContexts.Attacker, out error))
+                        return false;
+                    _pendingBoarding = boarding;
+                    RememberPiracy(playerId, jobId, choice);
+                    error = "Attacker may allocate Gear before the Showdown roll.";
+                    return false;
+                }
+            }
+
+            if (choice.PromptTableChoices && !choice.DefenderGearDecided)
+            {
+                if (!ShowdownGearPrompt.NeedsPrompt(rival))
+                    choice.DefenderGearDecided = true;
+                else
+                {
+                    if (!ShowdownGearPrompt.TrySuspend(
+                            game, rival, ShowdownSkillContexts.Defender, out error))
+                        return false;
+                    _pendingBoarding = boarding;
+                    RememberPiracy(playerId, jobId, choice);
+                    error = "Defender may allocate Gear before the Showdown roll.";
+                    return false;
+                }
             }
 
             var attackerSkill = Showdown.Of(player, choice.AttackSkill);
@@ -253,7 +354,9 @@ namespace Firefly.Core.Actions
             }
             else
             {
-                showdown = Showdown.Resolve(attackerSkill, defenderSkill, rng);
+                showdown = Showdown.Resolve(
+                    attackerSkill, defenderSkill, rng,
+                    player, rival, choice.AttackSkill, choice.DefendSkill, game);
                 _pendingShowdownInitial = showdown;
                 _pendingAttackerSkill = attackerSkill;
                 _pendingDefenderSkill = defenderSkill;
@@ -281,13 +384,43 @@ namespace Firefly.Core.Actions
             }
 
             showdown = Showdown.ApplyRerolls(
-                showdown, _pendingAttackerSkill, _pendingDefenderSkill, choice.Showdown, rng);
-            ClearPiracyPending();
+                showdown, _pendingAttackerSkill, _pendingDefenderSkill, choice.Showdown, rng,
+                player, rival, choice.AttackSkill, choice.DefendSkill, game);
 
             if (!showdown.AttackerWins)
-                return FinishShowdownLoss(game, player, rival, job, terms, showdown, boarding, choice, rng, out result, out error);
+            {
+                var lost = FinishShowdownLoss(
+                    game, player, rival, job, terms, showdown, boarding, choice, rng, out result, out error);
+                if (lost)
+                {
+                    ClearPiracyPending();
+                    game.WorkGearLocked = false;
+                }
+                else if (game.PendingChoice != null)
+                {
+                    _pendingBoarding = boarding;
+                    _pendingShowdownInitial = showdown;
+                    RememberPiracy(playerId, jobId, choice);
+                }
+                return lost;
+            }
 
-            return FinishShowdownWin(game, player, rival, job, terms, showdown, boarding, choice, out result, out error);
+            var won = FinishShowdownWin(
+                game, player, rival, job, terms, showdown, boarding, choice, out result, out error);
+            if (won)
+            {
+                ClearPiracyPending();
+                game.WorkGearLocked = false;
+            }
+            else if (game.PendingChoice != null)
+            {
+                _pendingBoarding = boarding;
+                _pendingShowdownInitial = showdown;
+                _pendingAttackerSkill = attackerSkill;
+                _pendingDefenderSkill = defenderSkill;
+                RememberPiracy(playerId, jobId, choice);
+            }
+            return won;
         }
 
         /// <summary>
@@ -568,7 +701,7 @@ namespace Firefly.Core.Actions
             return true;
         }
 
-        private static bool FinishShowdownWin(
+        private bool FinishShowdownWin(
             GameState game,
             PlayerState player,
             PlayerState rival,
@@ -582,8 +715,33 @@ namespace Firefly.Core.Actions
         {
             result = null;
 
-            if (!TryJettison(player, choice, out error))
+            // Director's Cut p.32: after winning but before stealing Goods, may jettison / kick.
+            if (choice.PromptTableChoices && terms.StealsGoods && !choice.JettisonDecided)
+            {
+                if (!TrySuspendJettison(game, player, job.Id, choice, out error))
+                    return false;
+                error = "You may jettison Goods (or kick Passengers / Fugitives on a planet) before stealing.";
                 return false;
+            }
+
+            if (!TryJettison(game, player, choice, out error))
+                return false;
+
+            if (choice.PromptTableChoices && terms.StealsGoods && !choice.StealGoodsDecided)
+            {
+                if (!TrySuspendStealGoods(game, player, rival, job.Id, terms, choice, out error))
+                    return false;
+                error = "Choose which unprotected Goods to steal.";
+                return false;
+            }
+
+            if (choice.PromptTableChoices && terms.StealsJobs && !choice.StealJobsDecided)
+            {
+                if (!TrySuspendStealJobs(game, player, rival, job.Id, terms, choice, out error))
+                    return false;
+                error = "Choose which Inactive Jobs to steal.";
+                return false;
+            }
 
             var goodsStolen = 0;
             var jobsStolen = 0;
@@ -599,6 +757,13 @@ namespace Firefly.Core.Actions
                     var need = previewHand + stealCount - player.JobHandLimit;
                     if (choice.DiscardJobHandIds == null || choice.DiscardJobHandIds.Count != need)
                     {
+                        if (choice.PromptTableChoices)
+                        {
+                            if (!TrySuspendDiscardJobs(game, player, job, rival, terms, choice, need, out error))
+                                return false;
+                            error = $"After stealing Jobs, discard down to {player.JobHandLimit} Inactive Jobs (need {need}).";
+                            return false;
+                        }
                         error = $"After stealing Jobs, discard down to {player.JobHandLimit} Inactive Jobs (need {need}).";
                         return false;
                     }
@@ -695,7 +860,7 @@ namespace Firefly.Core.Actions
                 deck.MoveToDiscard(job);
         }
 
-        private static bool TryJettison(PlayerState player, PiracyChoice choice, out string? error)
+        private static bool TryJettison(GameState game, PlayerState player, PiracyChoice choice, out string? error)
         {
             error = null;
             if (choice.JettisonFuel < 0 || choice.JettisonParts < 0
@@ -713,10 +878,14 @@ namespace Firefly.Core.Actions
                 return false;
             }
 
-            // PBH p.7: kick Passengers/Fugitives only in sectors with planets.
-            // Thin hook: caller must only set Kick* when legal; kernel rejects empty-space kicks
-            // when Map is available via sector check at call sites that have game — deferred:
-            // amounts are applied when non-zero (tests place ships on planets).
+            // PBH p.7 / Director's Cut p.32: kick Passengers/Fugitives only in Sectors with planets.
+            if ((choice.KickPassengers > 0 || choice.KickFugitives > 0)
+                && !IsPlanetarySector(game, player.SectorId))
+            {
+                error = "Cannot kick Passengers or Fugitives off in empty space.";
+                return false;
+            }
+
             player.Fuel -= choice.JettisonFuel;
             player.Parts -= choice.JettisonParts;
             player.Cargo -= choice.JettisonCargo;
@@ -726,10 +895,19 @@ namespace Firefly.Core.Actions
             return true;
         }
 
+        private static bool IsPlanetarySector(GameState game, string sectorId)
+        {
+            if (!game.Map.TryGet(sectorId, out var sector))
+                return false;
+            return ShoreLeaveAction.HasPlanet(sector);
+        }
+
         private static int PreviewStealJobCount(PlayerState rival, int max, PiracyChoice choice)
         {
             if (max <= 0)
                 return 0;
+            if (choice.StealJobsDecided)
+                return Math.Min(choice.StealJobIds?.Count ?? 0, max);
             if (choice.StealJobIds != null && choice.StealJobIds.Count > 0)
                 return Math.Min(choice.StealJobIds.Count, max);
             return Math.Min(rival.JobHand.Count, max);
@@ -749,9 +927,9 @@ namespace Firefly.Core.Actions
                 return true;
 
             IList<string> ids;
-            if (choice.StealJobIds != null && choice.StealJobIds.Count > 0)
+            if (choice.StealJobsDecided || (choice.StealJobIds != null && choice.StealJobIds.Count > 0))
             {
-                ids = choice.StealJobIds;
+                ids = choice.StealJobIds ?? new List<string>();
                 if (ids.Count > max)
                 {
                     error = $"May steal at most {max} Inactive Job(s).";
@@ -844,7 +1022,7 @@ namespace Firefly.Core.Actions
         {
             stolen = 0;
             error = null;
-            UnprotectedGoods(rival, out var openFuel, out var openParts, out var openCargo, out var openContra);
+            UnprotectedGoods(rival, choice, out var openFuel, out var openParts, out var openCargo, out var openContra);
             var available = openFuel + openParts + openCargo + openContra;
             var cap = terms.StealAllGoods ? available : Math.Min(terms.MaxStealGoods, available);
             if (cap <= 0)
@@ -929,30 +1107,645 @@ namespace Firefly.Core.Actions
         }
 
         /// <summary>
-        /// Director's Cut / PBH: Goods in Stash cannot be stolen. Free rearrange into Stash
-        /// before the Showdown (max protection packing — same model as Nav Customs).
+        /// Director's Cut / PBH: Goods in Stash cannot be stolen.
+        /// Explicit stash counts (player rearrange) win; otherwise max-protect packing
+        /// (scripted tests / Decline). Fuel-only stash slots hide Fuel first.
         /// </summary>
         internal static void UnprotectedGoods(
             PlayerState player,
             out int openFuel,
             out int openParts,
             out int openCargo,
+            out int openContra) =>
+            UnprotectedGoods(player, choice: null, out openFuel, out openParts, out openCargo, out openContra);
+
+        internal static void UnprotectedGoods(
+            PlayerState player,
+            PiracyChoice? choice,
+            out int openFuel,
+            out int openParts,
+            out int openCargo,
             out int openContra)
         {
+            if (choice != null
+                && choice.StashFuel >= 0
+                && choice.StashParts >= 0
+                && choice.StashCargo >= 0
+                && choice.StashContraband >= 0)
+            {
+                openFuel = Math.Max(0, player.Fuel - choice.StashFuel);
+                openParts = Math.Max(0, player.Parts - choice.StashParts);
+                openCargo = Math.Max(0, player.Cargo - choice.StashCargo);
+                openContra = Math.Max(0, player.Contraband - choice.StashContraband);
+                return;
+            }
+
+            var fuelOnly = Math.Max(0, player.FuelStash);
+            var fuelInFuelStash = Math.Min(player.Fuel, fuelOnly);
+            var fuelLeft = player.Fuel - fuelInFuelStash;
             var stash = Math.Max(0, player.StashHold);
-            var half = player.Fuel + player.Parts;
+            var half = fuelLeft + player.Parts;
             var halfProtected = Math.Min(half, stash * HoldSpace.FuelOrPartsPerHold);
             var slotsUsedByHalf = (halfProtected + HoldSpace.FuelOrPartsPerHold - 1) / HoldSpace.FuelOrPartsPerHold;
             var fullSlotsLeft = Math.Max(0, stash - slotsUsedByHalf);
             var protectContra = Math.Min(player.Contraband, fullSlotsLeft);
             fullSlotsLeft -= protectContra;
             var protectCargo = Math.Min(player.Cargo, fullSlotsLeft);
-            var protectFuel = Math.Min(player.Fuel, halfProtected);
-            var protectParts = Math.Min(player.Parts, halfProtected - protectFuel);
+            var protectFuel = fuelInFuelStash + Math.Min(fuelLeft, halfProtected);
+            var protectParts = Math.Min(player.Parts, halfProtected - Math.Min(fuelLeft, halfProtected));
             openFuel = player.Fuel - protectFuel;
             openParts = player.Parts - protectParts;
             openCargo = player.Cargo - protectCargo;
             openContra = player.Contraband - protectContra;
+        }
+
+        public bool OwnsPending(GameState game)
+        {
+            if (game.PendingChoice == null || string.IsNullOrWhiteSpace(_pendingPiracyPlayerId))
+                return false;
+            var kind = game.PendingChoice.Kind;
+            var ctx = game.PendingChoice.ContextId;
+            return string.Equals(kind, PendingChoiceKinds.RivalPlayer, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.ShowdownReroll, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.PiracyStealJobs, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.PiracyDiscardJobs, StringComparison.Ordinal)
+                || (string.Equals(kind, PendingChoiceKinds.BribeAmount, StringComparison.Ordinal)
+                    && ctx != null && ctx.StartsWith("piracy-board:", StringComparison.Ordinal))
+                || (string.Equals(kind, PendingChoiceKinds.GoodsMix, StringComparison.Ordinal)
+                    && GoodsMixContexts.IsPiracyGoodsMix(ctx))
+                || string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.MedFoamDiscard, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.MedicReroll, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.DiscardOrLoseSolid, StringComparison.Ordinal);
+        }
+
+        public bool TryResume(
+            GameState game,
+            ChoiceSubmission submission,
+            IRng rng,
+            out PiracyResult? result,
+            out string? error)
+        {
+            result = null;
+            error = null;
+            if (game.PendingChoice == null)
+            {
+                error = "No choice is pending.";
+                return false;
+            }
+
+            var kind = game.PendingChoice.Kind;
+            if (string.Equals(kind, PendingChoiceKinds.RivalPlayer, StringComparison.Ordinal))
+                return TryResumeRival(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.BribeAmount, StringComparison.Ordinal))
+                return TryResumeBoardingBribe(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownReroll, StringComparison.Ordinal))
+                return TryResumeShowdownReroll(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.BoardingSkill, StringComparison.Ordinal))
+                return TryResumeBoardingSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownSkill, StringComparison.Ordinal))
+                return TryResumeShowdownSkill(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.ShowdownGear, StringComparison.Ordinal))
+                return TryResumeShowdownGear(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.GoodsMix, StringComparison.Ordinal))
+                return TryResumeGoodsMix(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.PiracyStealJobs, StringComparison.Ordinal))
+                return TryResumeStealJobs(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.PiracyDiscardJobs, StringComparison.Ordinal))
+                return TryResumeDiscardJobs(game, submission, rng, out result, out error);
+            if (string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.MedFoamDiscard, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.MedicReroll, StringComparison.Ordinal)
+                || string.Equals(kind, PendingChoiceKinds.DiscardOrLoseSolid, StringComparison.Ordinal))
+                return TryResumeMidPiracyChoice(game, submission, rng, out result, out error);
+
+            error = $"Piracy cannot resume PendingChoice '{kind}'.";
+            return false;
+        }
+
+        private bool TryResumeBoardingSkill(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.BoardingSkill, out error))
+                return false;
+            var id = submission.SelectedOptionId ?? submission.Value;
+            if (!SkillChoiceOptions.TryParse(id, out var skill)
+                || (skill != Skill.Tech && skill != Skill.Talk))
+            {
+                error = "Boarding Test uses Tech or Negotiate only (PBH p.3).";
+                return false;
+            }
+            var playerId = _pendingPiracyPlayerId!;
+            if (!game.TrySubmitChoice(game.PendingChoice!.PlayerId, submission, out _, out error))
+                return false;
+            _pendingPiracyChoice!.BoardSkill = skill;
+            _pendingPiracyChoice.BoardSkillChosen = true;
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeShowdownSkill(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.ShowdownSkill, out error))
+                return false;
+            var id = submission.SelectedOptionId ?? submission.Value;
+            if (!SkillChoiceOptions.TryParse(id, out var skill))
+            {
+                error = "Showdown Skill must be Fight, Tech, or Negotiate.";
+                return false;
+            }
+            var ctx = game.PendingChoice!.ContextId ?? "";
+            if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+            {
+                _pendingPiracyChoice!.DefendSkill = skill;
+                _pendingPiracyChoice.DefendSkillChosen = true;
+            }
+            else
+            {
+                _pendingPiracyChoice!.AttackSkill = skill;
+                _pendingPiracyChoice.AttackSkillChosen = true;
+            }
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeShowdownGear(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.ShowdownGear, out error))
+                return false;
+            var owner = game.GetPlayer(game.PendingChoice!.PlayerId);
+            var ctx = game.PendingChoice.ContextId ?? "";
+            if (!ShowdownGearPrompt.TryApply(game, owner, submission, out error))
+                return false;
+            if (!game.TrySubmitChoice(owner.Id, submission, out _, out error))
+                return false;
+            if (string.Equals(ctx, ShowdownSkillContexts.Defender, StringComparison.Ordinal))
+                _pendingPiracyChoice!.DefenderGearDecided = true;
+            else
+                _pendingPiracyChoice!.AttackerGearDecided = true;
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeGoodsMix(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.GoodsMix, out error))
+                return false;
+            var ctx = game.PendingChoice!.ContextId;
+            var decline = submission.Accepted == false
+                || string.Equals(submission.SelectedOptionId, "decline", StringComparison.OrdinalIgnoreCase);
+            if (!TryParseMix(submission, decline, out var fuel, out var parts, out var cargo, out var contra,
+                    out var pax, out var fug, out error))
+                return false;
+
+            if (GoodsMixContexts.IsPiracyStash(ctx))
+            {
+                var rival = game.GetPlayer(game.PendingChoice.PlayerId);
+                if (!decline && !TryValidateStashPack(rival, fuel, parts, cargo, contra, pax, fug, out error))
+                    return false;
+                if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                    return false;
+                if (decline)
+                {
+                    _pendingPiracyChoice!.StashFuel = -1;
+                    _pendingPiracyChoice.StashParts = -1;
+                    _pendingPiracyChoice.StashCargo = -1;
+                    _pendingPiracyChoice.StashContraband = -1;
+                }
+                else
+                {
+                    _pendingPiracyChoice!.StashFuel = fuel;
+                    _pendingPiracyChoice.StashParts = parts;
+                    _pendingPiracyChoice.StashCargo = cargo;
+                    _pendingPiracyChoice.StashContraband = contra;
+                    _pendingPiracyChoice.StashPassengers = pax;
+                    _pendingPiracyChoice.StashFugitives = fug;
+                }
+                _pendingPiracyChoice.StashRearrangeDecided = true;
+                return Reenter(game, rng, out result, out error);
+            }
+
+            if (GoodsMixContexts.IsPiracyJettison(ctx))
+            {
+                if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                    return false;
+                if (decline)
+                {
+                    _pendingPiracyChoice!.JettisonFuel = 0;
+                    _pendingPiracyChoice.JettisonParts = 0;
+                    _pendingPiracyChoice.JettisonCargo = 0;
+                    _pendingPiracyChoice.JettisonContraband = 0;
+                    _pendingPiracyChoice.KickPassengers = 0;
+                    _pendingPiracyChoice.KickFugitives = 0;
+                }
+                else
+                {
+                    _pendingPiracyChoice!.JettisonFuel = fuel;
+                    _pendingPiracyChoice.JettisonParts = parts;
+                    _pendingPiracyChoice.JettisonCargo = cargo;
+                    _pendingPiracyChoice.JettisonContraband = contra;
+                    _pendingPiracyChoice.KickPassengers = pax;
+                    _pendingPiracyChoice.KickFugitives = fug;
+                }
+                _pendingPiracyChoice.JettisonDecided = true;
+                return Reenter(game, rng, out result, out error);
+            }
+
+            if (GoodsMixContexts.IsPiracySteal(ctx))
+            {
+                if (!game.TrySubmitChoice(game.PendingChoice.PlayerId, submission, out _, out error))
+                    return false;
+                if (decline)
+                {
+                    _pendingPiracyChoice!.StealFuel = 0;
+                    _pendingPiracyChoice.StealParts = 0;
+                    _pendingPiracyChoice.StealCargo = 0;
+                    _pendingPiracyChoice.StealContraband = 0;
+                }
+                else
+                {
+                    _pendingPiracyChoice!.StealFuel = fuel;
+                    _pendingPiracyChoice.StealParts = parts;
+                    _pendingPiracyChoice.StealCargo = cargo;
+                    _pendingPiracyChoice.StealContraband = contra;
+                }
+                _pendingPiracyChoice.StealGoodsDecided = true;
+                return Reenter(game, rng, out result, out error);
+            }
+
+            error = "Unknown piracy Goods mix context.";
+            return false;
+        }
+
+        private bool TryResumeStealJobs(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.PiracyStealJobs, out error))
+                return false;
+            var stealNone = string.Equals(submission.SelectedOptionId, "steal-none", StringComparison.OrdinalIgnoreCase)
+                || submission.Accepted == false;
+            var ids = stealNone
+                ? (IList<string>)new List<string>()
+                : (submission.Values ?? (IList<string>)Array.Empty<string>());
+            if (stealNone)
+            {
+                submission.SelectedOptionId = "steal-none";
+                submission.Values = new List<string>();
+            }
+            if (!game.TrySubmitChoice(game.PendingChoice!.PlayerId, submission, out _, out error))
+                return false;
+            _pendingPiracyChoice!.StealJobIds = new List<string>(ids);
+            _pendingPiracyChoice.StealJobsDecided = true;
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeDiscardJobs(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (!TryReadyResume(game, PendingChoiceKinds.PiracyDiscardJobs, out error))
+                return false;
+            var ids = submission.Values;
+            if (ids == null || ids.Count == 0)
+            {
+                error = "Choose which Inactive Jobs to discard.";
+                return false;
+            }
+            if (!game.TrySubmitChoice(game.PendingChoice!.PlayerId, submission, out _, out error))
+                return false;
+            _pendingPiracyChoice!.DiscardJobHandIds = new List<string>(ids);
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryResumeMidPiracyChoice(
+            GameState game, ChoiceSubmission submission, IRng rng,
+            out PiracyResult? result, out string? error)
+        {
+            result = null;
+            if (_pendingPiracyChoice == null
+                || string.IsNullOrWhiteSpace(_pendingPiracyPlayerId)
+                || string.IsNullOrWhiteSpace(_pendingPiracyJobId))
+            {
+                error = "Piracy resume state is missing.";
+                return false;
+            }
+
+            var kind = game.PendingChoice!.Kind;
+            var owner = game.PendingChoice.PlayerId;
+            if (string.Equals(kind, PendingChoiceKinds.KillVictim, StringComparison.Ordinal))
+            {
+                if (!CrewKill.TryParseKillCount(game.PendingChoice.ContextId, out var killCount))
+                {
+                    error = "Kill-victim context is missing the kill count.";
+                    return false;
+                }
+                var victim = game.GetPlayer(owner);
+                if (!CrewKill.TryMergeVictimSubmission(
+                        victim, killCount, submission, _pendingPiracyChoice.KillChoice,
+                        out var mergedKill, out error))
+                    return false;
+                _pendingPiracyChoice.KillChoice = mergedKill;
+                if (!game.TrySubmitChoice(owner, submission, out _, out error))
+                    return false;
+            }
+            else if (string.Equals(kind, PendingChoiceKinds.DiscardOrLoseSolid, StringComparison.Ordinal))
+            {
+                if (!ContactSolidBenefits.TryResumeDiscardOrLoseSolid(
+                        game, submission, _pendingPiracyChoice.SolidRep, out error))
+                    return false;
+            }
+            else
+            {
+                if (!game.TrySubmitChoice(owner, submission, out _, out error))
+                    return false;
+            }
+
+            return Reenter(game, rng, out result, out error);
+        }
+
+        private bool TryReadyResume(GameState game, string kind, out string? error)
+        {
+            error = null;
+            if (game.PendingChoice == null
+                || !string.Equals(game.PendingChoice.Kind, kind, StringComparison.Ordinal))
+            {
+                error = $"No {kind} choice is pending.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(_pendingPiracyPlayerId)
+                || string.IsNullOrWhiteSpace(_pendingPiracyJobId)
+                || _pendingPiracyChoice == null)
+            {
+                error = "Piracy resume state is missing.";
+                return false;
+            }
+            return true;
+        }
+
+        private bool Reenter(
+            GameState game, IRng rng, out PiracyResult? result, out string? error)
+        {
+            var choice = _pendingPiracyChoice!;
+            var jobId = _pendingPiracyJobId!;
+            var playerId = _pendingPiracyPlayerId!;
+            _resuming = true;
+            try
+            {
+                return TryPirate(game, playerId, jobId, choice, rng, out result, out error);
+            }
+            finally
+            {
+                _resuming = false;
+            }
+        }
+
+        private bool TrySuspendBoardingSkill(
+            GameState game,
+            PlayerState player,
+            PlayerState rival,
+            string jobId,
+            PiracyChoice choice,
+            out string? error)
+        {
+            var options = new List<string>();
+            if (BoardingTest.IsAllowedSkill(Skill.Tech, rival, out _))
+                options.Add(SkillChoiceOptions.Tech);
+            if (BoardingTest.IsAllowedSkill(Skill.Talk, rival, out _))
+                options.Add(SkillChoiceOptions.Talk);
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.BoardingSkill,
+                contextId: jobId,
+                options: options,
+                prompt: "Choose Tech or Negotiate for the Boarding Test (PBH: either TECH or NEGOTIATE).");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            RememberPiracy(player.Id, jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendShowdownSkill(
+            GameState game,
+            PlayerState chooser,
+            string jobId,
+            PiracyChoice choice,
+            SkillCheckResult boarding,
+            string context,
+            out string? error)
+        {
+            var pending = new PendingChoice(
+                chooser.Id,
+                PendingChoiceKinds.ShowdownSkill,
+                contextId: context,
+                options: new[] { SkillChoiceOptions.Fight, SkillChoiceOptions.Tech, SkillChoiceOptions.Talk },
+                prompt: string.Equals(context, ShowdownSkillContexts.Defender, StringComparison.Ordinal)
+                    ? "Defender chooses a Showdown Skill (Fight, Tech, or Negotiate)."
+                    : "Attacker chooses a Showdown Skill (Fight, Tech, or Negotiate).");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _pendingBoarding = boarding;
+            RememberPiracy(_pendingPiracyPlayerId ?? chooser.Id, jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendStashRearrange(
+            GameState game,
+            PlayerState rival,
+            string jobId,
+            PiracyChoice choice,
+            SkillCheckResult boarding,
+            out string? error)
+        {
+            var pending = new PendingChoice(
+                rival.Id,
+                PendingChoiceKinds.GoodsMix,
+                contextId: GoodsMixContexts.PiracyStash(jobId),
+                prompt: "Rearrange Goods, Passengers, and Fugitives into Stash before the Showdown. Decline keeps current packing.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            _pendingBoarding = boarding;
+            RememberPiracy(_pendingPiracyPlayerId ?? "", jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendJettison(
+            GameState game, PlayerState player, string jobId, PiracyChoice choice, out string? error)
+        {
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.GoodsMix,
+                contextId: GoodsMixContexts.PiracyJettison(jobId),
+                prompt: "You may jettison Goods to make room before stealing. Kick Passengers / Fugitives only on a planet. Decline to keep everything.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            RememberPiracy(player.Id, jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendStealGoods(
+            GameState game,
+            PlayerState player,
+            PlayerState rival,
+            string jobId,
+            PiracyTerms terms,
+            PiracyChoice choice,
+            out string? error)
+        {
+            UnprotectedGoods(rival, choice, out var openFuel, out var openParts, out var openCargo, out var openContra);
+            var available = openFuel + openParts + openCargo + openContra;
+            var cap = terms.StealAllGoods ? available : Math.Min(terms.MaxStealGoods, available);
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.GoodsMix,
+                contextId: GoodsMixContexts.PiracySteal(jobId),
+                prompt: $"Steal up to {cap} unprotected Goods (Fuel {openFuel}, Parts {openParts}, Cargo {openCargo}, Contraband {openContra}). Decline to steal none.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            RememberPiracy(player.Id, jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendStealJobs(
+            GameState game,
+            PlayerState player,
+            PlayerState rival,
+            string jobId,
+            PiracyTerms terms,
+            PiracyChoice choice,
+            out string? error)
+        {
+            var options = new List<string>(rival.JobHand) { "steal-none" };
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.PiracyStealJobs,
+                contextId: jobId,
+                options: options,
+                prompt: $"Steal up to {terms.MaxStealJobs} Inactive Job(s) from the rival, or choose steal-none.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            RememberPiracy(player.Id, jobId, choice);
+            return true;
+        }
+
+        private bool TrySuspendDiscardJobs(
+            GameState game,
+            PlayerState player,
+            JobCard job,
+            PlayerState rival,
+            PiracyTerms terms,
+            PiracyChoice choice,
+            int need,
+            out string? error)
+        {
+            var preview = new List<string>();
+            foreach (var id in player.JobHand)
+            {
+                if (!string.Equals(id, job.Id, StringComparison.OrdinalIgnoreCase))
+                    preview.Add(id);
+            }
+            var stealIds = choice.StealJobIds ?? new List<string>();
+            if (!choice.StealJobsDecided && stealIds.Count == 0)
+            {
+                for (var i = 0; i < rival.JobHand.Count && stealIds.Count < terms.MaxStealJobs; i++)
+                    stealIds.Add(rival.JobHand[i]);
+            }
+            foreach (var id in stealIds)
+                preview.Add(id);
+
+            var pending = new PendingChoice(
+                player.Id,
+                PendingChoiceKinds.PiracyDiscardJobs,
+                contextId: need.ToString(),
+                options: preview,
+                prompt: $"Discard {need} Inactive Job(s) to get down to {player.JobHandLimit}.");
+            if (!game.TrySetPendingChoice(pending, out error))
+                return false;
+            RememberPiracy(player.Id, job.Id, choice);
+            return true;
+        }
+
+        private static bool TryParseMix(
+            ChoiceSubmission submission,
+            bool decline,
+            out int fuel, out int parts, out int cargo, out int contra, out int pax, out int fug,
+            out string? error)
+        {
+            fuel = parts = cargo = contra = pax = fug = 0;
+            error = null;
+            if (decline)
+                return true;
+            var values = submission.Values;
+            if (values == null || values.Count < 4)
+            {
+                error = "Goods mix needs fuel, parts, cargo, contraband counts.";
+                return false;
+            }
+            if (!int.TryParse(values[0], out fuel) || fuel < 0
+                || !int.TryParse(values[1], out parts) || parts < 0
+                || !int.TryParse(values[2], out cargo) || cargo < 0
+                || !int.TryParse(values[3], out contra) || contra < 0)
+            {
+                error = "Goods mix counts must be zero or more.";
+                return false;
+            }
+            if (values.Count > 4 && (!int.TryParse(values[4], out pax) || pax < 0))
+            {
+                error = "Passenger count must be zero or more.";
+                return false;
+            }
+            if (values.Count > 5 && (!int.TryParse(values[5], out fug) || fug < 0))
+            {
+                error = "Fugitive count must be zero or more.";
+                return false;
+            }
+            return true;
+        }
+
+        internal static bool TryValidateStashPack(
+            PlayerState player,
+            int fuel, int parts, int cargo, int contra, int pax, int fug,
+            out string? error)
+        {
+            error = null;
+            if (fuel > player.Fuel || parts > player.Parts || cargo > player.Cargo
+                || contra > player.Contraband || pax > player.Passengers || fug > player.Fugitives)
+            {
+                error = "Stash counts cannot exceed Goods / people on board.";
+                return false;
+            }
+
+            var fuelOnly = Math.Max(0, player.FuelStash);
+            var fuelInFuelOnly = Math.Min(fuel, fuelOnly);
+            var fuelLeft = fuel - fuelInFuelOnly;
+            if (fuelLeft + parts + cargo + contra + pax + fug == 0 && fuelInFuelOnly == fuel)
+            {
+                // remaining stash packing only cares about general StashHold
+            }
+
+            var used = HoldSpace.UsedGeneral(
+                fuelLeft, parts, cargo, contra, pax, fug, fuelOnlySlots: 0, passengerOnlySlots: 0);
+            if (used > Math.Max(0, player.StashHold))
+            {
+                error = $"Stash packing uses {used} of {player.StashHold} Stash spaces.";
+                return false;
+            }
+            return true;
         }
 
         private static bool CanStart(GameState game, string playerId, out PlayerState player, out string? error)

@@ -11,6 +11,23 @@
         </div>
         <button type="button" class="option-btn" @onclick="SubmitStashKeep">Submit stash keep</button>
     }
+    else if (IsPiracyMix)
+    {
+        <p class="hint">@PiracyHint</p>
+        <div class="mix-grid">
+            <label class="field">Fuel <input type="number" min="0" @bind="_fuel" /></label>
+            <label class="field">Parts <input type="number" min="0" @bind="_parts" /></label>
+            <label class="field">Cargo <input type="number" min="0" @bind="_cargo" /></label>
+            <label class="field">Contra <input type="number" min="0" @bind="_contra" /></label>
+            @if (PiracyIncludesPeople)
+            {
+                <label class="field">Passengers <input type="number" min="0" @bind="_pax" /></label>
+                <label class="field">Fugitives <input type="number" min="0" @bind="_fugitives" /></label>
+            }
+        </div>
+        <button type="button" class="option-btn" @onclick="SubmitPiracy">Submit</button>
+        <button type="button" class="option-btn" @onclick="DeclinePiracy">Decline</button>
+    }
     else if (IsOpportunityBuy)
     {
         <p class="hint">Printed “You may” buy — enter amounts, or Decline.</p>
@@ -51,6 +68,18 @@
     private int _cargo;
     private int _contra;
     private int _fugitives;
+    private int _pax;
+
+    private bool IsPiracyMix => GoodsMixContexts.IsPiracyGoodsMix(Choice.ContextId);
+    private bool PiracyIncludesPeople =>
+        GoodsMixContexts.IsPiracyStash(Choice.ContextId)
+        || GoodsMixContexts.IsPiracyJettison(Choice.ContextId);
+    private string PiracyHint =>
+        GoodsMixContexts.IsPiracyStash(Choice.ContextId)
+            ? "Counts placed in Stash. Decline keeps current packing (PBH: may rearrange before the Showdown)."
+            : GoodsMixContexts.IsPiracyJettison(Choice.ContextId)
+                ? "Jettison / kick amounts. Decline keeps everything aboard."
+                : "Unprotected Goods to steal. Decline steals none.";
 
     private bool IsStashKeep =>
         GoodsMixContexts.TryParseStashKeep(Choice.ContextId, out _);
@@ -81,6 +110,29 @@
                 _contra.ToString(),
                 _fugitives.ToString()
             }
+        });
+
+    private Task SubmitPiracy() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Values = PiracyIncludesPeople
+                ? new List<string>
+                {
+                    _fuel.ToString(), _parts.ToString(), _cargo.ToString(), _contra.ToString(),
+                    _pax.ToString(), _fugitives.ToString()
+                }
+                : new List<string>
+                {
+                    _fuel.ToString(), _parts.ToString(), _cargo.ToString(), _contra.ToString()
+                }
+        });
+
+    private Task DeclinePiracy() =>
+        SubmitRequested.InvokeAsync(new ChoiceSubmission
+        {
+            Accepted = false,
+            SelectedOptionId = "decline",
+            Values = new List<string> { "0", "0", "0", "0", "0", "0" }
         });
 
     private Task DeclineBuy() =>

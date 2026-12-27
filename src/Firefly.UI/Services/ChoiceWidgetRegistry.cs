@@ -22,6 +22,8 @@ public enum ChoiceWidgetMode
     GoodsMix,
     /// <summary>Split-crew team assignment stub.</summary>
     SplitCrew,
+    /// <summary>PBH Showdown Gear allocate / Decline.</summary>
+    ShowdownGear,
     /// <summary>Unknown / unconstrained — generic prompt + free SelectedOptionId or Value.</summary>
     Generic
 }
@@ -65,6 +67,9 @@ public static class ChoiceWidgetRegistry
             [PendingChoiceKinds.NavSellParts] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.NavSkillResult] = ChoiceWidgetMode.Options,
             [PendingChoiceKinds.MisbehaveWarrantOrWanted] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.BoardingSkill] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.ShowdownSkill] = ChoiceWidgetMode.Options,
+            [PendingChoiceKinds.ShowdownGear] = ChoiceWidgetMode.ShowdownGear,
 
             // Amount
             [PendingChoiceKinds.BribeAmount] = ChoiceWidgetMode.Amount,
@@ -83,6 +88,8 @@ public static class ChoiceWidgetRegistry
             [PendingChoiceKinds.WantedRollIgnoreCrew] = ChoiceWidgetMode.MultiValue,
             [PendingChoiceKinds.MisbehaveReorder] = ChoiceWidgetMode.MultiValue,
             [PendingChoiceKinds.StartingJobDiscard] = ChoiceWidgetMode.MultiValue,
+            [PendingChoiceKinds.PiracyStealJobs] = ChoiceWidgetMode.MultiValue,
+            [PendingChoiceKinds.PiracyDiscardJobs] = ChoiceWidgetMode.MultiValue,
 
             // Structured stubs
             [PendingChoiceKinds.GoodsMix] = ChoiceWidgetMode.GoodsMix,
