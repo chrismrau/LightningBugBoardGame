@@ -96,15 +96,17 @@
 </div>
 
 @code {
-    private const double ShipDisplayWidth = 96;
-    private const double ShipDisplayHeight = 56;
-    private const double MarkerDisplayWidth = 88;
-    private const double MarkerDisplayHeight = 72;
-    private const double CruiserDisplayWidth = 64;
-    private const double CruiserDisplayHeight = 104;
+    // Sized for the default fitted (zoomed-out) board so player ships and NPC
+    // map tokens stay readable. Alert chits keep their printed-chit scale.
+    private const double ShipDisplayWidth = 288;
+    private const double ShipDisplayHeight = 168;
+    private const double MarkerDisplayWidth = 264;
+    private const double MarkerDisplayHeight = 216;
+    private const double CruiserDisplayWidth = 192;
+    private const double CruiserDisplayHeight = 312;
     private const double AlertChitDisplayWidth = 36;
     private const double AlertChitDisplayHeight = 44;
-    private const double StackRadius = 36;
+    private const double StackRadius = 108;
 
     // docs/sprite-sheet-atlas.md — IconSpriteSheet.webp 2550×2316
     private static readonly AlertSpriteCrop AllianceAlertSprite = new(
