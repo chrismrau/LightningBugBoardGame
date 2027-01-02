@@ -90,6 +90,45 @@ public sealed class NpcMapClickUiTests
             StringComparer.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Dead_Ahead_Keep_Flying_opens_map_pick_and_moves_Cutter()
+    {
+        // FAQ 4.1 p.13: adjacent Sector, not occupied by a Firefly. Kalidasa off (default smoke).
+        const string cutterStart = "border-space-r2-06";
+        const string cutterAdjacent = "border-space-r2-05";
+        var session = StartingJobsTestHelper.Ready();
+        Assert.False(session.UseKalidasa);
+        session.Game.CurrentPlayer.SectorId = cutterStart;
+        session.Game.PendingNavDraws.Clear();
+        session.Game.PendingNavDraws.Add(new PendingNavDraw(cutterStart, NavRegion.Border));
+        session.Game.Decks!.Border.PlaceOnTop(session.Game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
+
+        Assert.True(session.TryDrawNav(out var drawError), drawError);
+        Assert.True(session.TryResolveNavOption(0, out var resolveError), resolveError);
+        Assert.Equal(SectorDestinationContexts.ReaverCutter, session.Game.PendingChoice!.ContextId);
+        Assert.True(NpcSectorPick.IsActive(session.Game));
+        Assert.True(NpcSectorPick.UsesMapPassThrough(session.Game.PendingChoice));
+        var legal = NpcSectorPick.LegalSectorIds(session.Game);
+        Assert.Contains(cutterAdjacent, legal);
+        Assert.DoesNotContain(cutterStart, legal);
+
+        Assert.False(
+            session.TryStageNpcDestination(cutterStart, out var occupied),
+            "draw Sector is occupied by the Firefly");
+        Assert.Contains("legal", occupied ?? "", StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(session.TryStageNpcDestination(cutterAdjacent, out var stageError), stageError);
+        Assert.True(
+            session.TrySubmitChoice(
+                new ChoiceSubmission { Value = cutterAdjacent, SelectedOptionId = cutterAdjacent },
+                out var submitError),
+            submitError);
+        Assert.Null(session.Game.PendingChoice);
+        Assert.Null(session.NavFaceUp);
+        Assert.Equal(cutterAdjacent, session.Game.Tokens.ReaverCutterSectorIds[0]);
+        Assert.Equal(cutterStart, session.Game.CurrentPlayer.SectorId);
+    }
+
     private static HotseatGameSession SeedCruiserPatrolPending()
     {
         var session = StartingJobsTestHelper.Ready();
