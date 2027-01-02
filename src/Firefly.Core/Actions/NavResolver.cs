@@ -4268,10 +4268,20 @@ namespace Firefly.Core.Actions
             Contains(details, "Kill all Passengers")
             && (Contains(details, "Fight 8") || Contains(details, "Fight 8;"));
 
-        private static bool MovesCutterToDrawSector(string details) =>
-            Contains(details, "to your current location")
-            || Contains(details, "to your Sector")
-            || Contains(details, "to your sector");
+        /// <summary>
+        /// Snap the Cutter onto the drawer (named Reaver Cutter / Reaver Bait evade option).
+        /// FAQ 4.1 p.13 Dead Ahead: "adjacent to your current location" is a destination pick,
+        /// not a move onto the draw Sector — the substring "to your current location" must not match.
+        /// </summary>
+        private static bool MovesCutterToDrawSector(string details)
+        {
+            // Dead Ahead printed dest is adjacent, not the player's own Sector.
+            if (Contains(details, "adjacent to your current location"))
+                return false;
+            return Contains(details, "to your current location")
+                || Contains(details, "to your Sector")
+                || Contains(details, "to your sector");
+        }
 
         private static readonly Regex KillCrewCount = new Regex(
             @"Kill\s+(?:(\d+)|a)\s+Crew",

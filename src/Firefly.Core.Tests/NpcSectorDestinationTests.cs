@@ -75,6 +75,39 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void Reavers_Dead_Ahead_suspend_fills_adjacent_not_Firefly_Options()
+        {
+            // FAQ 4.1 p.13: adjacent to current location, not occupied by a Firefly.
+            // Reavers may never enter Alliance Space.
+            var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);
+            var p1 = new PlayerState("p1", "Mal", CutterStart, fuel: 3);
+            var game = new GameState(map, new[] { p1 })
+            {
+                Decks = NavCatalog.BuildDecks(GameData.NavCardsPath, new SystemRng(1)),
+                Tokens = new MapTokens(reaverCutterSectorIds: new[] { CutterAdjacent })
+            };
+            game.PendingNavDraws.Add(new PendingNavDraw(CutterStart, NavRegion.Border));
+            game.Decks.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
+
+            var resolver = new NavResolver();
+            resolver.DrawNext(game);
+            Assert.False(resolver.TryResolve(game, 0, out _, out var error), error);
+            Assert.Equal(SectorDestinationContexts.ReaverCutter, game.PendingChoice!.ContextId);
+            Assert.Equal("p1", game.PendingChoice.PlayerId);
+            Assert.NotNull(game.PendingChoice.Options);
+            Assert.Contains(CutterAdjacent, game.PendingChoice.Options!);
+            Assert.DoesNotContain(CutterStart, game.PendingChoice.Options!);
+            Assert.DoesNotContain(Persephone, game.PendingChoice.Options!);
+            Assert.All(
+                game.PendingChoice.Options!,
+                id =>
+                {
+                    Assert.Contains(id, map.Neighbors(CutterStart));
+                    Assert.NotEqual(NavRegion.Alliance, game.Map.Get(id).NavRegion);
+                });
+        }
+
+        [Fact]
         public void Reavers_on_the_Hunt_suspend_fills_adjacent_Border_Rim_Options()
         {
             var map = SectorMap.LoadFromDirectory(GameData.MapDirectory);

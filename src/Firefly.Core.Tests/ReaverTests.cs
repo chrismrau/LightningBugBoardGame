@@ -254,6 +254,29 @@ namespace Firefly.Core.Tests
         }
 
         [Fact]
+        public void Reavers_Dead_Ahead_Keep_Flying_without_dest_asks_for_adjacent_sector()
+        {
+            // FAQ 4.1 p.13: "The player to your right must move a Reaver Ship to a Sector
+            // adjacent to your current location, not occupied by a Firefly. Keep Flying."
+            var (game, resolver, player) = BorderGameWithCutter(queuedDraws: 1);
+            game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reavers-dead-ahead"));
+            resolver.DrawNext(game);
+
+            Assert.False(resolver.TryResolve(game, 0, out _, out var error));
+            Assert.DoesNotContain("Firefly", error ?? "");
+            Assert.NotNull(game.PendingChoice);
+            Assert.Equal(PendingChoiceKinds.SectorDestination, game.PendingChoice!.Kind);
+            Assert.Equal(SectorDestinationContexts.ReaverCutter, game.PendingChoice.ContextId);
+            Assert.Equal("p1", game.PendingChoice.PlayerId);
+            Assert.NotNull(game.PendingChoice.Options);
+            Assert.Contains(CutterAdjacent, game.PendingChoice.Options!);
+            Assert.DoesNotContain(CutterStart, game.PendingChoice.Options!);
+            Assert.Equal(CutterAdjacentAlt, game.Tokens.ReaverCutterSectorIds[0]);
+            Assert.Equal(CutterStart, player.SectorId);
+            Assert.Equal("Reavers Dead Ahead!", resolver.FaceUp!.Card.Name);
+        }
+
+        [Fact]
         public void Reavers_Dead_Ahead_moves_to_adjacent_Border_Sector_not_Firefly()
         {
             var (game, resolver, player) = BorderGameWithCutter(queuedDraws: 1);
@@ -290,6 +313,23 @@ namespace Firefly.Core.Tests
                 out var fireflyError,
                 choice: new NavResolveChoice { ReaverCutterToSectorId = CutterStart }));
             Assert.Contains("Firefly", fireflyError);
+        }
+
+        [Fact]
+        public void Reaver_Bait_current_location_still_moves_Cutter_onto_drawer()
+        {
+            // Printed Bait option: "You must move a Reaver Ship to your current location."
+            var (game, resolver, player) = BorderGameWithCutter(queuedDraws: 1);
+            game.Decks!.Border.PlaceOnTop(game.Decks.Catalog.Get("nav_reaver-bait"));
+            resolver.DrawNext(game);
+
+            var choice = new NavResolveChoice { EvadeToSectorId = CutterAdjacent };
+            Assert.True(
+                NavSkillTestResolve.TryResolve(resolver, game, 1, out var resolution, out var error, choice: choice),
+                error);
+            Assert.Equal(FlightOutcome.Evade, resolution!.Outcome);
+            Assert.Equal(CutterStart, game.Tokens.ReaverCutterSectorIds[0]);
+            Assert.Equal(CutterAdjacent, player.SectorId);
         }
 
         [Fact]
